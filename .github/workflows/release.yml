@@ -1,0 +1,85 @@
+name: Release
+# Push a tag such as v0.1.0 that matches the version in package.json.
+on:
+  push:
+    tags: ["v*"]
+permissions:
+  contents: write
+concurrency:
+  group: release-${{ github.ref }}
+jobs:
+  android:
+    runs-on: ubuntu-latest
+    timeout-minutes: 75
+    env:
+      APP_NAME: ${{ vars.APP_NAME || 'Social Mobile' }}
+      APP_ID: ${{ vars.APP_ID }}
+      ANDROID_VERSION_CODE: ${{ github.run_number }}
+      EXPO_PUBLIC_GATEWAY: ${{ vars.EXPO_PUBLIC_GATEWAY }}
+      EXPO_PUBLIC_FIREBASE_KEY: ${{ vars.EXPO_PUBLIC_FIREBASE_KEY }}
+      EXPO_PUBLIC_GOOGLE_WEB_ID: ${{ vars.EXPO_PUBLIC_GOOGLE_WEB_ID }}
+      EXPO_PUBLIC_TERMS_URL: ${{ vars.EXPO_PUBLIC_TERMS_URL }}
+      EXPO_PUBLIC_PRIVACY_URL: ${{ vars.EXPO_PUBLIC_PRIVACY_URL }}
+      EXPO_PUBLIC_PUSH: "false"
+      NODE_ENV: production
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: npm
+      - uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: 17
+      - uses: gradle/actions/setup-gradle@v6
+      - name: Check the tag matches the app version
+        run: test "$GITHUB_REF_NAME" = "v$(node -p "require('./package.json').version")"
+      - run: npm ci --legacy-peer-deps --include=dev
+      - run: npm run typecheck
+      - run: npm test
+      - name: Generate the native project
+        run: npx expo prebuild --platform android --no-install
+      - name: Build signed APK and bundle
+        working-directory: android
+        env:
+          KEYSTORE: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+        run: |
+          store="$RUNNER_TEMP/release.keystore"
+          printf '%s' "$KEYSTORE" | base64 -d > "$store"
+          ./gradlew assembleRelease bundleRelease --no-daemon \
+            -PreactNativeArchitectures=arm64-v8a,armeabi-v7a \
+            -Pandroid.injected.signing.store.file="$store" \
+            -Pandroid.injected.signing.store.password="$PASSWORD" \
+            -Pandroid.injected.signing.key.alias=release \
+            -Pandroid.injected.signing.key.password="$PASSWORD"
+          rm -f "$store"
+      - name: Verify signature and collect files
+        run: |
+          mkdir out
+          cp android/app/build/outputs/apk/release/app-release.apk "out/social-mobile-$GITHUB_REF_NAME.apk"
+          cp android/app/build/outputs/bundle/release/app-release.aab "out/social-mobile-$GITHUB_REF_NAME.aab"
+          tools=$(ls -d "$ANDROID_HOME"/build-tools/* | sort -V | tail -1)
+          "$tools/apksigner" verify --print-certs "out/social-mobile-$GITHUB_REF_NAME.apk" | tee certs.txt
+          # Never publish a build signed with the shared debug key.
+          ! grep -qi "CN=Android Debug" certs.txt
+          "$tools/aapt2" dump badging "out/social-mobile-$GITHUB_REF_NAME.apk" | grep -E "^package|application-label:|targetSdk|uses-permission"
+          (cd out && sha256sum * > SHA256SUMS.txt)
+      - uses: actions/upload-artifact@v7
+        with:
+          name: android
+          path: out
+      - name: Publish the GitHub release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          notes=()
+          if [ -f "docs/releases/$GITHUB_REF_NAME.md" ]; then
+            notes=(--notes-file "docs/releases/$GITHUB_REF_NAME.md")
+          else
+            notes=(--generate-notes)
+          fi
+          # Versions below 1.0 are published as pre-releases.
+          case "$GITHUB_REF_NAME" in v0.*) notes+=(--prerelease) ;; esac
+          gh release create "$GITHUB_REF_NAME" out/* --title "Social Mobile $GITHUB_REF_NAME" --verify-tag "${notes[@]}"

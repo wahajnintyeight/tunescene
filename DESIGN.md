@@ -1,0 +1,3 @@
+# Native design
+Use the device theme with a dark fallback. Violet marks primary actions, mint marks shared interests and rose marks destructive actions. Use system typography, 32 pt display, 20 pt section heads and 16 pt body. Respect font scaling. Start with a 20 pt inset and 8 pt rhythm. Keep tap targets at least 48 pt.
+Adapt GradientDeck's violet gradients to native LinearGradient on the introduction and profile cover. Keep text on solid, high-contrast surfaces. The camera and cropper are always dark. Every crop gesture has a button or accessibility action. Over photos, place it on the dark bottom scrim. Widgets each have their own dark gradient with white text. Use gesture alternatives and reduced motion. Lead with conversation topics and shared selections.

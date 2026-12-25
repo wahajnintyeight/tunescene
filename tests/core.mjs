@@ -1,0 +1,118 @@
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import { createRequire } from "node:module";
+import {
+  adult,
+  tags,
+  roomState,
+  filterPeople,
+  shift,
+  cleanWidgets,
+} from "../src/model.ts";
+import {
+  centred,
+  cropRect,
+  frameFor,
+  maxZoom,
+  settle,
+  zoomAt,
+} from "../src/crop.ts";
+test("display name changes independently of signing identifiers", () => {
+  const require = createRequire(import.meta.url);
+  const load = (label) => {
+    process.env.APP_NAME = label;
+    delete require.cache[require.resolve("../app.config.js")];
+    return require("../app.config.js");
+  };
+  const first = load("  First label  "),
+    second = load("Second label");
+  assert.equal(first.name, "First label");
+  assert.equal(second.name, "Second label");
+  assert.equal(first.slug, second.slug);
+  assert.equal(first.android.package, second.android.package);
+  assert.equal(first.ios.bundleIdentifier, second.ios.bundleIdentifier);
+  assert.equal(load(" ").name, "Social Dev");
+});
+test("age gate rejects invalid dates and underage profiles", () => {
+  const now = new Date("2026-12-25");
+  assert.equal(adult("2008-12-25", now), true);
+  for (const d of ["2008-12-26", "2007-02-29", ""])
+    assert.equal(adult(d, now), false);
+});
+test("manual selection and search", () => {
+  const artists = tags(" A, B, A,, ");
+  assert.deepEqual(artists, ["A", "B"]);
+  assert.equal(
+    filterPeople([{ Name: "C", Handle: "ccc", Tags: { artists } }], "b").length,
+    1,
+  );
+});
+test("sessions only collect recommendations from the current room", () => {
+  const v = roomState(
+    [
+      { Kind: "join", Room: "a" },
+      { Kind: "recommend", Room: "b", Body: "excluded" },
+      { Kind: "recommend", Room: "a", Body: "mine" },
+      { Kind: "finish", Room: "a" },
+    ],
+    "a",
+  );
+  assert.deepEqual(v, { joined: true, finished: true, collection: ["mine"] });
+});
+test("photo ordering keeps every item and ignores moves out of range", () => {
+  assert.deepEqual(shift(["a", "b", "c"], 2, 0), ["c", "a", "b"]);
+  assert.deepEqual(shift(["a", "b", "c"], 0, 1), ["b", "a", "c"]);
+  assert.deepEqual(shift(["a", "b"], 0, -1), ["a", "b"]);
+  assert.deepEqual(shift(["a", "b"], -1, 0), ["a", "b"]);
+});
+test("widgets are trimmed, blanks dropped and capped at four", () => {
+  const w = (Title, Body = "") => ({ Kind: "song", Title, Body });
+  assert.deepEqual(cleanWidgets([w(" A "), w(" ", " "), w("", " b ")]), [
+    w("A"),
+    w("", "b"),
+  ]);
+  assert.equal(cleanWidgets(Array(6).fill(w("A"))).length, 4);
+  assert.deepEqual(cleanWidgets(null), []);
+});
+test("crops stay inside the photo and keep the frame shape", () => {
+  const frame = frameFor({ width: 412, height: 915 });
+  for (const [width, height] of [
+    [4000, 3000],
+    [1080, 2400],
+    [3000, 500],
+    [320, 240],
+    [801, 1001],
+  ]) {
+    const image = { width, height },
+      max = maxZoom(image, frame);
+    for (const zoom of [0.2, 1, 1.7, 99])
+      for (const x of [-5000, -31.4, 0, 5000])
+        for (const y of [-5000, 12.7, 5000]) {
+          const r = cropRect(
+            settle({ x, y, zoom }, image, frame, max),
+            image,
+            frame,
+          );
+          assert.ok(r.originX >= 0 && r.originY >= 0);
+          assert.ok(r.originX + r.width <= width);
+          assert.ok(r.originY + r.height <= height);
+          assert.ok(Object.values(r).every(Number.isInteger));
+          assert.ok(Math.abs(r.width - r.height * 0.8) <= 1);
+        }
+  }
+});
+test("dragging moves the crop the opposite way and zoom holds its point", () => {
+  const frame = { width: 400, height: 500 },
+    image = { width: 1600, height: 1000 };
+  assert.deepEqual(cropRect(centred, image, frame), {
+    originX: 400,
+    originY: 0,
+    width: 800,
+    height: 1000,
+  });
+  assert.equal(cropRect({ x: 100, y: 0, zoom: 1 }, image, frame).originX, 200);
+  const before = { x: 20, y: 10, zoom: 1 },
+    after = zoomAt(before, 2, 50, -40);
+  const under = (p) => [(50 - p.x) / p.zoom, (-40 - p.y) / p.zoom];
+  assert.deepEqual(under(after), under(before));
+});

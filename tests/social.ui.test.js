@@ -1,0 +1,244 @@
+const React = require("react");
+let screen;
+const {
+  render,
+  fireEvent,
+  waitFor,
+  act,
+} = require("@testing-library/react-native");
+const { Alert, Platform } = require("react-native");
+const mockPrimary = Platform.OS === "ios" ? "qa00" : "qa50";
+const http = require("node:http");
+const url = process.env.SOCIAL_UI_URL;
+if (!/^http:\/\/127\.0\.0\.1:\d+$/.test(url))
+  throw Error("Run via TestMobileUI against the ephemeral Go gateway");
+process.env.EXPO_PUBLIC_GATEWAY = url;
+jest.mock(
+  "react-native-safe-area-context",
+  () => require("react-native-safe-area-context/jest/mock").default,
+);
+jest.mock("react-native-gesture-handler", () => ({
+  GestureHandlerRootView: require("react-native").View,
+  PanGestureHandler: require("react-native").View,
+  State: { END: 5, ACTIVE: 4 },
+}));
+jest.mock("react-native-reanimated", () => ({
+  __esModule: true,
+  default: { View: require("react-native").View },
+  useSharedValue: (value) => ({ value }),
+  useAnimatedStyle: (fn) => fn(),
+  useReducedMotion: () => true,
+  withSpring: (x) => x,
+}));
+jest.mock(
+  "lucide-react-native",
+  () => new Proxy({}, { get: () => () => null }),
+);
+jest.mock("expo-notifications", () => ({}));
+jest.mock("expo-updates", () => ({
+  useUpdates: () => ({ isUpdatePending: false }),
+  isEnabled: false,
+}));
+jest.mock("expo-crypto", () => ({
+  randomUUID: () => require("node:crypto").randomUUID(),
+}));
+jest.mock("expo-haptics", () => ({ selectionAsync: async () => {} }));
+jest.mock("expo-apple-authentication", () => ({}));
+jest.mock("@react-native-google-signin/google-signin", () => ({
+  GoogleSignin: { configure() {}, async signOut() {} },
+}));
+jest.mock("expo-secure-store", () => {
+  const values = new Map();
+  return {
+    getItemAsync: async (k) => values.get(k),
+    setItemAsync: async (k, v) => values.set(k, v),
+    deleteItemAsync: async (k) => values.delete(k),
+  };
+});
+jest.mock("../src/auth", () => {
+  const auth = jest.requireActual("../src/auth");
+  return {
+    ...auth,
+    base: process.env.SOCIAL_UI_URL,
+    configured: true,
+    restore: async () => null,
+    login: async () =>
+      new auth.Session({ localId: mockPrimary, idToken: mockPrimary }),
+  };
+});
+const App = require("../src/App").default;
+const { client, Session } = require("../src/auth");
+const { WebSocket: Socket } = require("ws");
+global.WebSocket = class extends Socket {
+  constructor(address, _, options) {
+    super(address, options);
+  }
+};
+global.fetch = (address, opt) =>
+  new Promise((resolve, reject) => {
+    const endpoint = new URL(address);
+    if (endpoint.origin !== url) throw Error("Unexpected network destination");
+    const req = http.request(
+      endpoint,
+      { method: opt.method, headers: opt.headers },
+      (res) => {
+        if (res.statusCode >= 400)
+          console.warn(opt.method, endpoint.pathname, res.statusCode);
+        let raw = "";
+        res.on("data", (d) => (raw += d));
+        res.on("end", () =>
+          resolve({
+            ok: res.statusCode < 300,
+            status: res.statusCode,
+            headers: { get: (k) => res.headers[k] },
+            json: () => JSON.parse(raw),
+          }),
+        );
+      },
+    );
+    req.on("error", reject);
+    req.end(opt.body);
+  });
+const account = (id) =>
+  client(new Session({ localId: id, idToken: id }), () => {});
+const tap = async (name) => {
+  const el = await screen.findByText(name, {}, { timeout: 5000 });
+  await act(async () => {
+    fireEvent.press(el);
+  });
+};
+const fill = (name, value) =>
+  fireEvent.changeText(screen.getByLabelText(name), value);
+const shown = async (name) => screen.findByText(name, {}, { timeout: 5000 });
+const tab = async (name) => fireEvent.press(screen.getByRole("tab", { name }));
+test("adult onboarding, pass, undo, incoming request, live session, report, block, sign out", async () => {
+  const alert = jest.spyOn(Alert, "alert").mockImplementation(() => {});
+  const peer = account("qa01");
+  const profiles = await Promise.all(
+    Array.from({ length: 36 }, (_, i) => {
+      const uid = "qa" + String(i + 1).padStart(2, "0");
+      return account(uid)("/me", "PUT", {
+        Name: i ? "Member " + uid : "Tala",
+        Handle: uid,
+        DOB: "1995-05-01",
+        Visible: true,
+        Country: i ? "Japan" : "Spain",
+        Tags: { artists: ["West"], movies: ["Arrival"] },
+      });
+    }),
+  );
+  screen = render(<App />);
+  await tap("Continue with Google");
+  await shown("The basics");
+  fill("Display name", "Ari");
+  fill("Username", "ari");
+  fill(/Private birth date/, "2020-01-01");
+  await tap("Continue");
+  expect(alert.mock.calls[0][0]).toBe("Check your profile");
+  fill(/Private birth date/, "1997-03-04");
+  fill("Country", "Spain");
+  await tap("Continue");
+  await shown("On repeat");
+  fill("ARTISTS", "West");
+  await tap("Continue");
+  await shown("On screen");
+  fill("MOVIES", "Arrival");
+  await tap("Continue");
+  await shown("Here for");
+  await tap("Music buddies");
+  await tap("Continue");
+  await shown("Your preview");
+  await tap("Save profile");
+  await shown("Worldwide");
+  await tap("Spain");
+  await shown("Tala");
+  await tab("Explore");
+  fill(/Search loaded/, "missing term");
+  await shown("No people here yet.");
+  fill(/Search loaded/, "West");
+  await screen.findByLabelText(/Tala · @qa01/);
+  await tab("Discover");
+  await shown("Tala");
+  await tap("← Pass");
+  await shown(/caught up/);
+  await tap("Undo pass");
+  await shown("Tala");
+  const me = await account(mockPrimary)("/me");
+  const send = (Kind, Body = "", Room = "") =>
+    peer("/action", "POST", {
+      Kind,
+      Body,
+      Room,
+      Peer: me.ID,
+      Nonce: require("node:crypto").randomUUID(),
+    });
+  await act(async () => {
+    await send("connect");
+  });
+  await tab("Connections");
+  fireEvent.press(await screen.findByLabelText(/Tala · Wants to connect/));
+  await tap("Accept");
+  await screen.findByLabelText(/Tala · Friends/);
+  await tab("Messages");
+  fireEvent.press(await screen.findByLabelText(/Tala · Start chatting/));
+  await shown("Send");
+  fill("Message", "Hello Tala");
+  await tap("Send");
+  await shown("Hello Tala");
+  await act(async () => {
+    await send("message", "Welcome Ari");
+  });
+  await shown("Welcome Ari");
+  await tap("Mixed");
+  await shown(/Waiting for Tala/);
+  const invite = (await peer("/events")).find((e) => e.Kind === "invite");
+  await act(async () => {
+    await send("join", "", invite.Room);
+  });
+  await tap("Open session");
+  fill("Recommend something", "Arrival");
+  await tap("Send");
+  await shown("Arrival");
+  await tap("Finish");
+  await shown(/Shared picks · Arrival/);
+  await tap("← Back");
+  await tab("Connections");
+  fireEvent.press(await screen.findByLabelText(/Tala · Friends/));
+  fill("Report a concern", "Test only");
+  await tap("Submit report");
+  await waitFor(() => expect(alert).toHaveBeenCalledWith("Report submitted"));
+  await tap("Block");
+  await act(async () => alert.mock.calls.at(-1)[2][1].onPress());
+  await shown("No people here yet.");
+  expect((await peer("/connections")).People).toHaveLength(0);
+  expect(profiles.length).toBe(36);
+  await tab("Profile");
+  await tap("Edit profile and privacy");
+  await shown("The basics");
+  fill("About you", "Updated bio");
+  for (const step of ["On repeat", "On screen", "Here for", "Your preview"]) {
+    await tap("Continue");
+    await shown(step);
+  }
+  fireEvent(screen.getByLabelText("Share artists"), "valueChange", false);
+  await tap("Save profile");
+  await shown("Edit profile and privacy");
+  const edited = await account(mockPrimary)("/me");
+  expect(edited.Hidden).toEqual(["artists"]);
+  expect(edited.Bio).toBe("Updated bio");
+  const shared = (await account("qa02")("/people?country=Spain")).People.find(
+    (p) => p.ID === edited.ID,
+  );
+  expect(shared.Tags.artists).toBeUndefined();
+  expect(shared.DOB).toBe("");
+  await tap("Sign out");
+  await shown("Continue with Google");
+  await tap("Continue with Google");
+  await shown("Worldwide");
+  await tab("Profile");
+  await shown("Updated bio");
+  await tap("Delete social account");
+  await act(async () => alert.mock.calls.at(-1)[2][1].onPress());
+  await shown("Continue with Google");
+  expect(await account(mockPrimary)("/me")).toBeNull();
+});

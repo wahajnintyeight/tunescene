@@ -1,0 +1,463 @@
+// Runs without a gateway: requests go to an in-memory stand-in.
+const React = require("react");
+const {
+  render,
+  fireEvent,
+  waitFor,
+  act,
+  cleanup,
+} = require("@testing-library/react-native");
+const { Alert, Image, Modal } = require("react-native");
+const {
+  QueryClient,
+  QueryClientProvider,
+  useQuery,
+} = require("@tanstack/react-query");
+jest.mock(
+  "react-native-safe-area-context",
+  () => require("react-native-safe-area-context/jest/mock").default,
+);
+// Gesture callbacks are kept so tests can play a drag or pinch.
+const mockGestures = {};
+jest.mock("react-native-gesture-handler", () => ({
+  GestureHandlerRootView: require("react-native").View,
+  GestureDetector: ({ children }) => children,
+  usePanGesture: (g) => (mockGestures.pan = g),
+  usePinchGesture: (g) => (mockGestures.pinch = g),
+  useTapGesture: (g) => (mockGestures.tap = g),
+  useSimultaneousGestures: () => ({}),
+}));
+jest.mock("react-native-reanimated", () => {
+  const { useRef } = require("react");
+  return {
+    __esModule: true,
+    default: { View: require("react-native").View },
+    useSharedValue: (value) => useRef({ value }).current,
+    useAnimatedStyle: (fn) => fn(),
+    useReducedMotion: () => false,
+    withTiming: (x) => x,
+  };
+});
+const mockMissing = new Set();
+jest.mock(
+  "expo",
+  () =>
+    new Proxy(jest.requireActual("expo"), {
+      get: (expo, key) =>
+        key === "requireOptionalNativeModule"
+          ? (name) => (mockMissing.has(name) ? null : {})
+          : expo[key],
+    }),
+);
+const mockAccess = {
+  now: { granted: true, canAskAgain: true },
+  ask: jest.fn(async () => {}),
+  check: jest.fn(async () => {}),
+};
+const mockShoot = jest.fn();
+let mockCameraProps;
+jest.mock("expo-camera", () => {
+  const React = require("react");
+  return {
+    useCameraPermissions: () => [
+      mockAccess.now,
+      mockAccess.ask,
+      mockAccess.check,
+    ],
+    CameraView: (props) => {
+      mockCameraProps = props;
+      React.useImperativeHandle(props.ref, () => ({
+        takePictureAsync: mockShoot,
+      }));
+      React.useEffect(() => props.onCameraReady(), []);
+      return null;
+    },
+  };
+});
+jest.mock(
+  "lucide-react-native",
+  () => new Proxy({}, { get: () => () => null }),
+);
+jest.mock("expo-secure-store", () => {
+  const values = new Map();
+  return {
+    getItemAsync: async (k) => values.get(k),
+    setItemAsync: async (k, v) => void values.set(k, v),
+    deleteItemAsync: async (k) => void values.delete(k),
+  };
+});
+const mockPicker = {
+  requestCameraPermissionsAsync: jest.fn(),
+  launchCameraAsync: jest.fn(),
+  launchImageLibraryAsync: jest.fn(),
+  getPendingResultAsync: jest.fn(),
+};
+jest.mock("expo-image-picker", () => mockPicker);
+const mockImage = { width: 1440, height: 1080, saveAsync: jest.fn() };
+const mockManipulate = jest.fn();
+jest.mock("expo-image-manipulator", () => ({
+  SaveFormat: { JPEG: "jpeg" },
+  ImageManipulator: { manipulate: mockManipulate },
+}));
+const { PhotoManager } = require("../src/PhotoEditor");
+const { WidgetScreen, Widgets } = require("../src/Widgets");
+const { Editor } = require("../src/Profile");
+const { Card, Avatar } = require("../src/People");
+const { RequestProvider, trimPhotos } = require("../src/images");
+const { encode } = require("../src/media");
+
+const h = React.createElement;
+const base = {
+  ID: "me",
+  Name: "Ari",
+  Handle: "ari",
+  DOB: "1997-03-04",
+  Bio: "",
+  City: "",
+  Country: "",
+  Prompt: "",
+  Tags: {},
+  Visible: true,
+};
+let server, request, cache, alert, screen, saves, edits;
+beforeEach(() => {
+  saves = 0;
+  server = { ...base, Photos: ["a", "b", "c"] };
+  request = jest.fn(async (path, method = "GET", body) => {
+    if (path === "/me") return { ...server };
+    if (path.startsWith("/photos/")) return { JPEG: "img-" + path.slice(8) };
+    if (method === "POST")
+      server = { ...server, Photos: [...server.Photos, "new" + body.JPEG] };
+    else server = { ...server, Photos: body.Photos };
+    return { ...server };
+  });
+  cache = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+  alert = jest.spyOn(Alert, "alert").mockImplementation(() => {});
+  mockPicker.getPendingResultAsync.mockResolvedValue(null);
+  mockPicker.requestCameraPermissionsAsync.mockResolvedValue({ granted: true });
+  // Only final encodes ask for base64; the upright working copy does not.
+  mockImage.saveAsync.mockImplementation(async ({ base64 }) => {
+    if (!base64)
+      return { uri: "file:///upright.jpg", width: 1440, height: 1080 };
+    saves++;
+    return { uri: "file:///" + saves + ".jpg", base64: "J" + saves };
+  });
+  edits = {
+    resize: jest.fn(() => edits),
+    rotate: jest.fn(() => edits),
+    flip: jest.fn(() => edits),
+    crop: jest.fn(() => edits),
+    renderAsync: async () => mockImage,
+  };
+  mockManipulate.mockReturnValue(edits);
+  mockMissing.clear();
+  mockAccess.now = { granted: true, canAskAgain: true };
+  mockShoot.mockResolvedValue({ uri: "file:///shot.jpg" });
+});
+afterEach(() => {
+  cleanup();
+  cache.clear();
+  jest.clearAllMocks();
+});
+const show = (node) =>
+  (screen = render(
+    h(
+      QueryClientProvider,
+      { client: cache },
+      h(RequestProvider, { value: request }, node),
+    ),
+  ));
+function Manager(props) {
+  const { data } = useQuery({
+    queryKey: ["me"],
+    queryFn: () => request("/me"),
+    initialData: server,
+    staleTime: Infinity,
+  });
+  return h(PhotoManager, { me: data, back: () => {}, ...props });
+}
+const press = async (label) => {
+  const el = await screen.findByText(label);
+  await act(async () => void fireEvent.press(el));
+};
+const tile = async (label) => {
+  const el = await screen.findByLabelText(label);
+  await act(async () => void fireEvent.press(el));
+};
+const chosen = (...uris) => ({
+  canceled: false,
+  assets: uris.map((uri) => ({ uri })),
+});
+// The studio waits for its modal to appear before opening system screens.
+const choose = async () => {
+  await press("Choose photos");
+  await act(async () => void fireEvent(screen.UNSAFE_getByType(Modal), "show"));
+};
+const posts = () =>
+  request.mock.calls.filter((c) => c[0] === "/photos" && c[1] === "POST");
+
+test("reorders, sets the main photo and removes against the latest order", async () => {
+  show(h(Manager));
+  await tile("Photo 3");
+  // Another device added a photo since this screen opened.
+  server = { ...server, Photos: ["a", "b", "c", "d"] };
+  await press("Make main");
+  await waitFor(() => expect(server.Photos).toEqual(["c", "a", "b", "d"]));
+  await tile("Photo 2");
+  await press("Move later");
+  await waitFor(() => expect(server.Photos).toEqual(["c", "b", "a", "d"]));
+  await press("Remove photo");
+  expect(server.Photos).toHaveLength(4);
+  await act(async () => alert.mock.calls.at(-1)[2][1].onPress());
+  await waitFor(() => expect(server.Photos).toEqual(["c", "b", "d"]));
+});
+test("library picks respect remaining space, are cropped, and upload in order", async () => {
+  mockPicker.launchImageLibraryAsync.mockResolvedValue(
+    chosen("1", "2", "3", "4"),
+  );
+  show(h(Manager));
+  await choose();
+  expect(
+    mockPicker.launchImageLibraryAsync.mock.calls[0][0].selectionLimit,
+  ).toBe(3);
+  await screen.findByText("Crop photo 1 of 3");
+  await press("Next photo");
+  await screen.findByText("Crop photo 2 of 3");
+  await press("Skip this photo");
+  await screen.findByText("Crop photo 3 of 3");
+  expect(posts()).toHaveLength(0);
+  await press("Use photo");
+  await waitFor(() =>
+    expect(server.Photos).toEqual(["a", "b", "c", "newJ1", "newJ2"]),
+  );
+  expect(screen.queryByText(/Crop photo/)).toBeNull();
+});
+test("cancelling the library closes the studio without changes", async () => {
+  mockPicker.launchImageLibraryAsync.mockResolvedValue({ canceled: true });
+  show(h(Manager));
+  await choose();
+  expect(screen.UNSAFE_queryByType(Modal)).toBeNull();
+  expect(posts()).toHaveLength(0);
+});
+test("camera captures, retakes, then uploads the crop", async () => {
+  show(h(Manager));
+  await press("Take photo");
+  expect(mockCameraProps).toMatchObject({ facing: "front", mirror: true });
+  await tile("Use back camera");
+  await tile("Flash off");
+  expect(mockCameraProps).toMatchObject({
+    facing: "back",
+    mirror: false,
+    flash: "auto",
+  });
+  await tile("Shutter");
+  await screen.findByText("Crop photo");
+  await tile("Back to camera");
+  await tile("Shutter");
+  await press("Use photo");
+  await waitFor(() => expect(server.Photos).toEqual(["a", "b", "c", "newJ1"]));
+  expect(mockShoot).toHaveBeenCalledTimes(2);
+});
+test("a blocked camera offers settings and the library", async () => {
+  mockAccess.now = { granted: false, canAskAgain: false };
+  mockPicker.launchImageLibraryAsync.mockResolvedValue(chosen("1"));
+  show(h(Manager));
+  await press("Take photo");
+  await screen.findByText("Open settings");
+  expect(mockAccess.ask).not.toHaveBeenCalled();
+  await press("Choose from library");
+  await screen.findByText("Crop photo");
+});
+test("clients without the camera module use the system camera", async () => {
+  mockMissing.add("ExpoCamera");
+  mockPicker.launchCameraAsync.mockResolvedValue(chosen("1"));
+  show(h(Manager));
+  await press("Take photo");
+  await act(async () => void fireEvent(screen.UNSAFE_getByType(Modal), "show"));
+  await press("Use photo");
+  await waitFor(() => expect(server.Photos).toHaveLength(4));
+});
+test("drag, pinch, rotate and flip decide the saved crop", async () => {
+  mockPicker.launchImageLibraryAsync.mockResolvedValue(chosen("1"));
+  show(h(Manager));
+  await choose();
+  await screen.findByText("Use photo");
+  await tile("Rotate photo");
+  await tile("Flip photo");
+  expect(edits.rotate).toHaveBeenLastCalledWith(90);
+  expect(edits.flip).toHaveBeenLastCalledWith("horizontal");
+  await screen.findByText("Use photo");
+  // Pull far right: the left edge of the image must stop at the frame.
+  mockGestures.pan.onUpdate({ changeX: 9000, changeY: 0 });
+  await press("Use photo");
+  expect(edits.crop.mock.calls[0][0]).toEqual({
+    originX: 0,
+    originY: 0,
+    width: 864,
+    height: 1080,
+  });
+  await waitFor(() => expect(server.Photos).toHaveLength(4));
+  await choose();
+  await screen.findByText("Use photo");
+  const box = screen.getByLabelText("Photo crop area").props.style;
+  mockGestures.pinch.onUpdate({
+    scaleChange: 2,
+    focalX: box.width / 2,
+    focalY: box.height / 2,
+  });
+  await press("Use photo");
+  expect(edits.crop.mock.calls[1][0]).toEqual({
+    originX: 504,
+    originY: 270,
+    width: 432,
+    height: 540,
+  });
+});
+test("onboarding uploads keep failures for retry, then continue", async () => {
+  server.Photos = [];
+  const normal = request.getMockImplementation();
+  let failures = 1;
+  request.mockImplementation(async (path, method, body) => {
+    if (method === "POST" && body.JPEG === "B" && failures--)
+      throw Error("Offline");
+    return normal(path, method, body);
+  });
+  const back = jest.fn();
+  show(
+    h(Manager, {
+      back,
+      initial: [
+        { uri: "file:///x", JPEG: "A" },
+        { uri: "file:///y", JPEG: "B" },
+      ],
+    }),
+  );
+  await screen.findByText("Offline");
+  expect(server.Photos).toEqual(["newA"]);
+  expect(back).not.toHaveBeenCalled();
+  await press("Retry upload");
+  await waitFor(() => expect(back).toHaveBeenCalledTimes(1));
+  expect(server.Photos).toEqual(["newA", "newB"]);
+});
+test("a lost upload response does not create a duplicate", async () => {
+  server.Photos = [];
+  const normal = request.getMockImplementation();
+  let lost = false;
+  request.mockImplementation(async (path, method, body) => {
+    const result = await normal(path, method, body);
+    if (method === "POST" && !lost) {
+      lost = true;
+      throw Error("Timed out");
+    }
+    return result;
+  });
+  const back = jest.fn();
+  show(h(Manager, { back, initial: [{ uri: "file:///x", JPEG: "A" }] }));
+  await screen.findByText("Timed out");
+  await press("Retry upload");
+  await waitFor(() => expect(back).toHaveBeenCalled());
+  expect(posts()).toHaveLength(1);
+  expect(server.Photos).toEqual(["newA"]);
+});
+test("new members can pick photos and widgets before the profile is saved", async () => {
+  mockPicker.launchImageLibraryAsync.mockResolvedValue(chosen("1", "2"));
+  const save = jest.fn(async () => {});
+  show(h(Editor, { current: null, draftKey: "draft", save, exit() {} }));
+  await screen.findByText("The basics");
+  await choose();
+  await press("Next photo");
+  await press("Use photo");
+  // Crop the first one again before saving.
+  await tile("Photo 1, main photo");
+  await press("Crop");
+  await press("Use photo");
+  await tile("Photo 2");
+  await press("Make main");
+  expect(request).not.toHaveBeenCalled();
+  const fill = (label, value) =>
+    fireEvent.changeText(screen.getByLabelText(label), value);
+  fill("Display name", "Ari");
+  fill("Username", "ari");
+  fill(/Private birth date/, "1997-03-04");
+  for (const step of ["On repeat", "On screen", "Here for"]) {
+    await press("Continue");
+    await screen.findByText(step);
+  }
+  await tile("Add quote widget");
+  fill("The quote · widget 1", "  Stay curious ");
+  await press("Continue");
+  await screen.findByText("“Stay curious”");
+  await press("Save profile");
+  const [profile, photos] = save.mock.calls[0];
+  expect(photos.map((p) => p.JPEG)).toEqual(["J2", "J3"]);
+  expect(profile.Widgets).toEqual([
+    { Kind: "quote", Title: "", Body: "Stay curious" },
+  ]);
+});
+test("widget screen edits, reorders and saves the whole profile", async () => {
+  const save = jest.fn(async () => {});
+  const Widgets = [
+    { Kind: "song", Title: "One", Body: "" },
+    { Kind: "playlist", Title: "Two", Body: "A\nB" },
+  ];
+  show(h(WidgetScreen, { me: { ...server, Widgets }, save, back() {} }));
+  await press("Move down");
+  await tile("Add film widget");
+  await tile("Add question widget");
+  await screen.findByText(/That’s all/);
+  await press("Save widgets");
+  // Blank widgets are not sent, because the gateway rejects them.
+  expect(save.mock.calls[0][0]).toMatchObject({
+    Name: "Ari",
+    Widgets: [Widgets[1], Widgets[0]],
+  });
+});
+test("unknown widget kinds from a newer server are ignored", () => {
+  show(h(Widgets, { list: [{ Kind: "game", Title: "Later", Body: "" }] }));
+  expect(screen.queryByText("Later")).toBeNull();
+});
+test("match avatars and cards share one download of the main photo", async () => {
+  show(
+    h(React.Fragment, null, h(Avatar, { p: server }), h(Card, { p: server })),
+  );
+  await waitFor(() =>
+    expect(screen.UNSAFE_getAllByType(Image)).toHaveLength(2),
+  );
+  // Two views of one photo share a download.
+  expect(request.mock.calls).toEqual([["/photos/a"]]);
+});
+test("full profiles page through photos without refetching them", async () => {
+  show(h(Card, { p: server, full: true }));
+  await screen.findByLabelText("Photo 1 of 3, Ari");
+  expect(screen.getByText("1 / 3")).toBeTruthy();
+  await screen.findByText("1 / 3");
+  await act(async () => cache.invalidateQueries());
+  expect(request.mock.calls.filter((c) => c[0] === "/photos/a")).toHaveLength(
+    1,
+  );
+});
+test("idle photos are evicted oldest first", () => {
+  ["old", "mid", "new"].forEach((id, i) =>
+    cache.setQueryData(["photo", id], "x".repeat(10), { updatedAt: i + 1 }),
+  );
+  cache.setQueryData(["me"], server);
+  trimPhotos(cache, 20);
+  expect(cache.getQueryData(["photo", "old"])).toBeUndefined();
+  expect(cache.getQueryData(["photo", "new"])).toBeDefined();
+  expect(cache.getQueryData(["me"])).toBeDefined();
+});
+test("encoding bounds dimensions and lowers quality until it fits", async () => {
+  mockImage.saveAsync
+    .mockResolvedValueOnce({ uri: "big", base64: "x".repeat(1_500_000) })
+    .mockResolvedValueOnce({ uri: "ok", base64: "x".repeat(800_000) });
+  expect((await encode("source")).uri).toBe("ok");
+  expect(mockManipulate.mock.calls[0][1]).toEqual({
+    maxWidth: 1440,
+    maxHeight: 1440,
+  });
+  mockImage.saveAsync.mockResolvedValue({
+    uri: "big",
+    base64: "x".repeat(1_500_000),
+  });
+  await expect(encode("source")).rejects.toThrow("too detailed");
+});

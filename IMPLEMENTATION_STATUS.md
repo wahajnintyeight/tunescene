@@ -1,0 +1,26 @@
+# Implementation status
+
+## Implemented
+- Configurable native name, independent identifiers, themes, five destinations and gated Google and iOS Apple login with Secure Store restoration.
+- Adult onboarding, local drafts between steps, profile editing, visibility controls, manual selections, private lists, shared interest explanations, regional filtering, swipe and button actions.
+- Up to six ordered profile photos from an in-app camera or the library, with a 4:5 cropper (drag, pinch, rotate, flip), upload progress, main photo, removal, retry and onboarding selection. Photos appear on discovery cards, people lists, chats and full profiles. Up to four editable profile widgets.
+- Mutual requests, persisted messaging, read events, discovery invitations, reactions, shared recommendations and live refresh on a single gateway.
+- Reports, blocking, social profile deletion, export of profile and sent events, activity view, optional push queue and manual update UI.
+
+## Verified locally
+- Expo SDK 58 dependency check, TypeScript, Android and iOS JS/Hermes exports and Node tests for naming, dates, selections, search and session isolation.
+- Go gateway compilation and disposable MongoDB replica-set tests with simulated authentication. Includes privacy, age gate, pagination, access before mutual consent, duplicate events, live signal, room membership, block enforcement, deletion and simulated Expo tickets.
+
+- Android and iOS Jest presets ran React Native flows with 37 local profiles per run over HTTP and WebSockets. Tests cover profile edits, discovery, privacy, search, undo, acceptance, chat, recommendations, reports, blocking, account deletion and return sign-in. Native controls, storage and identity providers are simulated.
+
+- Photo and widget UI tests on both Jest presets against an in-memory stand-in with a simulated picker and image encoder.
+
+- Pixel 4 on Android 13, Expo Go 58, isolated Go and MongoDB gateway with 37 profiles. Verified system picker multi-select with two synthetic JPEGs, six-slot limit, main photo change, confirmed removal, saved song widget and a second account viewing the updated match avatar, gallery and widget. Camera capture and personal media were excluded.
+- The production gateway returned 204 with MongoDB and profile feature headers after deployment of 2c42589. Unauthenticated photo access returned 401. Authenticated photo writes were tested locally only.
+
+## Required before release
+- Rebuild native binaries for expo-camera, expo-image-picker and expo-image-manipulator. Verify camera capture and permission refusal, and repeat library and upload tests on signed builds. Profile export currently contains photo IDs only.
+- Configure and verify Firebase, Google and Apple credentials, policy URLs, final identifiers, staging proxy, EAS, physical push delivery, OTA rollback and signed Android and iOS builds. Run end-to-end multi-device tests, failure scenarios, accessibility, load and security reviews.
+- Add photo moderation, section ordering, provider search, media detail and playback where licensed, collections and ratings, complementary discovery, community search, explicit account linking and full data portability.
+- Add presence and typing, cross-instance invalidation, durable client retries, background notification receipts and device cleanup on expiry, quiet hours, category controls, deep links, moderation tooling and abuse review. Reports currently require manual database review.
+- Improve large-list performance, offline cache, read synchronization and room history beyond loaded pages. Searches currently cover only loaded profiles. Push retries can duplicate alerts. Account deletion removes social data only. Deleting a social profile also removes related reports. The backend deploys separately from the local mobile project.

@@ -1,0 +1,142 @@
+import React, { createContext, useContext, useState } from "react";
+import {
+  Image,
+  ScrollView,
+  StyleSheet,
+  Text,
+  View,
+  useWindowDimensions,
+} from "react-native";
+import { useQuery, type QueryClient } from "@tanstack/react-query";
+import type { Request } from "./auth";
+
+const Access = createContext<Request | null>(null);
+export const RequestProvider = Access.Provider;
+export function useRequest() {
+  const request = useContext(Access);
+  if (!request) throw Error("RequestProvider is missing");
+  return request;
+}
+
+// Photos are immutable, so they never refetch. Offscreen ones are dropped after
+// two minutes, or sooner once they exceed this many base64 characters.
+const idleBudget = 12_000_000;
+export function trimPhotos(client: QueryClient, budget = idleBudget) {
+  const cache = client.getQueryCache();
+  let kept = 0;
+  cache
+    .findAll({ queryKey: ["photo"], type: "inactive" })
+    .filter((q) => q.state.data)
+    .sort((a, b) => b.state.dataUpdatedAt - a.state.dataUpdatedAt)
+    .forEach((q) => {
+      kept += (q.state.data as string).length;
+      if (kept > budget) cache.remove(q);
+    });
+}
+// Up to four downloads at once. Requests scrolled away while queued are skipped.
+let running = 0;
+const waiting: (() => void)[] = [];
+async function queued<R>(signal: AbortSignal, task: () => Promise<R>) {
+  if (running < 4) running++;
+  else await new Promise<void>((next) => waiting.push(next));
+  try {
+    if (signal.aborted) throw Error("Cancelled");
+    return await task();
+  } finally {
+    const next = waiting.shift();
+    if (next) next();
+    else running--;
+  }
+}
+export function usePhoto(id?: string) {
+  const request = useContext(Access);
+  return useQuery({
+    queryKey: ["photo", id],
+    enabled: !!id && !!request,
+    queryFn: async ({ signal, client }) => {
+      const { JPEG } = await queued(signal, () =>
+        request!<{ JPEG: string }>("/photos/" + encodeURIComponent(id!)),
+      );
+      trimPhotos(client);
+      return "data:image/jpeg;base64," + JPEG;
+    },
+    staleTime: "static",
+    gcTime: 120_000,
+    structuralSharing: false,
+  }).data;
+}
+export type Picture = { id?: string; uri?: string };
+// Fills its parent. Renders nothing until loaded so the parent's fallback shows.
+export function Photo({ id, uri, label }: Picture & { label?: string }) {
+  const loaded = usePhoto(uri ? undefined : id);
+  const source = uri ?? loaded;
+  if (!source) return null;
+  return (
+    <Image
+      source={{ uri: source }}
+      resizeMode="cover"
+      // Decode at display size rather than full size on Android.
+      resizeMethod="resize"
+      accessible={!!label}
+      accessibilityLabel={label}
+      style={StyleSheet.absoluteFill}
+    />
+  );
+}
+export function Gallery({ items, name }: { items: Picture[]; name: string }) {
+  const window = useWindowDimensions().width;
+  const [width, measure] = useState(window - 40),
+    [page, turn] = useState(0);
+  const current = Math.min(page, items.length - 1);
+  return (
+    <View
+      style={StyleSheet.absoluteFill}
+      onLayout={(e) => measure(e.nativeEvent.layout.width)}
+    >
+      <ScrollView
+        horizontal
+        pagingEnabled
+        showsHorizontalScrollIndicator={false}
+        scrollEnabled={items.length > 1}
+        scrollEventThrottle={64}
+        onScroll={(e) =>
+          turn(
+            Math.max(
+              0,
+              Math.round(e.nativeEvent.contentOffset.x / Math.max(1, width)),
+            ),
+          )
+        }
+      >
+        {items.map((item, i) => (
+          <View key={item.id ?? item.uri} style={{ width, height: "100%" }}>
+            {Math.abs(i - current) < 2 && (
+              <Photo
+                {...item}
+                label={`Photo ${i + 1} of ${items.length}, ${name}`}
+              />
+            )}
+          </View>
+        ))}
+      </ScrollView>
+      {items.length > 1 && (
+        <View
+          pointerEvents="none"
+          style={{
+            position: "absolute",
+            top: 14,
+            right: 14,
+            borderRadius: 12,
+            paddingHorizontal: 10,
+            paddingVertical: 4,
+            backgroundColor: "#0B0D12B3",
+          }}
+        >
+          <Text style={{ color: "#FFFFFF", fontSize: 13, fontWeight: "600" }}>
+            {current + 1} / {items.length}
+          </Text>
+        </View>
+      )}
+    </View>
+  );
+}
