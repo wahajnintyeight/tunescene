@@ -3,8 +3,11 @@ package taste
 
 import (
 	"context"
+	"fmt"
+	"html"
 	"net"
 	"net/http"
+	"net/url"
 	"os"
 	"regexp"
 	"testing"
@@ -24,12 +27,21 @@ func TestDeviceSession(t *testing.T) {
 		}
 		return identity{uid, true}, nil
 	}}
+	// Stand-in for Spotify: canned data and a local consent page that returns to Expo Go.
 	a.spotify = testSpotifyClient(t)
+	a.spotify.authorizeURL = "http://127.0.0.1:56975/qa-consent"
+	a.spotify.redirect = "exp://127.0.0.1:8097/--/spotify"
 	ln, err := net.Listen("tcp", "127.0.0.1:56975")
 	if err != nil {
 		t.Fatal(err)
 	}
 	server := &http.Server{Handler: http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.URL.Path == "/qa-consent" {
+			back := html.EscapeString(a.spotify.redirect + "?state=" + url.QueryEscape(r.URL.Query().Get("state")))
+			w.Header().Set("Content-Type", "text/html")
+			fmt.Fprintf(w, `<meta name=viewport content="width=device-width"><h1>QA consent page</h1><p><a href="%[1]s&amp;code=good">Agree</a><p><a href="%[1]s&amp;error=access_denied">Cancel</a>`, back)
+			return
+		}
 		w.Header().Set("X-Social-API", "1")
 		a.ServeHTTP(w, r)
 	})}

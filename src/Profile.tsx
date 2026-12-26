@@ -1,5 +1,5 @@
 import React, { useState } from "react";
-import { View, Switch, Alert } from "react-native";
+import { ScrollView, Switch, Alert } from "react-native";
 import * as Secure from "expo-secure-store";
 import { Card } from "./People";
 import { useBack } from "./ui";
@@ -7,8 +7,10 @@ import { adult, blank, cleanWidgets, tags, type Profile } from "./model";
 import type { Draft } from "./media";
 import { DraftPhotos } from "./PhotoEditor";
 import { WidgetFields } from "./Widgets";
-import { Btn, Field, PageView, Row, T, failure } from "./ui";
-import { SpotifySearch, type SpotifyItem } from "./SpotifySearch";
+import { Btn, Field, PageView, Row, T, confirm, failure } from "./ui";
+import { MusicSearch } from "./MusicSearch";
+import { tagName } from "./music";
+const tagKey = { artist: "artists", track: "songs", album: "albums" } as const;
 const steps = [
   "The basics",
   "On repeat",
@@ -31,25 +33,30 @@ const sections = [
   ["intentions"],
   [],
 ];
+// Members with a profile jump straight to a part and save from anywhere.
+const parts = ["Basics", "Music", "Screen", "Here for", "Sharing"];
 export function Editor({
   current,
+  start: first = 0,
   draftKey,
   save,
   exit,
 }: {
   current: Profile | null;
+  start?: number;
   draftKey: string;
   save: (p: Profile, photos: Draft[]) => Promise<void>;
   exit: () => void;
 }) {
   const [p, set] = useState(current ?? blank),
-    [step, go] = useState(0),
+    [step, go] = useState(first),
     [busy, wait] = useState(false);
   const [values, change] = useState<Record<string, string>>(() =>
     Object.fromEntries(
       Object.entries(current?.Tags ?? {}).map(([k, v]) => [k, v.join(", ")]),
     ),
   );
+  const [initial] = useState(values);
   const [photos, arrange] = useState<Draft[]>([]);
   const [ready, start] = useState(!!current);
   React.useEffect(() => {
@@ -87,7 +94,7 @@ export function Editor({
       );
     wait(true);
     try {
-      if (step === 4) {
+      if (current || step === 4) {
         await save(profile, photos);
         await Secure.deleteItemAsync(draftKey);
       } else {
@@ -100,17 +107,42 @@ export function Editor({
       wait(false);
     }
   }
+  function leave() {
+    if (current && (p !== current || values !== initial))
+      confirm("Discard your profile changes?", exit);
+    else exit();
+  }
   useBack(() => {
     if (busy) return true;
-    if (step > 0) go(step - 1);
-    else exit();
+    if (step > 0 && !current) go(step - 1);
+    else leave();
     return true;
   });
   if (!ready) return <T>Restoring draft…</T>;
   return (
     <PageView key={step}>
-      <T tone="accent">PROFILE / {step + 1} OF 5</T>
-      <T size={32}>{steps[step]}</T>
+      {current ? (
+        <>
+          <T size={32}>Edit profile</T>
+          <ScrollView
+            horizontal
+            showsHorizontalScrollIndicator={false}
+            keyboardShouldPersistTaps="handled"
+            contentContainerStyle={{ gap: 8 }}
+          >
+            {parts.map((title, i) => (
+              <Btn key={title} primary={i === step} on={() => go(i)}>
+                {title}
+              </Btn>
+            ))}
+          </ScrollView>
+        </>
+      ) : (
+        <>
+          <T tone="accent">Step {step + 1} of 5</T>
+          <T size={32}>{steps[step]}</T>
+        </>
+      )}
       {step === 0 && !current && (
         <DraftPhotos drafts={photos} set={arrange} before={() => keep(0)} />
       )}
@@ -142,7 +174,9 @@ export function Editor({
         <T tone="muted">
           {
             [
-              "Your birth date stays private. Add a name and username to get started.",
+              current
+                ? "Your birth date stays private and can’t be changed."
+                : "Your birth date stays private. Add a name and username to get started.",
               "Add your favorites, separated by commas. You can choose what to share later.",
               "Separate picks with commas. Watched and watchlist are always private.",
               "Choose as many as you like, or add your own.",
@@ -181,6 +215,22 @@ export function Editor({
           })}
         </Row>
       )}
+      {step === 1 && (
+        <MusicSearch
+          isAdded={(item) =>
+            tags(values[tagKey[item.type]] ?? "").some(
+              (value) => value.toLowerCase() === tagName(item).toLowerCase(),
+            )
+          }
+          onChoose={(item) => {
+            const key = tagKey[item.type];
+            change({
+              ...values,
+              [key]: [...tags(values[key] ?? ""), tagName(item)].join(", "),
+            });
+          }}
+        />
+      )}
       {sections[step].map((k) => (
         <Field
           key={k}
@@ -189,25 +239,6 @@ export function Editor({
           onChangeText={(s) => change({ ...values, [k]: s })}
         />
       ))}
-      {step === 1 && (
-        <SpotifySearch
-          onChoose={(item: SpotifyItem) => {
-            const key =
-              item.type === "artist"
-                ? "artists"
-                : item.type === "album"
-                  ? "albums"
-                  : "songs";
-            const existing = tags(values[key] ?? "");
-            if (
-              !existing.some(
-                (value) => value.toLowerCase() === item.name.toLowerCase(),
-              )
-            )
-              change({ ...values, [key]: [...existing, item.name].join(", ") });
-          }}
-        />
-      )}
       {step === 3 && (
         <>
           <T bold>Profile widgets</T>
@@ -250,7 +281,7 @@ export function Editor({
                 <T>Share {k}</T>
               </Row>
             ))}
-          <Card p={profile} drafts={photos} full />
+          <Card p={profile} drafts={photos} />
           <Row>
             <Switch
               accessibilityLabel="Show in discovery"
@@ -263,10 +294,10 @@ export function Editor({
         </>
       )}
       <Btn primary disabled={busy} on={next}>
-        {step === 4 ? "Save profile" : "Continue"}
+        {current || step === 4 ? "Save profile" : "Continue"}
       </Btn>
-      {step > 0 && <Btn on={() => go(step - 1)}>Back</Btn>}
-      <Btn on={exit}>{current ? "Cancel" : "Sign out"}</Btn>
+      {step > 0 && !current && <Btn on={() => go(step - 1)}>Back</Btn>}
+      <Btn on={current ? leave : exit}>{current ? "Cancel" : "Sign out"}</Btn>
     </PageView>
   );
 }

@@ -201,28 +201,6 @@ export function Widgets({ list }: { list?: Widget[] | null }) {
     </View>
   );
 }
-export function WidgetHint({ list }: { list?: Widget[] | null }) {
-  const c = useColors();
-  const w = known(list)[0];
-  if (!w) return null;
-  const { Icon, tag } = styles[w.Kind];
-  return (
-    <View style={{ flexDirection: "row", alignItems: "center", gap: 14 }}>
-      <Icon size={21} color={c.accent} />
-      <View style={{ flex: 1, gap: 2 }}>
-        <T tone="muted" size={13}>
-          {tag}
-        </T>
-        <Text
-          numberOfLines={2}
-          style={{ color: c.ink, fontSize: 16, lineHeight: 22 }}
-        >
-          {w.Title || w.Body}
-        </Text>
-      </View>
-    </View>
-  );
-}
 
 export function WidgetFields({
   widgets,

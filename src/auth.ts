@@ -102,6 +102,7 @@ export async function restore(owner?: Session) {
   );
 }
 export async function login(apple: boolean) {
+  if (!configured) throw Error("Sign-in isn’t set up in this build yet.");
   let idToken,
     nonce = "";
   if (apple) {
@@ -150,6 +151,7 @@ export function client(s: Session, onExpired: () => void) {
       const token = await s.get();
       const ctrl = new AbortController();
       const photo = path.startsWith("/photos");
+      const spotify = path.startsWith("/spotify");
       const timer = setTimeout(
         () => ctrl.abort(),
         photo && method === "POST" ? 60000 : 18000,
@@ -174,10 +176,18 @@ export function client(s: Session, onExpired: () => void) {
             {
               400: photo
                 ? "That photo couldn’t be used. Try a different one."
-                : "Check the fields and date of birth.",
-              403: "Access denied. For deletion, sign in again first.",
+                : spotify
+                  ? "Spotify sign-in didn’t finish. Please try again."
+                  : "Check the fields and date of birth.",
+              403: spotify
+                ? "Spotify doesn’t allow this account to connect yet."
+                : "Access denied. For deletion, sign in again first.",
               409: "That name or action is already in use.",
               429: "Please wait a minute and retry.",
+              ...(spotify && {
+                502: "Spotify isn’t responding. Try again later.",
+                503: "Connecting Spotify isn’t available right now.",
+              }),
             } as Record<number, string>
           )[res.status] ?? "Service unavailable. Try again.",
         );

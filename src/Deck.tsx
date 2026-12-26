@@ -8,9 +8,9 @@ import Animated, {
   useReducedMotion,
 } from "react-native-reanimated";
 import * as Haptics from "expo-haptics";
-import { Card } from "./People";
+import { Cover, place } from "./People";
 import { usePhoto } from "./images";
-import { Row, Btn, T, useColors } from "./ui";
+import { Row, Btn, useColors } from "./ui";
 import type { Profile } from "./model";
 export function Deck({
   p,
@@ -72,10 +72,16 @@ export function Deck({
           <Animated.View style={style}>
             <Pressable
               accessibilityRole="button"
-              accessibilityLabel={"Open profile for " + p.Name}
+              accessibilityLabel={[
+                "Open profile for " + p.Name,
+                place(p),
+                p.Score && p.Score + "% taste overlap",
+              ]
+                .filter(Boolean)
+                .join(", ")}
               onPress={open}
             >
-              <Card p={p} />
+              <Cover p={p} />
             </Pressable>
           </Animated.View>
         </PanGestureHandler>
@@ -88,9 +94,6 @@ export function Deck({
           {p.Relation === "incoming" ? "Accept" : "Connect"} →
         </Btn>
       </Row>
-      <T tone="muted" size={14}>
-        Tap to read their profile. Chat opens when you both connect.
-      </T>
     </>
   );
 }

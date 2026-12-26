@@ -1,13 +1,10 @@
 import React, { useState, useEffect, useMemo } from "react";
 import {
   AppState,
-  Platform,
   View,
   ActivityIndicator,
-  Linking,
   Alert,
   Pressable,
-  Share,
 } from "react-native";
 import { SafeAreaProvider, SafeAreaView } from "react-native-safe-area-context";
 import { GestureHandlerRootView } from "react-native-gesture-handler";
@@ -18,10 +15,8 @@ import {
   useInfiniteQuery,
   useQueryClient,
 } from "@tanstack/react-query";
-import { LinearGradient } from "expo-linear-gradient";
 import * as Crypto from "expo-crypto";
 import * as Secure from "expo-secure-store";
-import * as Updates from "expo-updates";
 import Constants from "expo-constants";
 import {
   Compass,
@@ -29,12 +24,11 @@ import {
   Users,
   MessageCircle,
   User,
-  AudioLines,
   Bell,
+  Settings as Gear,
 } from "lucide-react-native";
 import {
   base,
-  configured,
   deviceQA,
   login,
   restore,
@@ -53,35 +47,28 @@ import {
   failure,
   confirm,
 } from "./ui";
-import {
-  type Page,
-  type Profile,
-  type Event,
-  filterPeople,
-  photoLimit,
-} from "./model";
+import { type Page, type Profile, type Event, filterPeople } from "./model";
 import { Editor } from "./Profile";
 import { PhotoManager } from "./PhotoEditor";
 import { WidgetScreen } from "./Widgets";
+import { Me, type Screen } from "./Me";
+import { Landing } from "./Landing";
+import { SettingsScreen } from "./Settings";
 import { RequestProvider } from "./images";
 import type { Draft } from "./media";
 import { Card, PersonRow, eventTitle } from "./People";
 import { useBack } from "./ui";
 import { Deck } from "./Deck";
-import { Push, unregister } from "./Push";
 import { Chat, type Send } from "./Chat";
-type Editing = "" | "profile" | "photos" | "widgets";
+type Editing = "" | Screen;
 const name = Constants.expoConfig?.name;
 const tabs = ["Discover", "Explore", "Connections", "Messages", "Profile"];
 const icons = [Compass, Search, Users, MessageCircle, User];
-const urls = [
-  process.env.EXPO_PUBLIC_TERMS_URL,
-  process.env.EXPO_PUBLIC_PRIVACY_URL,
-];
 export default function App() {
   const c = useColors();
   const [session, set] = useState<Session | null>(null),
     [busy, wait] = useState(true),
+    [pending, sign] = useState(""),
     [retry, again] = useState(false);
   const cache = useMemo(
     () =>
@@ -91,7 +78,9 @@ export default function App() {
     [session],
   );
   async function enter(mode = "restore") {
-    wait(true);
+    // Signing in keeps the landing page up; only restoring replaces it.
+    if (mode === "restore") wait(true);
+    else sign(mode);
     again(false);
     try {
       if (deviceQA) {
@@ -109,6 +98,7 @@ export default function App() {
       failure(e);
     } finally {
       wait(false);
+      sign("");
     }
   }
   useEffect(() => {
@@ -137,63 +127,12 @@ export default function App() {
               <Home session={session} exit={exit} />
             </QueryClientProvider>
           ) : (
-            <PageView>
-              <T bold>{name}</T>
-              <LinearGradient
-                colors={["#332460", "#6344A6", "#14726A"]}
-                start={{ x: 0, y: 0 }}
-                end={{ x: 1, y: 1 }}
-                style={{
-                  height: 220,
-                  borderRadius: 28,
-                  alignItems: "center",
-                  justifyContent: "center",
-                }}
-              >
-                <AudioLines size={112} color="#fff" strokeWidth={1.1} />
-              </LinearGradient>
-              <T size={38}>Find your kind of people.</T>
-              <T tone="muted" size={18}>
-                Make friends over the songs, films and shows you love.
-              </T>
-              <View style={{ flex: 1 }} />
-              {retry && <Btn on={() => enter()}>Retry session</Btn>}
-              {deviceQA ? (
-                <>
-                  <T tone="mint">Device QA · local test accounts</T>
-                  <Btn primary on={() => enter("qa00")}>
-                    New member
-                  </Btn>
-                  <Btn on={() => enter("qa01")}>Tala · returning member</Btn>
-                </>
-              ) : configured ? (
-                <>
-                  <Btn primary on={() => enter("google")}>
-                    Continue with Google
-                  </Btn>
-                  {Platform.OS === "ios" && (
-                    <Btn on={() => enter("apple")}>Continue with Apple</Btn>
-                  )}
-                </>
-              ) : (
-                <T tone="rose">
-                  Set up the gateway and sign-in configuration to continue.
-                </T>
-              )}
-              <Row>
-                {urls.map(
-                  (url, i) =>
-                    url?.startsWith("https://") && (
-                      <Btn
-                        key={i}
-                        on={() => Linking.openURL(url).catch(failure)}
-                      >
-                        {i ? "Privacy policy" : "Terms of service"}
-                      </Btn>
-                    ),
-                )}
-              </Row>
-            </PageView>
+            <Landing
+              name={name}
+              pending={pending}
+              retry={retry}
+              enter={enter}
+            />
           )}
         </SafeAreaView>
       </SafeAreaProvider>
@@ -284,8 +223,9 @@ function Home({ session, exit }: { session: Session; exit: () => void }) {
   }
   return (
     <RequestProvider value={request}>
-      {editing === "profile" || !q.data ? (
+      {editing === "profile" || editing === "taste" || !q.data ? (
         <Editor
+          start={editing === "taste" ? 1 : 0}
           current={q.data ?? null}
           draftKey={draftKey}
           exit={() => (q.data ? edit("") : exit())}
@@ -297,17 +237,33 @@ function Home({ session, exit }: { session: Session; exit: () => void }) {
         <PhotoManager me={q.data} back={() => edit("")} />
       ) : editing === "widgets" ? (
         <WidgetScreen me={q.data} save={save} back={() => edit("")} />
-      ) : (
-        <Tabs
-          tab={tab}
-          go={go}
+      ) : editing === "settings" ? (
+        <SettingsScreen
           me={q.data}
           request={request}
+          update={(me) => cache.setQueryData(["me"], me)}
+          back={() => edit("")}
           exit={exit}
-          edit={edit}
         />
+      ) : editing === "preview" ? (
+        <Preview me={q.data} back={() => edit("")} />
+      ) : (
+        <Tabs tab={tab} go={go} me={q.data} request={request} edit={edit} />
       )}
     </RequestProvider>
+  );
+}
+function Preview({ me, back }: { me: Profile; back: () => void }) {
+  useBack(() => {
+    back();
+    return true;
+  });
+  return (
+    <PageView>
+      <Btn on={back}>← Back</Btn>
+      <T tone="muted">This is what people see when they open your profile.</T>
+      <Card p={me} />
+    </PageView>
   );
 }
 function usePeople(request: Request, path: string) {
@@ -323,14 +279,12 @@ function Tabs({
   go,
   me,
   request,
-  exit,
   edit,
 }: {
   tab: number;
   go: (n: number) => void;
   me: Profile;
   request: Request;
-  exit: () => void;
   edit: (screen: Editing) => void;
 }) {
   const cache = useQueryClient(),
@@ -417,7 +371,7 @@ function Tabs({
         >
           ← Back
         </Btn>
-        <Card p={detail} full />
+        <Card p={detail} />
         {detail.Relation === "friends" ? (
           <Btn primary on={() => talk(detail)}>
             Message
@@ -500,14 +454,26 @@ function Tabs({
           }}
         >
           <T size={32}>{alerts ? "Activity" : tabs[tab]}</T>
-          <Pressable
-            accessibilityRole="button"
-            accessibilityLabel="Toggle activity"
-            style={{ padding: 12 }}
-            onPress={() => notify(!alerts)}
-          >
-            <Bell color={c.accent} />
-          </Pressable>
+          <View style={{ flexDirection: "row" }}>
+            <Pressable
+              accessibilityRole="button"
+              accessibilityLabel="Toggle activity"
+              style={{ padding: 12 }}
+              onPress={() => notify(!alerts)}
+            >
+              <Bell color={c.accent} />
+            </Pressable>
+            {tab === 4 && !alerts && (
+              <Pressable
+                accessibilityRole="button"
+                accessibilityLabel="Settings"
+                style={{ padding: 12 }}
+                onPress={() => edit("settings")}
+              >
+                <Gear color={c.accent} />
+              </Pressable>
+            )}
+          </View>
         </View>
         {alerts ? (
           <>
@@ -561,7 +527,7 @@ function Tabs({
             )}
           </>
         ) : tab === 4 ? (
-          <Settings me={me} edit={edit} request={request} exit={exit} />
+          <Me me={me} open={edit} />
         ) : (
           <>
             {tab < 2 && !!me.Country && (
@@ -645,98 +611,6 @@ function Tabs({
           </Pressable>
         ))}
       </View>
-    </>
-  );
-}
-function Settings({
-  me,
-  request,
-  edit,
-  exit,
-}: {
-  me: Profile;
-  request: Request;
-  edit: (screen: Editing) => void;
-  exit: () => void;
-}) {
-  const [ready, set] = useState(Updates.useUpdates().isUpdatePending);
-  async function check() {
-    const result = await Updates.checkForUpdateAsync();
-    if (!result.isAvailable) return Alert.alert("You’re up to date");
-    await Updates.fetchUpdateAsync();
-    set(true);
-  }
-  async function share() {
-    const events: Event[] = [];
-    let before = "";
-    do {
-      const page = await request<Event[]>("/export?before=" + before);
-      events.push(...page);
-      before = page.length === 100 ? String(page[99].Seq) : "";
-    } while (before);
-    await Share.share({ message: JSON.stringify({ me, events }) });
-  }
-  return (
-    <>
-      <Card p={me} full />
-      <Btn primary on={() => edit("photos")}>
-        Manage photos · {me.Photos?.length ?? 0} of {photoLimit}
-      </Btn>
-      <Btn on={() => edit("widgets")}>Edit widgets</Btn>
-      <Btn on={() => edit("profile")}>Edit profile and privacy</Btn>
-      <T>Watchlist · {me.Tags.watchlist?.join(", ") || "Empty"}</T>
-      <T tone="muted">
-        {name} · {Constants.expoConfig?.version}
-      </T>
-      {!__DEV__ && Updates.isEnabled && (
-        <Btn
-          on={() => {
-            (ready ? Updates.reloadAsync() : check()).catch(failure);
-          }}
-        >
-          {ready ? "Restart to update" : "Check for updates"}
-        </Btn>
-      )}
-      <Btn
-        on={() =>
-          confirm("Share your profile, birth date and sent messages?", () =>
-            share().catch(failure),
-          )
-        }
-      >
-        Export profile and sent messages
-      </Btn>
-      <Push request={request} />
-      <Btn
-        on={() =>
-          unregister(request)
-            .catch(() =>
-              Alert.alert(
-                "Could not turn off notifications",
-                "You may still receive generic activity alerts on this device.",
-              ),
-            )
-            .finally(exit)
-        }
-      >
-        Sign out
-      </Btn>
-      <Btn
-        danger
-        on={() =>
-          confirm(
-            "Delete your social profile, connections and chat history? Your Phoenix login stays active.",
-            () =>
-              request("/me", "DELETE")
-                .then(() =>
-                  Secure.deleteItemAsync("social.device").finally(exit),
-                )
-                .catch(failure),
-          )
-        }
-      >
-        Delete social account
-      </Btn>
     </>
   );
 }

@@ -102,7 +102,7 @@ jest.mock("expo-image-manipulator", () => ({
 const { PhotoManager } = require("../src/PhotoEditor");
 const { WidgetScreen, Widgets } = require("../src/Widgets");
 const { Editor } = require("../src/Profile");
-const { Card, Avatar } = require("../src/People");
+const { Card, Cover, Avatar } = require("../src/People");
 const { RequestProvider, trimPhotos } = require("../src/images");
 const { encode } = require("../src/media");
 
@@ -418,7 +418,7 @@ test("unknown widget kinds from a newer server are ignored", () => {
 });
 test("match avatars and cards share one download of the main photo", async () => {
   show(
-    h(React.Fragment, null, h(Avatar, { p: server }), h(Card, { p: server })),
+    h(React.Fragment, null, h(Avatar, { p: server }), h(Cover, { p: server })),
   );
   await waitFor(() =>
     expect(screen.UNSAFE_getAllByType(Image)).toHaveLength(2),
@@ -426,8 +426,26 @@ test("match avatars and cards share one download of the main photo", async () =>
   // Two views of one photo share a download.
   expect(request.mock.calls).toEqual([["/photos/a"]]);
 });
+test("the first look shows the photo, name and place but no details", async () => {
+  const p = {
+    ...server,
+    Country: "Spain",
+    Bio: "A long story",
+    Score: 40,
+    Shared: ["Björk"],
+    Tags: { artists: ["Björk"] },
+  };
+  show(h(Cover, { p }));
+  await waitFor(() =>
+    expect(screen.UNSAFE_getAllByType(Image)).toHaveLength(1),
+  );
+  expect(screen.getByText("Ari")).toBeTruthy();
+  expect(screen.getByText("Spain")).toBeTruthy();
+  expect(screen.getByText("40% taste overlap")).toBeTruthy();
+  expect(screen.queryByText(/A long story|Björk|@/)).toBeNull();
+});
 test("full profiles page through photos without refetching them", async () => {
-  show(h(Card, { p: server, full: true }));
+  show(h(Card, { p: server }));
   await screen.findByLabelText("Photo 1 of 3, Ari");
   expect(screen.getByText("1 / 3")).toBeTruthy();
   await screen.findByText("1 / 3");

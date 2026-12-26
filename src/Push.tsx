@@ -4,7 +4,8 @@ import { Platform, Alert } from "react-native";
 import * as Secure from "expo-secure-store";
 import Constants from "expo-constants";
 import type { Request } from "./auth";
-import { Btn, failure } from "./ui";
+import { Bell } from "lucide-react-native";
+import { Group, Item, failure } from "./ui";
 const storage = "social.device";
 export async function unregister(request: Request) {
   const Token = await Secure.getItemAsync(storage);
@@ -46,8 +47,14 @@ export function Push({ request }: { request: Request }) {
     set(true);
   }
   return (
-    <Btn on={() => toggle().catch(failure)}>
-      {enabled ? "Disable notifications" : "Enable notifications"}
-    </Btn>
+    <Group title="Notifications">
+      <Item
+        Icon={Bell}
+        title="Activity alerts"
+        detail="Messages and connection requests"
+        value={enabled}
+        on={() => toggle().catch(failure)}
+      />
+    </Group>
   );
 }

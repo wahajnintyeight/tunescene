@@ -13,6 +13,12 @@ export type Widget = {
   Title: string;
   Body: string;
 };
+export type SpotifyPick = { Name: string; By: string; URL: string };
+export type SpotifyTaste = {
+  Artists: SpotifyPick[];
+  Songs: SpotifyPick[];
+  Updated: string;
+};
 export type Profile = {
   ID: string;
   Name: string;
@@ -25,12 +31,14 @@ export type Profile = {
   Tags: Record<string, string[]>;
   Visible: boolean;
   Hidden?: string[];
-  Shared?: string[];
+  Shared?: string[] | null;
   Score?: number;
   Relation?: string;
   // Opaque photo IDs. The first is the main photo. Go may send null.
   Photos?: string[] | null;
   Widgets?: Widget[] | null;
+  // Set by the gateway only. Saving the profile leaves it unchanged.
+  Spotify?: SpotifyTaste | null;
 };
 export type Event = {
   Sender: string;
@@ -54,6 +62,18 @@ export const blank: Profile = {
   Tags: {},
   Visible: true,
 };
+// Reads the address Spotify returned to. A code only counts when the state is
+// the one this device made for this attempt.
+export function spotifyReturn(url: string, state: string) {
+  const query: Record<string, string> = {};
+  for (const [, k, v] of url.split("#")[0].matchAll(/[?&]([^=&]+)=([^&]*)/g))
+    query[k] = decodeURIComponent(v);
+  if (query.state !== state) return { cancelled: false, code: "" };
+  return {
+    cancelled: query.error === "access_denied",
+    code: query.error ? "" : (query.code ?? ""),
+  };
+}
 export const tags = (s: string) => [
   ...new Set(
     s

@@ -5,6 +5,8 @@ module.exports = {
   name: env.APP_NAME?.trim() || "Social Dev",
   slug: env.APP_SLUG?.trim() || "social-mobile",
   version: require("./package.json").version,
+  // Spotify returns to socialmobile://spotify after consent.
+  scheme: "socialmobile",
   userInterfaceStyle: "automatic",
   icon: "./assets/icon.png",
   android: {

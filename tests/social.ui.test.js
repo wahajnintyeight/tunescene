@@ -13,6 +13,7 @@ const url = process.env.SOCIAL_UI_URL;
 if (!/^http:\/\/127\.0\.0\.1:\d+$/.test(url))
   throw Error("Run via TestMobileUI against the ephemeral Go gateway");
 process.env.EXPO_PUBLIC_GATEWAY = url;
+process.env.EXPO_PUBLIC_SPOTIFY = "true";
 jest.mock(
   "react-native-safe-area-context",
   () => require("react-native-safe-area-context/jest/mock").default,
@@ -47,6 +48,14 @@ jest.mock("expo-apple-authentication", () => ({}));
 jest.mock("@react-native-google-signin/google-signin", () => ({
   GoogleSignin: { configure() {}, async signOut() {} },
 }));
+// Stands in for the Spotify consent page, which returns to the app's address.
+const mockConsent = jest.fn();
+jest.mock("expo-web-browser", () => ({
+  openAuthSessionAsync: (...args) => mockConsent(...args),
+  getCustomTabsSupportingBrowsersAsync: async () => ({
+    servicePackages: ["com.android.chrome"],
+  }),
+}));
 jest.mock("expo-secure-store", () => {
   const values = new Map();
   return {
@@ -77,6 +86,21 @@ global.WebSocket = class extends Socket {
 global.fetch = (address, opt) =>
   new Promise((resolve, reject) => {
     const endpoint = new URL(address);
+    if (endpoint.hostname === "itunes.apple.com")
+      return resolve({
+        ok: true,
+        status: 200,
+        json: async () => ({
+          results: [
+            {
+              artistId: 1,
+              artistName: "Mitski",
+              trackId: 2,
+              trackName: "My Love Mine All Mine",
+            },
+          ],
+        }),
+      });
     if (endpoint.origin !== url) throw Error("Unexpected network destination");
     const req = http.request(
       endpoint,
@@ -106,6 +130,10 @@ const tap = async (name) => {
   await act(async () => {
     fireEvent.press(el);
   });
+};
+const icon = async (label) => {
+  const el = await screen.findByLabelText(label);
+  await act(async () => void fireEvent.press(el));
 };
 const fill = (name, value) =>
   fireEvent.changeText(screen.getByLabelText(name), value);
@@ -140,7 +168,7 @@ test("adult onboarding, pass, undo, incoming request, live session, report, bloc
   await tap("Continue");
   await shown("On repeat");
   fill("ARTISTS", "West");
-  fill("Search Spotify", "Mitski");
+  fill("Search music", "Mitski");
   await shown("My Love Mine All Mine");
   fireEvent.press(screen.getByLabelText("Add artist Mitski"));
   fireEvent.press(screen.getByLabelText("Add track My Love Mine All Mine"));
@@ -221,16 +249,63 @@ test("adult onboarding, pass, undo, incoming request, live session, report, bloc
   expect((await peer("/connections")).People).toHaveLength(0);
   expect(profiles.length).toBe(36);
   await tab("Profile");
-  await tap("Edit profile and privacy");
-  await shown("The basics");
+  await icon("Settings");
+  await icon("Show in discovery");
+  await waitFor(async () =>
+    expect((await account(mockPrimary)("/me")).Visible).toBe(false),
+  );
+  await waitFor(() =>
+    expect(
+      screen.getByLabelText("Show in discovery").props.accessibilityState
+        .disabled,
+    ).toBe(false),
+  );
+  await icon("Show in discovery");
+  await waitFor(async () =>
+    expect((await account(mockPrimary)("/me")).Visible).toBe(true),
+  );
+  const consent = (reply) =>
+    mockConsent.mockImplementationOnce(async (page, back) => {
+      const state = new URL(page).searchParams.get("state");
+      return { type: "success", url: back + "?" + reply(state) };
+    });
+  mockConsent.mockImplementationOnce(async () => ({ type: "cancel" }));
+  await tap("Connect Spotify");
+  consent((state) => "error=access_denied&state=" + state);
+  await tap("Connect Spotify");
+  await shown("Connect Spotify");
+  consent(() => "code=good&state=someone-elses-attempt");
+  await tap("Connect Spotify");
+  await waitFor(() =>
+    expect(alert.mock.calls.at(-1)[1]).toMatch(/didn’t finish/),
+  );
+  consent((state) => "code=refused&state=" + state);
+  await tap("Connect Spotify");
+  await waitFor(() =>
+    expect(alert.mock.calls.at(-1)[1]).toMatch(/doesn’t allow this account/),
+  );
+  expect((await account(mockPrimary)("/me")).Spotify).toBeNull();
+  consent((state) => "code=good&state=" + state);
+  await tap("Connect Spotify");
+  await shown("Update from Spotify");
+  expect(mockConsent.mock.calls.at(-1)[2]).toEqual(
+    Platform.OS === "android" ? { browserPackage: "com.android.chrome" } : {},
+  );
+  await tap("← Back");
+  await shown("Top artists on Spotify");
+  screen.getByLabelText("Open Heartbreak Anniversary by GIVĒON in Spotify");
+  await tap("Preview");
+  await shown(/what people see/);
+  await tap("← Back");
+  await tap("Edit profile");
+  await shown("Basics");
   fill("About you", "Updated bio");
-  for (const step of ["On repeat", "On screen", "Here for", "Your preview"]) {
-    await tap("Continue");
-    await shown(step);
-  }
+  await tap("Sharing");
   fireEvent(screen.getByLabelText("Share artists"), "valueChange", false);
   await tap("Save profile");
-  await shown("Edit profile and privacy");
+  await shown("Edit profile");
+  await shown("Updated bio");
+  await shown("Artists · Only you");
   const edited = await account(mockPrimary)("/me");
   expect(edited.Hidden).toEqual(["artists"]);
   expect(edited.Bio).toBe("Updated bio");
@@ -239,12 +314,20 @@ test("adult onboarding, pass, undo, incoming request, live session, report, bloc
   );
   expect(shared.Tags.artists).toBeUndefined();
   expect(shared.DOB).toBe("");
+  expect(shared.Spotify.Artists[0].Name).toBe("GIVĒON");
+  await icon("Settings");
+  await tap("Disconnect Spotify");
+  await act(async () => alert.mock.calls.at(-1)[2][1].onPress());
+  await shown("Connect Spotify");
+  expect((await account(mockPrimary)("/me")).Spotify).toBeNull();
   await tap("Sign out");
   await shown("Continue with Google");
   await tap("Continue with Google");
   await shown("Worldwide");
   await tab("Profile");
   await shown("Updated bio");
+  expect(screen.queryByText("Top artists on Spotify")).toBeNull();
+  await icon("Settings");
   await tap("Delete social account");
   await act(async () => alert.mock.calls.at(-1)[2][1].onPress());
   await shown("Continue with Google");

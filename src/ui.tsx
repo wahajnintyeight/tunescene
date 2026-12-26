@@ -7,12 +7,14 @@ import {
   useColorScheme,
   Alert,
   ScrollView,
+  Switch,
   FlatList,
   BackHandler,
   KeyboardAvoidingView,
   Platform,
   type TextInputProps,
 } from "react-native";
+import { ChevronRight, type LucideIcon } from "lucide-react-native";
 export function useColors() {
   return useColorScheme() === "light"
     ? {
@@ -158,6 +160,133 @@ export function Btn({
       <T bold tone={danger ? "rose" : primary ? "on" : "ink"}>
         {children}
       </T>
+    </Pressable>
+  );
+}
+// A titled block on the profile page with one link to edit it.
+export function Section({
+  title,
+  note,
+  action,
+  on,
+  children,
+}: Kids & { title: string; note?: string; action: string; on: () => void }) {
+  return (
+    <View style={{ gap: 12 }}>
+      <View style={{ flexDirection: "row", alignItems: "center", gap: 10 }}>
+        <T size={20}>{title}</T>
+        <View style={{ flex: 1 }}>
+          {!!note && (
+            <T size={14} tone="muted">
+              {note}
+            </T>
+          )}
+        </View>
+        <Pressable
+          accessibilityRole="button"
+          accessibilityLabel={action}
+          onPress={on}
+          style={({ pressed }) => ({
+            minHeight: 48,
+            minWidth: 48,
+            alignItems: "flex-end",
+            justifyContent: "center",
+            opacity: pressed ? 0.6 : 1,
+          })}
+        >
+          <T bold tone="accent">
+            {action.split(" ")[0]}
+          </T>
+        </Pressable>
+      </View>
+      {children}
+    </View>
+  );
+}
+// Settings rows in one rounded panel. The gap shows as a divider line.
+export function Group({ title, children }: Kids & { title: string }) {
+  const c = useColors();
+  return (
+    <View style={{ gap: 8 }}>
+      <T size={14} tone="muted" bold>
+        {title}
+      </T>
+      <View
+        style={{
+          borderRadius: 18,
+          overflow: "hidden",
+          gap: 1,
+          backgroundColor: c.line,
+        }}
+      >
+        {children}
+      </View>
+    </View>
+  );
+}
+// Pass value to draw a switch instead of an arrow.
+export function Item({
+  Icon,
+  title,
+  detail,
+  value,
+  danger,
+  disabled,
+  on,
+}: {
+  Icon: LucideIcon;
+  title: string;
+  detail?: string;
+  value?: boolean;
+  danger?: boolean;
+  disabled?: boolean;
+  on: () => void;
+}) {
+  const c = useColors();
+  const toggle = value !== undefined;
+  return (
+    <Pressable
+      accessibilityRole={toggle ? "switch" : "button"}
+      accessibilityLabel={title}
+      accessibilityHint={detail}
+      accessibilityState={{ disabled, ...(toggle && { checked: value }) }}
+      disabled={disabled}
+      onPress={on}
+      style={({ pressed }) => ({
+        backgroundColor: c.panel,
+        minHeight: 60,
+        paddingHorizontal: 16,
+        paddingVertical: 12,
+        flexDirection: "row",
+        alignItems: "center",
+        gap: 14,
+        opacity: disabled ? 0.6 : pressed ? 0.8 : 1,
+      })}
+    >
+      <Icon size={20} color={danger ? c.rose : c.accent} />
+      <View style={{ flex: 1, gap: 2 }}>
+        <T tone={danger ? "rose" : "ink"}>{title}</T>
+        {!!detail && (
+          <T tone="muted" size={13}>
+            {detail}
+          </T>
+        )}
+      </View>
+      {toggle ? (
+        <View
+          pointerEvents="none"
+          importantForAccessibility="no-hide-descendants"
+          accessibilityElementsHidden
+        >
+          <Switch
+            value={value}
+            trackColor={{ false: c.line, true: c.accent }}
+            thumbColor={value ? c.on : c.muted}
+          />
+        </View>
+      ) : (
+        !danger && <ChevronRight size={18} color={c.muted} />
+      )}
     </Pressable>
   );
 }

@@ -3,6 +3,7 @@ import { View, Text, Pressable, useWindowDimensions } from "react-native";
 import { LinearGradient } from "expo-linear-gradient";
 import {
   ChevronRight,
+  ChevronUp,
   Music2,
   Clapperboard,
   Languages,
@@ -11,7 +12,8 @@ import {
 import { T, useColors } from "./ui";
 import type { Profile, Event } from "./model";
 import { Gallery, Photo, type Picture } from "./images";
-import { WidgetHint, Widgets } from "./Widgets";
+import { Widgets } from "./Widgets";
+import { SpotifyPicks } from "./Spotify";
 
 const covers = [
   ["#48347C", "#21234A"],
@@ -19,9 +21,15 @@ const covers = [
   ["#773553", "#402B63"],
   ["#424990", "#233456"],
 ] as const;
-function colors(p: Profile) {
+export function colors(p: Profile) {
   return covers[(p.Name.codePointAt(0) ?? 0) % covers.length];
 }
+const initials = (p: Profile) =>
+  p.Name.split(/\s+/)
+    .slice(0, 2)
+    .map((x) => Array.from(x)[0])
+    .join("")
+    .toUpperCase();
 export function Avatar({ p, size = 48 }: { p: Profile; size?: number }) {
   return (
     <LinearGradient
@@ -38,13 +46,104 @@ export function Avatar({ p, size = 48 }: { p: Profile; size?: number }) {
       <Text
         style={{ fontSize: size * 0.4, color: "#F8F7FF", fontWeight: "700" }}
       >
-        {p.Name.split(/\s+/)
-          .slice(0, 2)
-          .map((x) => Array.from(x)[0])
-          .join("")
-          .toUpperCase()}
+        {initials(p)}
       </Text>
       <Photo id={p.Photos?.[0]} />
+    </LinearGradient>
+  );
+}
+export const place = (p: Profile) =>
+  [p.City, p.Country].filter(Boolean).join(", ");
+// First look in Discover. The photo fills the card, and everything else waits
+// until the member opens the profile.
+export function Cover({ p }: { p: Profile }) {
+  // Leaves room for the header, filters, Pass and Connect, and the tab bar.
+  const height = Math.max(320, useWindowDimensions().height - 350);
+  return (
+    <LinearGradient
+      colors={colors(p)}
+      start={{ x: 0, y: 0 }}
+      end={{ x: 1, y: 1 }}
+      style={{
+        height,
+        borderRadius: 24,
+        overflow: "hidden",
+        justifyContent: "flex-end",
+      }}
+    >
+      <View
+        style={{
+          position: "absolute",
+          top: 0,
+          left: 0,
+          right: 0,
+          bottom: 60,
+          alignItems: "center",
+          justifyContent: "center",
+        }}
+      >
+        <Text style={{ fontSize: 120, fontWeight: "700", color: "#FFFFFF40" }}>
+          {initials(p)}
+        </Text>
+      </View>
+      <Photo id={p.Photos?.[0]} />
+      <LinearGradient
+        colors={["#0B0D1200", "#0B0D12E6"]}
+        style={{
+          position: "absolute",
+          left: 0,
+          right: 0,
+          bottom: 0,
+          height: 200,
+        }}
+      />
+      <View
+        style={{
+          padding: 20,
+          flexDirection: "row",
+          alignItems: "flex-end",
+          gap: 12,
+        }}
+      >
+        <View style={{ flex: 1, gap: 4 }}>
+          <Text
+            numberOfLines={2}
+            style={{
+              color: "#FFFFFF",
+              fontSize: 32,
+              letterSpacing: -1,
+              fontWeight: "700",
+            }}
+          >
+            {p.Name}
+          </Text>
+          {!!place(p) && (
+            <Text
+              numberOfLines={1}
+              style={{ fontSize: 16, lineHeight: 23, color: "#E5E2FB" }}
+            >
+              {place(p)}
+            </Text>
+          )}
+          {!!p.Score && (
+            <Text style={{ fontSize: 15, fontWeight: "600", color: "#5EEAD4" }}>
+              {p.Score}% taste overlap
+            </Text>
+          )}
+        </View>
+        <View
+          style={{
+            width: 44,
+            height: 44,
+            borderRadius: 22,
+            alignItems: "center",
+            justifyContent: "center",
+            backgroundColor: "#FFFFFF2E",
+          }}
+        >
+          <ChevronUp color="#FFFFFF" size={24} />
+        </View>
+      </View>
     </LinearGradient>
   );
 }
@@ -149,13 +248,86 @@ const order = [
   "intentions",
   "languages",
 ];
+const screenTags = [
+  "movies",
+  "shows",
+  "film genres",
+  "actors",
+  "directors",
+  "watched",
+  "watchlist",
+];
+export const tagSections = (p: Profile, own = false) =>
+  Object.entries(p.Tags ?? {})
+    .filter(
+      ([k, v]) =>
+        v.length &&
+        (own ||
+          (!p.Hidden?.includes(k) && !["watched", "watchlist"].includes(k))),
+    )
+    .sort(
+      ([a], [b]) => (order.indexOf(a) + 1 || 99) - (order.indexOf(b) + 1 || 99),
+    );
+// Picks both people share are mint with a border, so color is not the only cue.
+export function TagSection({
+  name,
+  items,
+  shared,
+  note,
+}: {
+  name: string;
+  items: string[];
+  // Go sends null when nothing is shared.
+  shared?: string[] | null;
+  note?: string;
+}) {
+  const c = useColors();
+  const common = new Set((shared ?? []).map((s) => s.trim().toLowerCase()));
+  const Icon = screenTags.includes(name)
+    ? Clapperboard
+    : name === "languages"
+      ? Languages
+      : name === "intentions"
+        ? HeartHandshake
+        : Music2;
+  return (
+    <View style={{ gap: 8 }}>
+      <View style={{ flexDirection: "row", alignItems: "center", gap: 8 }}>
+        <Icon size={16} color={c.accent} />
+        <T tone="muted" size={14}>
+          {name[0].toUpperCase() + name.slice(1) + (note ? " · " + note : "")}
+        </T>
+      </View>
+      <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 8 }}>
+        {items.map((x) => {
+          const match = common.has(x.trim().toLowerCase());
+          return (
+            <View
+              key={x}
+              style={{
+                paddingHorizontal: 12,
+                paddingVertical: 7,
+                borderRadius: 16,
+                borderWidth: 1,
+                borderColor: match ? c.mint : c.line,
+                backgroundColor: c.bg,
+              }}
+            >
+              <T size={15} bold={match} tone={match ? "mint" : "ink"}>
+                {x}
+              </T>
+            </View>
+          );
+        })}
+      </View>
+    </View>
+  );
+}
 export function Card({
   p,
-  full = false,
   drafts = [],
 }: {
   p: Profile;
-  full?: boolean;
   // Photos picked during onboarding that are still on this device.
   drafts?: Picture[];
 }) {
@@ -165,16 +337,7 @@ export function Card({
     ...(p.Photos ?? []).map((id) => ({ id })),
     ...drafts,
   ];
-  const sections = Object.entries(p.Tags ?? {})
-    .filter(
-      ([k, v]) =>
-        v.length &&
-        !p.Hidden?.includes(k) &&
-        !["watched", "watchlist"].includes(k),
-    )
-    .sort(
-      ([a], [b]) => (order.indexOf(a) + 1 || 99) - (order.indexOf(b) + 1 || 99),
-    );
+  const sections = tagSections(p);
   return (
     <View
       style={{ backgroundColor: c.panel, borderRadius: 24, overflow: "hidden" }}
@@ -186,9 +349,7 @@ export function Card({
         style={{
           padding: 22,
           gap: 8,
-          minHeight: photos.length
-            ? Math.max(240, height * (full ? 0.5 : 0.32))
-            : 146,
+          minHeight: photos.length ? Math.max(240, height * 0.5) : 146,
           justifyContent: "flex-end",
           overflow: "hidden",
         }}
@@ -211,11 +372,7 @@ export function Card({
         ))}
         {!!photos.length && (
           <>
-            {full ? (
-              <Gallery items={photos} name={p.Name} />
-            ) : (
-              <Photo {...photos[0]} />
-            )}
+            <Gallery items={photos} name={p.Name} />
             <LinearGradient
               pointerEvents="none"
               colors={["#0B0D1200", "#0B0D12E6"]}
@@ -251,58 +408,22 @@ export function Card({
             <T tone="mint" bold>
               {p.Score}% taste overlap
             </T>
-            <Text
-              numberOfLines={full ? undefined : 2}
-              style={{ fontSize: 15, color: c.muted, lineHeight: 21 }}
-            >
+            <Text style={{ fontSize: 15, color: c.muted, lineHeight: 21 }}>
               In common · {p.Shared.join(" · ")}
             </Text>
           </View>
         )}
         {!!p.Bio && (
-          <Text
-            numberOfLines={full ? undefined : 3}
-            style={{ color: c.ink, fontSize: 17, lineHeight: 24 }}
-          >
+          <Text style={{ color: c.ink, fontSize: 17, lineHeight: 24 }}>
             {p.Bio}
           </Text>
         )}
         {!!p.Prompt && <T tone="accent">“{p.Prompt}”</T>}
-        {full ? <Widgets list={p.Widgets} /> : <WidgetHint list={p.Widgets} />}
-        {sections.slice(0, full ? 99 : photos.length ? 2 : 3).map(([k, v]) => {
-          const Icon = [
-            "movies",
-            "shows",
-            "film genres",
-            "actors",
-            "directors",
-          ].includes(k)
-            ? Clapperboard
-            : k === "languages"
-              ? Languages
-              : k === "intentions"
-                ? HeartHandshake
-                : Music2;
-          return (
-            <View
-              key={k}
-              style={{ flexDirection: "row", alignItems: "center", gap: 14 }}
-            >
-              <Icon size={21} color={c.accent} />
-              <View style={{ flex: 1, gap: 2 }}>
-                <T tone="muted" size={13}>
-                  {k[0].toUpperCase() + k.slice(1)}
-                </T>
-                <Text
-                  numberOfLines={full ? undefined : 2}
-                  style={{ color: c.ink, fontSize: 16, lineHeight: 22 }}
-                >
-                  {v.join(" · ")}
-                </Text>
-              </View>
-            </View>
-          );
-        })}
+        <Widgets list={p.Widgets} />
+        <SpotifyPicks taste={p.Spotify} />
+        {sections.map(([k, v]) => (
+          <TagSection key={k} name={k} items={v} shared={p.Shared} />
+        ))}
       </View>
     </View>
   );
