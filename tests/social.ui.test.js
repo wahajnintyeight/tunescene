@@ -140,6 +140,14 @@ test("adult onboarding, pass, undo, incoming request, live session, report, bloc
   await tap("Continue");
   await shown("On repeat");
   fill("ARTISTS", "West");
+  fill("Search Spotify", "Mitski");
+  await shown("My Love Mine All Mine");
+  fireEvent.press(screen.getByLabelText("Add artist Mitski"));
+  fireEvent.press(screen.getByLabelText("Add track My Love Mine All Mine"));
+  expect(screen.getByLabelText("ARTISTS").props.value).toBe("West, Mitski");
+  expect(screen.getByLabelText("SONGS").props.value).toBe(
+    "My Love Mine All Mine",
+  );
   await tap("Continue");
   await shown("On screen");
   fill("MOVIES", "Arrival");

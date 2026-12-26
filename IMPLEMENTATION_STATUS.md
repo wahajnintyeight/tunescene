@@ -4,6 +4,7 @@
 - Configurable native name, independent identifiers, themes, five destinations and gated Google and iOS Apple login with Secure Store restoration.
 - Adult onboarding, local drafts between steps, profile editing, visibility controls, manual selections, private lists, shared interest explanations, regional filtering, swipe and button actions.
 - Up to six ordered profile photos from an in-app camera or the library, with a 4:5 cropper (drag, pinch, rotate, flip), upload progress, main photo, removal, retry and onboarding selection. Photos appear on discovery cards, people lists, chats and full profiles. Up to four editable profile widgets.
+- Spotify artist, track and album search in the “On repeat” profile step, routed through server-side Client Credentials. Search results can be added to profile taste tags and opened in Spotify.
 - Mutual requests, persisted messaging, read events, discovery invitations, reactions, shared recommendations and live refresh on a single gateway.
 - Reports, blocking, social profile deletion, export of profile and sent events, activity view, optional push queue and manual update UI.
 
@@ -12,6 +13,7 @@
 - Go gateway compilation and disposable MongoDB replica-set tests with simulated authentication. Includes privacy, age gate, pagination, access before mutual consent, duplicate events, live signal, room membership, block enforcement, deletion and simulated Expo tickets.
 
 - Android and iOS Jest presets ran React Native flows with 37 local profiles per run over HTTP and WebSockets. Tests cover profile edits, discovery, privacy, search, undo, acceptance, chat, recommendations, reports, blocking, account deletion and return sign-in. Native controls, storage and identity providers are simulated.
+- Spotify search UI and route are covered with a local Spotify REST stub. Live Spotify requests remain unverified until gateway credentials are configured.
 
 - Photo and widget UI tests on both Jest presets against an in-memory stand-in with a simulated picker and image encoder.
 
@@ -20,6 +22,7 @@
 
 ## Required before release
 - Rebuild native binaries for expo-camera, expo-image-picker and expo-image-manipulator. Verify camera capture and permission refusal, and repeat library and upload tests on signed builds. Profile export currently contains photo IDs only.
+- Set Spotify Client ID and Client Secret in the Phoenix gateway server environment before testing the live catalog API. Do not add either value to the mobile build.
 - Configure and verify Firebase, Google and Apple credentials, policy URLs, final identifiers, staging proxy, EAS, physical push delivery, OTA rollback and signed Android and iOS builds. Run end-to-end multi-device tests, failure scenarios, accessibility, load and security reviews.
 - Add photo moderation, section ordering, provider search, media detail and playback where licensed, collections and ratings, complementary discovery, community search, explicit account linking and full data portability.
 - Add presence and typing, cross-instance invalidation, durable client retries, background notification receipts and device cleanup on expiry, quiet hours, category controls, deep links, moderation tooling and abuse review. Reports currently require manual database review.

@@ -24,6 +24,7 @@ func TestDeviceSession(t *testing.T) {
 		}
 		return identity{uid, true}, nil
 	}}
+	a.spotify = testSpotifyClient(t)
 	ln, err := net.Listen("tcp", "127.0.0.1:56975")
 	if err != nil {
 		t.Fatal(err)

@@ -20,6 +20,7 @@ Social Mobile is an Android and iOS app for meeting people through shared taste 
 ## Features
 
 - **Profiles:** up to six ordered photos, with an in-app camera and a cropper that supports drag, pinch, rotate and flip.
+- **Music taste:** search Spotify artists, tracks and albums while editing the “On repeat” profile section. Add picks directly to your profile and open items in Spotify.
 - **Widgets:** up to four cards for a song, film, show, playlist, quote or question.
 - **Discovery:** swipe or tap through people, ranked by the interests you share.
 - **Chat and sessions:** message mutual connections and swap recommendations in music or movie sessions.
@@ -40,6 +41,8 @@ npx expo start --dev-client
 ```
 
 The camera, photo picker and Google sign-in need a development build. They do not run in Expo Go.
+
+Spotify search credentials belong in the Phoenix gateway server environment as `SPOTIFY_CLIENT_ID` and `SPOTIFY_CLIENT_SECRET`. Keep them out of the mobile `.env` and app build. The app searches through the authenticated gateway.
 
 | Command                | What it checks                              |
 | ---------------------- | ------------------------------------------- |

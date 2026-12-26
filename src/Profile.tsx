@@ -8,6 +8,7 @@ import type { Draft } from "./media";
 import { DraftPhotos } from "./PhotoEditor";
 import { WidgetFields } from "./Widgets";
 import { Btn, Field, PageView, Row, T, failure } from "./ui";
+import { SpotifySearch, type SpotifyItem } from "./SpotifySearch";
 const steps = [
   "The basics",
   "On repeat",
@@ -188,6 +189,25 @@ export function Editor({
           onChangeText={(s) => change({ ...values, [k]: s })}
         />
       ))}
+      {step === 1 && (
+        <SpotifySearch
+          onChoose={(item: SpotifyItem) => {
+            const key =
+              item.type === "artist"
+                ? "artists"
+                : item.type === "album"
+                  ? "albums"
+                  : "songs";
+            const existing = tags(values[key] ?? "");
+            if (
+              !existing.some(
+                (value) => value.toLowerCase() === item.name.toLowerCase(),
+              )
+            )
+              change({ ...values, [key]: [...existing, item.name].join(", ") });
+          }}
+        />
+      )}
       {step === 3 && (
         <>
           <T bold>Profile widgets</T>
