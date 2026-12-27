@@ -241,11 +241,28 @@ export function DraftPhotos({
   drafts,
   set,
   before,
+  google,
 }: {
   drafts: Draft[];
   set: React.Dispatch<React.SetStateAction<Draft[]>>;
   before: () => Promise<void>;
+  // The member's Google photo. Only added when they ask for it.
+  google?: string;
 }) {
+  const [adding, wait] = useState(false),
+    [added, mark] = useState(false);
+  async function addGoogle() {
+    wait(true);
+    try {
+      const photo = await encode(google!);
+      set((old) => [...old, photo].slice(0, photoLimit));
+      mark(true);
+    } catch {
+      failure(Error("Your Google photo couldn’t be loaded. Try again."));
+    } finally {
+      wait(false);
+    }
+  }
   const { picking, open, crop, studio } = usePicker(
     photoLimit - drafts.length,
     (found, replaced) =>
@@ -265,7 +282,7 @@ export function DraftPhotos({
       </T>
       <PhotoGrid
         tiles={drafts.map((d) => ({ key: d.uri, uri: d.uri }))}
-        busy={picking}
+        busy={picking || adding}
         add={open}
         move={(key, step) =>
           set((old) =>
@@ -279,6 +296,11 @@ export function DraftPhotos({
         remove={(key) => set((old) => old.filter((d) => d.uri !== key))}
         crop={crop}
       />
+      {!!google && drafts.length < photoLimit && (!added || !drafts.length) && (
+        <Btn disabled={picking || adding} on={addGoogle}>
+          {adding ? "Adding…" : "Use my Google photo"}
+        </Btn>
+      )}
       {studio}
     </View>
   );

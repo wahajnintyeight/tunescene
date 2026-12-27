@@ -3,6 +3,7 @@
 ## Implemented
 - Configurable native name, independent identifiers, themes, five destinations and gated Google and iOS Apple login with Secure Store restoration.
 - Adult onboarding, local drafts between steps, profile editing, visibility controls, manual selections, private lists, shared interest explanations, regional filtering, swipe and button actions.
+- A new profile starts with the Google display name and a suggested username, both editable, and offers the Google photo as a button. Only blanks are filled. Birth date is always entered by hand.
 - Up to six ordered profile photos from an in-app camera or the library, with a 4:5 cropper (drag, pinch, rotate, flip), upload progress, main photo, removal, retry and onboarding selection. Photos appear on discovery cards, people lists, chats and full profiles. Up to four editable profile widgets.
 - Artist, song and album search in the “On repeat” profile step, using the public iTunes Search API directly from the app. Results can be added to profile taste tags and opened in Apple Music.
 - Movie search in the “On screen” profile step uses the same public catalog and adds selected titles to movie tags.

@@ -84,6 +84,19 @@ export const tags = (s: string) => [
       .filter(Boolean),
   ),
 ];
+// Starts a username from a display name. The number makes a clash less likely.
+// Names without enough Latin letters get no suggestion.
+export function suggestHandle(
+  name: string,
+  number = 100 + Math.floor(Math.random() * 900),
+) {
+  const plain = name
+    .normalize("NFKD")
+    .replace(/[^a-z0-9]/gi, "")
+    .toLowerCase()
+    .slice(0, 21);
+  return plain.length < 3 ? "" : plain + number;
+}
 export function adult(date: string, now = new Date()) {
   const d = new Date(date + "T00:00:00Z");
   if (

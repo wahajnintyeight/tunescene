@@ -3,8 +3,16 @@ import { ScrollView, Switch, Alert } from "react-native";
 import * as Secure from "expo-secure-store";
 import { Card } from "./People";
 import { useBack } from "./ui";
-import { adult, blank, cleanWidgets, tags, type Profile } from "./model";
+import {
+  adult,
+  blank,
+  cleanWidgets,
+  suggestHandle,
+  tags,
+  type Profile,
+} from "./model";
 import type { Draft } from "./media";
+import type { Identity } from "./auth";
 import { DraftPhotos } from "./PhotoEditor";
 import { WidgetFields } from "./Widgets";
 import { Btn, Field, PageView, Row, T, confirm, failure } from "./ui";
@@ -40,12 +48,15 @@ export function Editor({
   current,
   start: first = 0,
   draftKey,
+  identify,
   save,
   exit,
 }: {
   current: Profile | null;
   start?: number;
   draftKey: string;
+  // The name and photo of the account used to sign in, for a new profile.
+  identify?: () => Promise<Identity>;
   save: (p: Profile, photos: Draft[]) => Promise<void>;
   exit: () => void;
 }) {
@@ -60,6 +71,17 @@ export function Editor({
   const [initial] = useState(values);
   const [photos, arrange] = useState<Draft[]>([]);
   const [ready, start] = useState(!!current);
+  const [googlePhoto, offer] = useState("");
+  // Fills blanks only, so a restored draft or typed text is never replaced.
+  async function prefill() {
+    const { name = "", photo = "" } = (await identify?.()) ?? {};
+    offer(photo);
+    set((p) => ({
+      ...p,
+      Name: p.Name || name.slice(0, 60),
+      Handle: p.Handle || suggestHandle(name),
+    }));
+  }
   React.useEffect(() => {
     if (!current)
       Secure.getItemAsync(draftKey)
@@ -73,7 +95,10 @@ export function Editor({
           }
         })
         .catch(failure)
-        .finally(() => start(true));
+        .finally(() => {
+          start(true);
+          prefill().catch(() => {});
+        });
   }, []);
   const keep = (step: number) =>
     Secure.setItemAsync(
@@ -145,7 +170,12 @@ export function Editor({
         </>
       )}
       {step === 0 && !current && (
-        <DraftPhotos drafts={photos} set={arrange} before={() => keep(0)} />
+        <DraftPhotos
+          drafts={photos}
+          set={arrange}
+          before={() => keep(0)}
+          google={googlePhoto}
+        />
       )}
       {step === 0 &&
         (

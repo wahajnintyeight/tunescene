@@ -453,6 +453,51 @@ test("new members can pick photos and widgets before the profile is saved", asyn
     { Kind: "quote", Title: "", Body: "Stay curious" },
   ]);
 });
+test("a new profile starts from the Google name and offers the photo", async () => {
+  const identify = jest.fn(async () => ({
+    name: "Ana López",
+    photo: "https://example.test/me=s1024-c",
+  }));
+  const props = { current: null, identify, save: jest.fn(), exit() {} };
+  show(h(Editor, { ...props, draftKey: "google" }));
+  await screen.findByDisplayValue("Ana López");
+  screen.getByDisplayValue(/^analopez\d{3}$/);
+  // The photo is only added when asked for.
+  expect(mockManipulate).not.toHaveBeenCalled();
+  expect(screen.queryByLabelText("Photo 1, main photo")).toBeNull();
+  await press("Use my Google photo");
+  await screen.findByLabelText("Photo 1, main photo");
+  expect(mockManipulate.mock.calls[0][0]).toBe(
+    "https://example.test/me=s1024-c",
+  );
+  expect(screen.queryByText("Use my Google photo")).toBeNull();
+});
+test("Google details never replace a saved draft", async () => {
+  const Secure = require("expo-secure-store");
+  await Secure.setItemAsync(
+    "kept",
+    JSON.stringify({
+      p: { ...base, ID: "", Name: "Mine", Handle: "my_own" },
+      values: {},
+      step: 0,
+    }),
+  );
+  const props = { current: null, save: jest.fn(), exit() {} };
+  const identify = async () => ({ name: "Ana López" });
+  show(h(Editor, { ...props, identify, draftKey: "kept" }));
+  await screen.findByDisplayValue("Mine");
+  await act(async () => {});
+  screen.getByDisplayValue("my_own");
+});
+test("setup still opens when Google details are unavailable", async () => {
+  const props = { current: null, save: jest.fn(), exit() {} };
+  const offline = async () => Promise.reject(Error("offline"));
+  show(h(Editor, { ...props, identify: offline, draftKey: "none" }));
+  await screen.findByText("The basics");
+  await act(async () => {});
+  expect(screen.getByLabelText("Display name").props.value).toBe("");
+  expect(alert).not.toHaveBeenCalled();
+});
 test("widget screen edits, reorders and saves the whole profile", async () => {
   const save = jest.fn(async () => {});
   const Widgets = [

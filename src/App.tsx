@@ -35,6 +35,7 @@ import {
   Session,
   client,
   expired,
+  identity,
   type Request,
 } from "./auth";
 import {
@@ -228,6 +229,7 @@ function Home({ session, exit }: { session: Session; exit: () => void }) {
           start={editing === "taste" ? 1 : 0}
           current={q.data ?? null}
           draftKey={draftKey}
+          identify={() => identity(session)}
           exit={() => (q.data ? edit("") : exit())}
           save={save}
         />

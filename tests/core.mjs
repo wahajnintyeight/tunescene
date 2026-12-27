@@ -8,6 +8,7 @@ import {
   filterPeople,
   shift,
   cleanWidgets,
+  suggestHandle,
 } from "../src/model.ts";
 import {
   centred,
@@ -32,6 +33,12 @@ test("display name changes independently of signing identifiers", () => {
   assert.equal(first.android.package, second.android.package);
   assert.equal(first.ios.bundleIdentifier, second.ios.bundleIdentifier);
   assert.equal(load(" ").name, "Tunescene");
+});
+test("usernames start from a name and always pass the profile check", () => {
+  assert.equal(suggestHandle("Ana María López", 123), "anamarialopez123");
+  assert.equal(suggestHandle("美咲", 123), "");
+  assert.equal(suggestHandle("Al", 123), "");
+  assert.match(suggestHandle("A".repeat(60)), /^\w{3,24}$/);
 });
 test("age gate rejects invalid dates and underage profiles", () => {
   const now = new Date("2026-12-25");

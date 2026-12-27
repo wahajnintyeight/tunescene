@@ -101,6 +101,34 @@ export async function restore(owner?: Session) {
     owner,
   );
 }
+// Google Play services reports numeric status codes with messages such as
+// INTERNAL_ERROR, which mean nothing to members.
+export function signInError(e: any) {
+  const code = String(e?.code ?? "");
+  if (code === "7") return Error("Check your connection and try again.");
+  if (code === "10")
+    return Error("Google sign-in isn’t set up correctly in this build.");
+  return Error("Sign-in was interrupted. Please try again.");
+}
+export type Identity = { name?: string; photo?: string };
+// Asks Firebase for the name and Google photo of the signed-in account. Nothing
+// is stored, and a failure only means the setup form starts blank.
+export async function identity(s: Session): Promise<Identity> {
+  if (!configured || deviceQA) return {};
+  const { users } = await exchange(
+    "https://identitytoolkit.googleapis.com/v1/accounts:lookup",
+    JSON.stringify({ idToken: await s.get() }),
+    true,
+  );
+  const google = users?.[0]?.providerUserInfo?.find(
+    (p: any) => p.providerId === "google.com",
+  );
+  return {
+    name: users?.[0]?.displayName ?? google?.displayName,
+    // Google returns a 96 pixel thumbnail unless a larger size is requested.
+    photo: google?.photoUrl?.replace(/=s\d+(-c)?$/, "=s1024-c"),
+  };
+}
 export async function login(apple: boolean) {
   if (!configured) throw Error("Sign-in isn’t set up in this build yet.");
   let idToken,
@@ -118,7 +146,9 @@ export async function login(apple: boolean) {
     const { GoogleSignin } = signInModule();
     GoogleSignin.configure({ webClientId, iosClientId });
     await GoogleSignin.hasPlayServices();
-    const result = await GoogleSignin.signIn();
+    const result = await GoogleSignin.signIn().catch((e) => {
+      throw signInError(e);
+    });
     if (result.type === "cancelled") return null;
     idToken = result.data.idToken;
   }
