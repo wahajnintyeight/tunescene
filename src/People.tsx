@@ -153,6 +153,7 @@ export const eventTitle: Record<string, string> = {
   join: "Joined the session",
   recommend: "Recommendation",
   react: "Reaction",
+  pick: "Blind pick",
   finish: "Session complete",
 };
 export function PersonRow({
@@ -334,7 +335,7 @@ export function Card({
   const c = useColors();
   const height = useWindowDimensions().height;
   const photos: Picture[] = [
-    ...(p.Photos ?? []).map((id) => ({ id })),
+    ...(p.Photos ?? []).map((id) => ({ id, caption: p.Captions?.[id] })),
     ...drafts,
   ];
   const sections = tagSections(p);

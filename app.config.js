@@ -1,12 +1,12 @@
 const env = process.env;
-const id = env.APP_ID?.trim() || "dev.local.socialmobile";
+const id = env.APP_ID?.trim() || "com.tunescene";
 const projectId = env.EAS_PROJECT_ID;
 module.exports = {
-  name: env.APP_NAME?.trim() || "Social Dev",
-  slug: env.APP_SLUG?.trim() || "social-mobile",
+  name: env.APP_NAME?.trim() || "Tunescene",
+  slug: env.APP_SLUG?.trim() || "tunescene",
   version: require("./package.json").version,
-  // Spotify returns to socialmobile://spotify after consent.
-  scheme: "socialmobile",
+  // Spotify returns to tunescene://spotify after consent.
+  scheme: "tunescene",
   userInterfaceStyle: "automatic",
   icon: "./assets/icon.png",
   android: {

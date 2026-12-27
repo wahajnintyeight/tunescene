@@ -9,6 +9,7 @@ import { DraftPhotos } from "./PhotoEditor";
 import { WidgetFields } from "./Widgets";
 import { Btn, Field, PageView, Row, T, confirm, failure } from "./ui";
 import { MusicSearch } from "./MusicSearch";
+import { MovieSearch } from "./MovieSearch";
 import { tagName } from "./music";
 const tagKey = { artist: "artists", track: "songs", album: "albums" } as const;
 const steps = [
@@ -229,6 +230,21 @@ export function Editor({
               [key]: [...tags(values[key] ?? ""), tagName(item)].join(", "),
             });
           }}
+        />
+      )}
+      {step === 2 && (
+        <MovieSearch
+          isAdded={(name) =>
+            tags(values.movies ?? "").some(
+              (value) => value.toLowerCase() === name.toLowerCase(),
+            )
+          }
+          onChoose={(name) =>
+            change({
+              ...values,
+              movies: [...tags(values.movies ?? ""), name].join(", "),
+            })
+          }
         />
       )}
       {sections[step].map((k) => (

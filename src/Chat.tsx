@@ -8,7 +8,13 @@ import {
 } from "react-native";
 import { Avatar, eventTitle } from "./People";
 import { useInfiniteQuery } from "@tanstack/react-query";
-import { roomState, type Profile, type Event } from "./model";
+import {
+  pickLimit,
+  roomState,
+  swapState,
+  type Profile,
+  type Event,
+} from "./model";
 import type { Request } from "./auth";
 import { Btn, T, Row, useColors, failure, useBack } from "./ui";
 export type Send = (
@@ -32,7 +38,8 @@ export function Chat({
 }) {
   const [body, set] = useState(""),
     [room, pick] = useState(""),
-    [busy, wait] = useState(false);
+    [busy, wait] = useState(false),
+    [secret, hide] = useState(false);
   const c = useColors();
   const q = useInfiniteQuery({
     queryKey: ["events", peer.ID],
@@ -47,13 +54,18 @@ export function Chat({
     (e) => e.Kind === "invite" && e.Room === room,
   )?.Body;
   const active = room && state.joined && !state.finished;
+  const swap = swapState(events, room, me.ID);
   async function post(k: string, b = "", r = "") {
     wait(true);
     try {
       await send(peer, k, b, r);
-      if (k === "message" || k === "recommend") set("");
+      if (k === "message" || k === "recommend" || k === "pick") set("");
+      if (k === "pick") hide(false);
       if (k === "join") pick(r);
-      if (k === "finish") pick("");
+      if (k === "finish") {
+        pick("");
+        hide(false);
+      }
     } catch (e) {
       failure(e);
     } finally {
@@ -118,6 +130,42 @@ export function Chat({
                 </Btn>
                 <Btn on={() => pick("")}>Chat</Btn>
               </Row>
+              <View
+                accessibilityLabel="Blind swap"
+                style={{
+                  backgroundColor: c.panel,
+                  borderRadius: 14,
+                  padding: 12,
+                  gap: 8,
+                }}
+              >
+                <T tone="accent" size={13}>
+                  BLIND SWAP
+                </T>
+                {swap.revealed ? (
+                  <>
+                    <T>You picked: {swap.mine?.Body}</T>
+                    <T>
+                      {peer.Name} picked: {swap.theirs?.Body}
+                    </T>
+                  </>
+                ) : swap.mine ? (
+                  <T>
+                    Locked in: {swap.mine.Body}. {peer.Name}'s pick appears the
+                    moment they lock in theirs.
+                  </T>
+                ) : (
+                  <>
+                    <T tone="muted">
+                      Pick one in secret. Nobody sees either pick until you have
+                      both locked in.
+                    </T>
+                    <Btn disabled={busy} on={() => hide(!secret)}>
+                      {secret ? "Cancel blind pick" : "Make a blind pick"}
+                    </Btn>
+                  </>
+                )}
+              </View>
             </>
           ) : (
             <Row>
@@ -205,8 +253,20 @@ export function Chat({
           />
           <View style={{ flexDirection: "row", gap: 10, alignItems: "center" }}>
             <TextInput
-              accessibilityLabel={active ? "Recommend something" : "Message"}
-              placeholder={active ? "Recommend something" : "Message"}
+              accessibilityLabel={
+                active
+                  ? secret
+                    ? "Secret pick"
+                    : "Recommend something"
+                  : "Message"
+              }
+              placeholder={
+                active
+                  ? secret
+                    ? "Your secret pick"
+                    : "Recommend something"
+                  : "Message"
+              }
               placeholderTextColor={c.muted}
               style={{
                 flex: 1,
@@ -219,16 +279,20 @@ export function Chat({
               }}
               value={body}
               onChangeText={set}
-              maxLength={500}
+              maxLength={active && secret ? pickLimit : 500}
             />
             <Btn
               primary
               disabled={busy || !body.trim()}
               on={() =>
-                post(active ? "recommend" : "message", body, active ? room : "")
+                post(
+                  active ? (secret ? "pick" : "recommend") : "message",
+                  body,
+                  active ? room : "",
+                )
               }
             >
-              Send
+              {active && secret ? "Lock in" : "Send"}
             </Btn>
           </View>
         </>

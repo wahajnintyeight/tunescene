@@ -31,7 +31,7 @@ test("display name changes independently of signing identifiers", () => {
   assert.equal(first.slug, second.slug);
   assert.equal(first.android.package, second.android.package);
   assert.equal(first.ios.bundleIdentifier, second.ios.bundleIdentifier);
-  assert.equal(load(" ").name, "Social Dev");
+  assert.equal(load(" ").name, "Tunescene");
 });
 test("age gate rejects invalid dates and underage profiles", () => {
   const now = new Date("2026-12-25");

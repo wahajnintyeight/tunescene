@@ -128,7 +128,16 @@ beforeEach(() => {
     if (path.startsWith("/photos/")) return { JPEG: "img-" + path.slice(8) };
     if (method === "POST")
       server = { ...server, Photos: [...server.Photos, "new" + body.JPEG] };
-    else server = { ...server, Photos: body.Photos };
+    else {
+      server = { ...server, Photos: body.Photos };
+      // The gateway replaces stories when sent, drops blanks and removed photos.
+      const stories = body.Captions ?? server.Captions ?? {};
+      server.Captions = Object.fromEntries(
+        Object.entries(stories).filter(
+          ([id, text]) => text && body.Photos.includes(id),
+        ),
+      );
+    }
     return { ...server };
   });
   cache = new QueryClient({ defaultOptions: { queries: { retry: false } } });
@@ -210,6 +219,56 @@ test("reorders, sets the main photo and removes against the latest order", async
   expect(server.Photos).toHaveLength(4);
   await act(async () => alert.mock.calls.at(-1)[2][1].onPress());
   await waitFor(() => expect(server.Photos).toEqual(["c", "b", "d"]));
+});
+test("saves a photo story on top of the latest stories and clears it", async () => {
+  server = { ...server, Captions: { a: "Old story" } };
+  show(h(Manager));
+  await tile("Photo 2");
+  // Another device wrote a story since this screen opened.
+  server = { ...server, Captions: { a: "Old story", c: "From my phone" } };
+  fireEvent.changeText(
+    screen.getByLabelText("Photo story"),
+    "  Met on the pier  ",
+  );
+  await press("Save story");
+  await waitFor(() =>
+    expect(server.Captions).toEqual({
+      a: "Old story",
+      b: "Met on the pier",
+      c: "From my phone",
+    }),
+  );
+  expect(
+    request.mock.calls
+      .filter((c) => c[0] === "/photos" && c[1] === "PUT")
+      .at(-1)[2],
+  ).toEqual({ Photos: ["a", "b", "c"], Captions: server.Captions });
+  await waitFor(() =>
+    expect(screen.getByLabelText("Photo story").props.value).toBe(
+      "Met on the pier",
+    ),
+  );
+  fireEvent.changeText(screen.getByLabelText("Photo story"), "   ");
+  await press("Save story");
+  await waitFor(() => expect(server.Captions.b).toBeUndefined());
+  expect(server.Captions.a).toBe("Old story");
+  // Reordering leaves stories alone and moving a photo away does not lose them.
+  await press("Make main");
+  await waitFor(() => expect(server.Photos).toEqual(["b", "a", "c"]));
+  expect(server.Captions).toEqual({ a: "Old story", c: "From my phone" });
+});
+test("a friend sees the story beside the photo", async () => {
+  const { Gallery } = require("../src/images");
+  show(
+    h(Gallery, {
+      name: "Ari",
+      items: [{ id: "a", caption: "Taken the morning I moved" }, { id: "b" }],
+    }),
+  );
+  await screen.findByText("Taken the morning I moved");
+  expect(
+    screen.getByLabelText("Photo story: Taken the morning I moved"),
+  ).toBeTruthy();
 });
 test("library picks respect remaining space, are cropped, and upload in order", async () => {
   mockPicker.launchImageLibraryAsync.mockResolvedValue(

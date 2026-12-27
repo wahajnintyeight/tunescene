@@ -39,6 +39,8 @@ export type Profile = {
   Widgets?: Widget[] | null;
   // Set by the gateway only. Saving the profile leaves it unchanged.
   Spotify?: SpotifyTaste | null;
+  // Photo backstories keyed by photo ID. Only the photo endpoint changes them.
+  Captions?: Record<string, string> | null;
 };
 export type Event = {
   Sender: string;
@@ -100,6 +102,16 @@ export function roomState(events: Event[], room: string) {
     finished: list.some((e) => e.Kind === "finish"),
     collection: list.filter((e) => e.Kind === "recommend").map((e) => e.Body),
   };
+}
+export const captionLimit = 240;
+export const pickLimit = 100;
+// Blind swap: the gateway hides a friend's pick until you have made your own,
+// so seeing theirs means both are in.
+export function swapState(events: Event[], room: string, me: string) {
+  const picks = events.filter((e) => e.Room === room && e.Kind === "pick");
+  const mine = picks.find((e) => e.Sender === me);
+  const theirs = picks.find((e) => e.Sender !== me);
+  return { mine, theirs, revealed: !!mine && !!theirs };
 }
 export function filterPeople(people: Profile[], query: string) {
   return people.filter((p) =>

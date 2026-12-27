@@ -65,7 +65,7 @@ export function usePhoto(id?: string) {
     structuralSharing: false,
   }).data;
 }
-export type Picture = { id?: string; uri?: string };
+export type Picture = { id?: string; uri?: string; caption?: string };
 // Fills its parent. Renders nothing until loaded so the parent's fallback shows.
 export function Photo({ id, uri, label }: Picture & { label?: string }) {
   const loaded = usePhoto(uri ? undefined : id);
@@ -119,6 +119,26 @@ export function Gallery({ items, name }: { items: Picture[]; name: string }) {
           </View>
         ))}
       </ScrollView>
+      {!!items[current]?.caption && (
+        <View
+          pointerEvents="none"
+          accessibilityLabel={"Photo story: " + items[current].caption}
+          style={{
+            position: "absolute",
+            top: 14,
+            left: 14,
+            maxWidth: width - 100,
+            borderRadius: 14,
+            paddingHorizontal: 12,
+            paddingVertical: 8,
+            backgroundColor: "#0B0D12B3",
+          }}
+        >
+          <Text style={{ color: "#FFFFFF", fontSize: 14, lineHeight: 19 }}>
+            {items[current].caption}
+          </Text>
+        </View>
+      )}
       {items.length > 1 && (
         <View
           pointerEvents="none"

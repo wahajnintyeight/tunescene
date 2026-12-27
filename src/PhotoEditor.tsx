@@ -1,12 +1,13 @@
 import React, { useEffect, useRef, useState } from "react";
 import { ActivityIndicator, Pressable, Text, View } from "react-native";
 import { useQueryClient } from "@tanstack/react-query";
-import { photoLimit, shift, type Profile } from "./model";
+import { captionLimit, photoLimit, shift, type Profile } from "./model";
 import { encode, recover, type Draft } from "./media";
 import { PhotoStudio, type Start } from "./PhotoStudio";
 import { Photo, useRequest, type Picture } from "./images";
 import {
   Btn,
+  Field,
   PageView,
   Row,
   T,
@@ -17,6 +18,38 @@ import {
 } from "./ui";
 
 type Tile = Picture & { key: string; uploading?: boolean };
+// Gives a saved photo something specific for friends to ask about.
+function StoryEditor({
+  saved,
+  busy,
+  save,
+}: {
+  saved: string;
+  busy: boolean;
+  save: (text: string) => void;
+}) {
+  const [text, edit] = useState(saved);
+  return (
+    <View style={{ gap: 8 }}>
+      <Field
+        label="Photo story"
+        placeholder="Where was this? What's the story?"
+        value={text}
+        onChangeText={edit}
+        maxLength={captionLimit}
+        multiline
+      />
+      <Row>
+        <T size={13} tone="muted">
+          {text.length}/{captionLimit}
+        </T>
+        <Btn disabled={busy || text.trim() === saved} on={() => save(text)}>
+          Save story
+        </Btn>
+      </Row>
+    </View>
+  );
+}
 function PhotoGrid({
   tiles,
   busy,
@@ -24,6 +57,8 @@ function PhotoGrid({
   move,
   remove,
   crop,
+  stories,
+  story,
 }: {
   tiles: Tile[];
   busy: boolean;
@@ -31,6 +66,8 @@ function PhotoGrid({
   move: (key: string, step: number | "first") => void;
   remove: (key: string) => void;
   crop?: (key: string) => void;
+  stories?: Record<string, string>;
+  story?: (key: string, text: string) => void;
 }) {
   const c = useColors();
   // Explicit dimensions keep wrapped rows stable on Android Fabric.
@@ -138,6 +175,14 @@ function PhotoGrid({
             Remove photo
           </Btn>
         </Row>
+      )}
+      {chosen && !chosen.uploading && story && (
+        <StoryEditor
+          key={chosen.key + (stories?.[chosen.key] ?? "")}
+          saved={stories?.[chosen.key] ?? ""}
+          busy={busy}
+          save={(text) => story(chosen.key, text)}
+        />
       )}
       <Row>
         <Btn disabled={busy || full} on={() => add(false)}>
@@ -366,6 +411,17 @@ export function PhotoManager({
         await request<Profile>("/photos", "PUT", { Photos: edit(now) }),
       );
     });
+  // Merge into the server's current stories so another device's are kept.
+  const saveStory = (key: string, text: string) =>
+    exclusive(async () => {
+      const now = await latest();
+      await commit(
+        await request<Profile>("/photos", "PUT", {
+          Photos: now.Photos ?? [],
+          Captions: { ...(now.Captions ?? {}), [key]: text.trim() },
+        }),
+      );
+    });
   useEffect(() => {
     if (onboarding) void upload(initial);
   }, []);
@@ -391,7 +447,7 @@ export function PhotoManager({
       <T tone="muted">
         {onboarding
           ? "Your profile is saved. Keep the app open while your photos upload."
-          : "Your main photo appears on matches and chats. Tap a photo to reorder or remove it."}
+          : "Your main photo appears on matches and chats. Tap a photo to reorder, remove it or add a story friends can ask about."}
       </T>
       {!!problem && (
         <View accessibilityLiveRegion="polite">
@@ -411,6 +467,8 @@ export function PhotoManager({
         ].slice(0, Math.max(photoLimit, ids.length))}
         busy={busy || picking}
         add={open}
+        stories={me.Captions ?? {}}
+        story={saveStory}
         move={(key, step) =>
           arrange((now) => place(now, now.indexOf(key), step))
         }

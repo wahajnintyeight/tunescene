@@ -5,7 +5,10 @@
 - Adult onboarding, local drafts between steps, profile editing, visibility controls, manual selections, private lists, shared interest explanations, regional filtering, swipe and button actions.
 - Up to six ordered profile photos from an in-app camera or the library, with a 4:5 cropper (drag, pinch, rotate, flip), upload progress, main photo, removal, retry and onboarding selection. Photos appear on discovery cards, people lists, chats and full profiles. Up to four editable profile widgets.
 - Artist, song and album search in the “On repeat” profile step, using the public iTunes Search API directly from the app. Results can be added to profile taste tags and opened in Apple Music.
+- Movie search in the “On screen” profile step uses the same public catalog and adds selected titles to movie tags.
 - Connect, update and disconnect Spotify from Settings when the build enables it. Top artists and songs appear on the full profile.
+- Photo stories: a caption of up to 240 characters on each saved photo, edited from the photo screen and shown on the photo in the gallery.
+- Blind swap in a session: each friend locks in one secret title, and both are revealed together once both are in. The gateway withholds a pick from the other member until they have made their own.
 - Profile tab with photo strip, taste chips, widgets, a link to edit each part and a preview. Settings is a separate screen with privacy, music, notifications, data and account groups. Existing members can open any part of the editor and save from it.
 - Mutual requests, persisted messaging, read events, discovery invitations, reactions, shared recommendations and live refresh on a single gateway.
 - Reports, blocking, social profile deletion, export of profile and sent events, activity view, optional push queue and manual update UI.
@@ -22,6 +25,8 @@
 
 - Pixel 4 on Android 13, Expo Go 58, isolated Go and MongoDB gateway with 37 profiles. Verified system picker multi-select with two synthetic JPEGs, six-slot limit, main photo change, confirmed removal, saved song widget and a second account viewing the updated match avatar, gallery and widget. Camera capture and personal media were excluded.
 - The production gateway returned 204 with MongoDB and profile feature headers after deployment of 2c42589. Unauthenticated photo access returned 401. Authenticated photo writes were tested locally only.
+
+- Photo stories and blind swap: gateway tests on disposable MongoDB cover ownership, trimming, reorder and removal, hidden picks before reveal, duplicates, outsiders, export and deletion, and the Jest flows cover both on Android and iOS presets. Not yet run on a physical device.
 
 ## Required before release
 - Rebuild native binaries for expo-camera, expo-image-picker and expo-image-manipulator. Verify camera capture and permission refusal, and repeat library and upload tests on signed builds. Profile export currently contains photo IDs only.

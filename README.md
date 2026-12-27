@@ -1,18 +1,18 @@
 <p align="center">
-  <img src="docs/banner.png" alt="Social Mobile: make friends over the songs, films and shows you love" width="100%">
+  <img src="docs/banner.png" alt="Tunescene: make friends over the songs, films and shows you love" width="100%">
 </p>
 
 <p align="center">
-  <a href="https://github.com/wahajnintyeight/social-mobile/actions/workflows/ci.yml"><img src="https://github.com/wahajnintyeight/social-mobile/actions/workflows/ci.yml/badge.svg?branch=main" alt="CI status"></a>
-  <a href="https://github.com/wahajnintyeight/social-mobile/actions/workflows/release.yml"><img src="https://github.com/wahajnintyeight/social-mobile/actions/workflows/release.yml/badge.svg" alt="Release status"></a>
-  <a href="https://github.com/wahajnintyeight/social-mobile/releases"><img src="https://img.shields.io/badge/download-Android%20APK-3DDC84?logo=android&logoColor=white" alt="Download the Android APK"></a>
+  <a href="https://github.com/wahajnintyeight/tunescene/actions/workflows/ci.yml"><img src="https://github.com/wahajnintyeight/tunescene/actions/workflows/ci.yml/badge.svg?branch=main" alt="CI status"></a>
+  <a href="https://github.com/wahajnintyeight/tunescene/actions/workflows/release.yml"><img src="https://github.com/wahajnintyeight/tunescene/actions/workflows/release.yml/badge.svg" alt="Release status"></a>
+  <a href="https://github.com/wahajnintyeight/tunescene/releases"><img src="https://img.shields.io/badge/download-Android%20APK-3DDC84?logo=android&logoColor=white" alt="Download the Android APK"></a>
   <br>
   <img src="https://img.shields.io/badge/Expo-SDK%2058-000020?logo=expo&logoColor=white" alt="Expo SDK 58">
   <img src="https://img.shields.io/badge/React%20Native-0.88-61DAFB?logo=react&logoColor=black" alt="React Native 0.88">
   <img src="https://img.shields.io/badge/TypeScript-strict-3178C6?logo=typescript&logoColor=white" alt="Strict TypeScript">
 </p>
 
-Social Mobile is an Android and iOS app for meeting people through shared taste in music, films and TV. It is built with Expo and React Native and uses the social gateway in [project-phoenix-v2](https://github.com/wahajnintyeight/project-phoenix-v2).
+Tunescene is an Android and iOS app for meeting people through shared taste in music, films and TV. It is built with Expo and React Native and uses the social gateway in [project-phoenix-v2](https://github.com/wahajnintyeight/project-phoenix-v2).
 
 > [!NOTE]
 > This is an early release. Sign-in needs your own Firebase and Google configuration, and there is no iOS build yet. See [implementation status](IMPLEMENTATION_STATUS.md).
@@ -21,6 +21,7 @@ Social Mobile is an Android and iOS app for meeting people through shared taste 
 
 - **Profiles:** up to six ordered photos, with an in-app camera and a cropper that supports drag, pinch, rotate and flip.
 - **Music taste:** search artists, songs and albums while editing the “On repeat” profile section. Add picks directly to your profile and open them in Apple Music.
+- **Movie taste:** search the Apple movie catalog in the “On screen” profile section and add films to your profile.
 - **Spotify:** optionally connect an account from Settings to show top artists and songs. See [PROVIDERS.md](PROVIDERS.md) for Spotify's limits.
 - **Widgets:** up to four cards for a song, film, show, playlist, quote or question.
 - **Discovery:** swipe or tap through people, ranked by the interests you share.
@@ -29,7 +30,7 @@ Social Mobile is an Android and iOS app for meeting people through shared taste 
 
 ## Install
 
-Download the latest `.apk` from [Releases](https://github.com/wahajnintyeight/social-mobile/releases) and open it on an Android phone. You may need to allow installs from your browser.
+Download the latest `.apk` from [Releases](https://github.com/wahajnintyeight/tunescene/releases) and open it on an Android phone. You may need to allow installs from your browser.
 
 ## Develop
 
@@ -43,7 +44,7 @@ npx expo start --dev-client
 
 The camera, photo picker and Google sign-in need a development build. They do not run in Expo Go.
 
-Music search calls the public [iTunes Search API](https://performance-partners.apple.com/search-api) from the app. It needs no account or key. Apple limits it to about 20 calls a minute.
+Music and movie search call the public [iTunes Search API](https://performance-partners.apple.com/search-api) from the app. It needs no account or key. Apple limits it to about 20 calls a minute.
 
 | Command                | What it checks                              |
 | ---------------------- | ------------------------------------------- |

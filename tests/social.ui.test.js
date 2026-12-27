@@ -232,11 +232,25 @@ test("adult onboarding, pass, undo, incoming request, live session, report, bloc
     await send("join", "", invite.Room);
   });
   await tap("Open session");
-  fill("Recommend something", "Arrival");
+  // Blind swap: neither pick shows until both are in.
+  await tap("Make a blind pick");
+  fill("Secret pick", "Heat");
+  await tap("Lock in");
+  await shown(/Locked in: Heat/);
+  expect((await peer("/events")).some((e) => e.Kind === "pick")).toBe(false);
+  await act(async () => {
+    await send("pick", "Arrival", invite.Room);
+  });
+  await shown("Tala picked: Arrival");
+  await shown("You picked: Heat");
+  expect((await peer("/events")).filter((e) => e.Kind === "pick")).toHaveLength(
+    2,
+  );
+  fill("Recommend something", "Past Lives");
   await tap("Send");
-  await shown("Arrival");
+  await shown("Past Lives");
   await tap("Finish");
-  await shown(/Shared picks · Arrival/);
+  await shown(/Shared picks · Past Lives/);
   await tap("← Back");
   await tab("Connections");
   fireEvent.press(await screen.findByLabelText(/Tala · Friends/));
@@ -251,8 +265,9 @@ test("adult onboarding, pass, undo, incoming request, live session, report, bloc
   await tab("Profile");
   await icon("Settings");
   await icon("Show in discovery");
-  await waitFor(async () =>
-    expect((await account(mockPrimary)("/me")).Visible).toBe(false),
+  await waitFor(
+    async () => expect((await account(mockPrimary)("/me")).Visible).toBe(false),
+    { interval: 400 },
   );
   await waitFor(() =>
     expect(
@@ -261,8 +276,9 @@ test("adult onboarding, pass, undo, incoming request, live session, report, bloc
     ).toBe(false),
   );
   await icon("Show in discovery");
-  await waitFor(async () =>
-    expect((await account(mockPrimary)("/me")).Visible).toBe(true),
+  await waitFor(
+    async () => expect((await account(mockPrimary)("/me")).Visible).toBe(true),
+    { interval: 400 },
   );
   const consent = (reply) =>
     mockConsent.mockImplementationOnce(async (page, back) => {

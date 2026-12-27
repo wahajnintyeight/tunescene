@@ -1,0 +1,68 @@
+name: Test build
+# Builds a signed APK for trying on a phone. Never publishes a release.
+on:
+  push:
+    branches: ["test/**"]
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: test-build-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  android:
+    runs-on: ubuntu-latest
+    timeout-minutes: 75
+    env:
+      APP_NAME: ${{ vars.APP_NAME || 'Tunescene' }}
+      APP_ID: ${{ vars.APP_ID }}
+      EXPO_PUBLIC_GATEWAY: ${{ vars.EXPO_PUBLIC_GATEWAY }}
+      EXPO_PUBLIC_FIREBASE_KEY: ${{ vars.EXPO_PUBLIC_FIREBASE_KEY }}
+      EXPO_PUBLIC_GOOGLE_WEB_ID: ${{ vars.EXPO_PUBLIC_GOOGLE_WEB_ID }}
+      EXPO_PUBLIC_PUSH: "false"
+      NODE_ENV: production
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: npm
+      - uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: 17
+      - uses: gradle/actions/setup-gradle@v6
+      - run: npm ci --legacy-peer-deps --include=dev
+      - run: npm run typecheck
+      - run: npm test
+      - name: Generate the native project
+        run: npx expo prebuild --platform android --no-install
+      - name: Build signed APK
+        working-directory: android
+        env:
+          KEYSTORE: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+        run: |
+          store="$RUNNER_TEMP/release.keystore"
+          printf '%s' "$KEYSTORE" | base64 -d > "$store"
+          ./gradlew assembleRelease --no-daemon \
+            -PreactNativeArchitectures=arm64-v8a \
+            -Pandroid.injected.signing.store.file="$store" \
+            -Pandroid.injected.signing.store.password="$PASSWORD" \
+            -Pandroid.injected.signing.key.alias=release \
+            -Pandroid.injected.signing.key.password="$PASSWORD"
+          rm -f "$store"
+      - name: Check the signature and package
+        run: |
+          apk=android/app/build/outputs/apk/release/app-release.apk
+          tools=$(ls -d "$ANDROID_HOME"/build-tools/* | sort -V | tail -1)
+          "$tools/apksigner" verify --print-certs "$apk" | tee certs.txt
+          # Google sign-in only accepts the registered release key.
+          ! grep -qi "CN=Android Debug" certs.txt
+          "$tools/aapt2" dump badging "$apk" | grep -E "^package|application-label:"
+          mkdir out && cp "$apk" out/tunescene-test.apk
+      - uses: actions/upload-artifact@v7
+        with:
+          name: tunescene-test-apk
+          path: out
+          retention-days: 14

@@ -12,7 +12,7 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 75
     env:
-      APP_NAME: ${{ vars.APP_NAME || 'Social Mobile' }}
+      APP_NAME: ${{ vars.APP_NAME || 'Tunescene' }}
       APP_ID: ${{ vars.APP_ID }}
       ANDROID_VERSION_CODE: ${{ github.run_number }}
       EXPO_PUBLIC_GATEWAY: ${{ vars.EXPO_PUBLIC_GATEWAY }}
@@ -58,13 +58,13 @@ jobs:
       - name: Verify signature and collect files
         run: |
           mkdir out
-          cp android/app/build/outputs/apk/release/app-release.apk "out/social-mobile-$GITHUB_REF_NAME.apk"
-          cp android/app/build/outputs/bundle/release/app-release.aab "out/social-mobile-$GITHUB_REF_NAME.aab"
+          cp android/app/build/outputs/apk/release/app-release.apk "out/tunescene-$GITHUB_REF_NAME.apk"
+          cp android/app/build/outputs/bundle/release/app-release.aab "out/tunescene-$GITHUB_REF_NAME.aab"
           tools=$(ls -d "$ANDROID_HOME"/build-tools/* | sort -V | tail -1)
-          "$tools/apksigner" verify --print-certs "out/social-mobile-$GITHUB_REF_NAME.apk" | tee certs.txt
+          "$tools/apksigner" verify --print-certs "out/tunescene-$GITHUB_REF_NAME.apk" | tee certs.txt
           # Never publish a build signed with the shared debug key.
           ! grep -qi "CN=Android Debug" certs.txt
-          "$tools/aapt2" dump badging "out/social-mobile-$GITHUB_REF_NAME.apk" | grep -E "^package|application-label:|targetSdk|uses-permission"
+          "$tools/aapt2" dump badging "out/tunescene-$GITHUB_REF_NAME.apk" | grep -E "^package|application-label:|targetSdk|uses-permission"
           (cd out && sha256sum * > SHA256SUMS.txt)
       - uses: actions/upload-artifact@v7
         with:
@@ -82,4 +82,4 @@ jobs:
           fi
           # Versions below 1.0 are published as pre-releases.
           case "$GITHUB_REF_NAME" in v0.*) notes+=(--prerelease) ;; esac
-          gh release create "$GITHUB_REF_NAME" out/* --title "Social Mobile $GITHUB_REF_NAME" --verify-tag "${notes[@]}"
+          gh release create "$GITHUB_REF_NAME" out/* --title "Tunescene $GITHUB_REF_NAME" --verify-tag "${notes[@]}"

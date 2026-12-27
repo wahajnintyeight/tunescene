@@ -1,11 +1,13 @@
-import React from "react";
-import { Pressable, View } from "react-native";
+import React, { useRef } from "react";
+import { Pressable, View, useWindowDimensions } from "react-native";
 import { PanGestureHandler, State } from "react-native-gesture-handler";
 import Animated, {
   useSharedValue,
   useAnimatedStyle,
   withSpring,
   useReducedMotion,
+  withTiming,
+  runOnJS,
 } from "react-native-reanimated";
 import * as Haptics from "expo-haptics";
 import { Cover, place } from "./People";
@@ -21,7 +23,7 @@ export function Deck({
 }: {
   p: Profile;
   open: () => void;
-  choose: (kind: string) => void;
+  choose: (kind: string) => Promise<void>;
   busy: boolean;
   next?: Profile;
 }) {
@@ -30,17 +32,37 @@ export function Deck({
   const x = useSharedValue(0),
     reduce = useReducedMotion(),
     c = useColors();
+  const { width } = useWindowDimensions();
+  const moving = useRef(false);
   const style = useAnimatedStyle(() => ({
     transform: [
       { translateX: x.value },
       { rotate: (reduce ? 0 : x.value / 24) + "deg" },
     ],
   }));
-  function act(kind: string) {
-    if (!busy) {
-      void Haptics.selectionAsync().catch(() => {});
-      choose(kind);
+  async function submit(kind: string) {
+    try {
+      await choose(kind);
+    } finally {
+      x.value = reduce ? 0 : withSpring(0);
+      moving.current = false;
     }
+  }
+  function act(kind: string) {
+    if (busy || moving.current) return;
+    moving.current = true;
+    void Haptics.selectionAsync().catch(() => {});
+    if (reduce) {
+      void submit(kind);
+      return;
+    }
+    x.value = withTiming(
+      kind === "connect" ? width * 1.5 : -width * 1.5,
+      { duration: 240 },
+      (finished) => {
+        if (finished) runOnJS(submit)(kind);
+      },
+    );
   }
   return (
     <>
@@ -64,9 +86,10 @@ export function Deck({
             x.value = e.nativeEvent.translationX * 0.8;
           }}
           onHandlerStateChange={({ nativeEvent: e }) => {
-            if (e.state === State.END && Math.abs(e.translationX) > 100)
+            if (e.state === State.END && Math.abs(e.translationX) > 100) {
               act(e.translationX > 0 ? "connect" : "pass");
-            if (e.state !== State.ACTIVE) x.value = reduce ? 0 : withSpring(0);
+            } else if (e.state !== State.ACTIVE && !moving.current)
+              x.value = reduce ? 0 : withSpring(0);
           }}
         >
           <Animated.View style={style}>
