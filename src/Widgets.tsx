@@ -26,6 +26,7 @@ import {
   confirm,
   failure,
   useBack,
+  Bar,
   useColors,
 } from "./ui";
 
@@ -339,8 +340,20 @@ export function WidgetScreen({
     }
   }
   return (
-    <PageView>
-      <T size={32}>Your widgets</T>
+    <PageView
+      bar={
+        <Bar
+          title="Your widgets"
+          back={leave}
+          action={{
+            text: "Save",
+            label: "Save widgets",
+            disabled: busy,
+            on: submit,
+          }}
+        />
+      }
+    >
       <T tone="muted">
         Add up to {widgetLimit} cards for people to start a conversation about.
         Anyone who can see your profile can see them.
@@ -352,12 +365,6 @@ export function WidgetScreen({
           touch(true);
         }}
       />
-      <Btn primary disabled={busy} on={submit}>
-        Save widgets
-      </Btn>
-      <Btn disabled={busy} on={leave}>
-        Cancel
-      </Btn>
     </PageView>
   );
 }

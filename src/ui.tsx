@@ -15,7 +15,7 @@ import {
   Platform,
   type TextInputProps,
 } from "react-native";
-import { ChevronRight, type LucideIcon } from "lucide-react-native";
+import { ArrowLeft, ChevronRight, type LucideIcon } from "lucide-react-native";
 import { ask } from "./ask";
 export function useColors() {
   return useColorScheme() === "light"
@@ -68,6 +68,80 @@ export function T({
     </Text>
   );
 }
+// The one place for going back and for saving: back sits top left, a compact
+// action top right. Give it to PageView as bar so it stays put while scrolling.
+export function Bar({
+  title,
+  back,
+  lead,
+  action,
+}: {
+  title: string;
+  back?: () => void;
+  lead?: React.ReactNode;
+  action?: { text: string; label?: string; disabled?: boolean; on: () => void };
+}) {
+  const c = useColors();
+  return (
+    <View
+      style={{
+        flexDirection: "row",
+        alignItems: "center",
+        gap: 8,
+        minHeight: 56,
+        paddingLeft: back ? 10 : 20,
+        paddingRight: 16,
+      }}
+    >
+      {back && (
+        <Pressable
+          accessibilityRole="button"
+          accessibilityLabel="Back"
+          onPress={back}
+          style={({ pressed }) => ({
+            width: 48,
+            height: 48,
+            alignItems: "center",
+            justifyContent: "center",
+            opacity: pressed ? 0.6 : 1,
+          })}
+        >
+          <View
+            style={{
+              width: 36,
+              height: 36,
+              borderRadius: 18,
+              alignItems: "center",
+              justifyContent: "center",
+              backgroundColor: c.panel,
+            }}
+          >
+            <ArrowLeft size={20} color={c.ink} />
+          </View>
+        </Pressable>
+      )}
+      {lead}
+      <Text
+        accessibilityRole="header"
+        numberOfLines={1}
+        style={{ flex: 1, fontSize: 20, fontWeight: "700", color: c.ink }}
+      >
+        {title}
+      </Text>
+      {action && (
+        <Btn
+          primary
+          small
+          label={action.label}
+          disabled={action.disabled}
+          on={action.on}
+        >
+          {action.text}
+        </Btn>
+      )}
+    </View>
+  );
+}
 // Pass rows to virtualize a long list below the page content. Rows must be
 // supplied (even empty) from the first render so inputs above keep their focus.
 export function PageView<R extends { ID: string }>({
@@ -75,7 +149,9 @@ export function PageView<R extends { ID: string }>({
   rows,
   row,
   footer,
+  bar,
 }: Kids & {
+  bar?: React.ReactElement;
   rows?: R[];
   row?: (item: R) => React.ReactElement;
   footer?: React.ReactElement;
@@ -85,6 +161,7 @@ export function PageView<R extends { ID: string }>({
       style={{ flex: 1 }}
       behavior={Platform.OS === "ios" ? "padding" : undefined}
     >
+      {bar}
       {rows && row ? (
         <FlatList
           keyboardShouldPersistTaps="handled"
@@ -104,7 +181,12 @@ export function PageView<R extends { ID: string }>({
       ) : (
         <ScrollView
           keyboardShouldPersistTaps="handled"
-          contentContainerStyle={{ padding: 20, gap: 16, flexGrow: 1 }}
+          contentContainerStyle={{
+            padding: 20,
+            paddingTop: bar ? 8 : 20,
+            gap: 16,
+            flexGrow: 1,
+          }}
         >
           {children}
           {footer}
@@ -133,9 +215,15 @@ export function Btn({
   primary,
   danger,
   grow,
+  small,
+  label,
   disabled,
 }: Kids & {
   on: () => void;
+  // Drawn shorter, but still 48 points to the touch.
+  small?: boolean;
+  // Read aloud when the text alone is too brief.
+  label?: string;
   primary?: boolean;
   grow?: boolean;
   danger?: boolean;
@@ -146,20 +234,26 @@ export function Btn({
     <Pressable
       disabled={disabled}
       accessibilityRole="button"
+      accessibilityLabel={label}
+      hitSlop={small ? 6 : undefined}
       onPress={on}
       style={({ pressed }) => ({
         flexGrow: grow ? 1 : 0,
         backgroundColor: primary ? c.accent : c.panel,
         opacity: disabled ? 0.45 : pressed ? 0.7 : 1,
         paddingHorizontal: 16,
-        paddingVertical: 12,
-        minHeight: 48,
+        paddingVertical: small ? 6 : 12,
+        minHeight: small ? 36 : 48,
         justifyContent: "center",
         alignItems: "center",
-        borderRadius: 14,
+        borderRadius: small ? 18 : 14,
       })}
     >
-      <T bold tone={danger ? "rose" : primary ? "on" : "ink"}>
+      <T
+        bold
+        size={small ? 15 : 16}
+        tone={danger ? "rose" : primary ? "on" : "ink"}
+      >
         {children}
       </T>
     </Pressable>

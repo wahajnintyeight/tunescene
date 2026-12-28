@@ -16,7 +16,7 @@ import {
   type Event,
 } from "./model";
 import type { Request } from "./auth";
-import { Btn, T, Row, useColors, failure, useBack } from "./ui";
+import { Bar, Btn, T, Row, useColors, failure, useBack } from "./ui";
 export type Send = (
   p: Profile,
   k: string,
@@ -97,215 +97,222 @@ export function Chat({
   return (
     <KeyboardAvoidingView
       behavior={Platform.OS === "ios" ? "padding" : undefined}
-      style={{ flex: 1, padding: 16, gap: 10 }}
+      style={{ flex: 1 }}
     >
-      <Row>
-        <Btn on={() => (active ? pick("") : back())}>← Back</Btn>
-        <Avatar p={peer} size={40} />
-        <T size={22}>{peer.Name}</T>
-      </Row>
-      {q.isError ? (
-        <Btn on={() => q.refetch()}>Retry conversation</Btn>
-      ) : q.isLoading ? (
-        <T>Loading…</T>
-      ) : (
-        <>
-          <T tone="accent">
-            {active
-              ? (category ?? "Discovery").toUpperCase() + " SESSION"
-              : "INVITE TO A SESSION"}
-          </T>
-          {active ? (
-            <>
-              <T>
-                {category === "Music"
-                  ? "Which song would you put on repeat?"
-                  : category === "Movies"
-                    ? "Which movie would you love to see again for the first time?"
-                    : "Which song would fit the ending of your favorite movie?"}
-              </T>
-              <Row>
-                <Btn on={() => post("react", "♥", room)} disabled={busy}>
-                  ♥ React
-                </Btn>
-                <Btn on={() => post("finish", "", room)} disabled={busy}>
-                  Finish
-                </Btn>
-                <Btn on={() => pick("")}>Chat</Btn>
-              </Row>
-              <View
-                accessibilityLabel="Blind swap"
-                style={{
-                  backgroundColor: c.panel,
-                  borderRadius: 14,
-                  padding: 12,
-                  gap: 8,
-                }}
-              >
-                <T tone="accent" size={13}>
-                  BLIND SWAP
+      <Bar
+        title={peer.Name}
+        back={() => (active ? pick("") : back())}
+        lead={<Avatar p={peer} size={36} />}
+      />
+      <View style={{ flex: 1, padding: 16, paddingTop: 4, gap: 10 }}>
+        {q.isError ? (
+          <Btn on={() => q.refetch()}>Retry conversation</Btn>
+        ) : q.isLoading ? (
+          <T>Loading…</T>
+        ) : (
+          <>
+            <T tone="accent">
+              {active
+                ? (category ?? "Discovery").toUpperCase() + " SESSION"
+                : "INVITE TO A SESSION"}
+            </T>
+            {active ? (
+              <>
+                <T>
+                  {category === "Music"
+                    ? "Which song would you put on repeat?"
+                    : category === "Movies"
+                      ? "Which movie would you love to see again for the first time?"
+                      : "Which song would fit the ending of your favorite movie?"}
                 </T>
-                {swap.revealed ? (
-                  <>
-                    <T>You picked: {swap.mine?.Body}</T>
-                    <T>
-                      {peer.Name} picked: {swap.theirs?.Body}
-                    </T>
-                  </>
-                ) : swap.mine ? (
-                  <T>
-                    Locked in: {swap.mine.Body}. {peer.Name}'s pick appears the
-                    moment they lock in theirs.
-                  </T>
-                ) : (
-                  <>
-                    <T tone="muted">
-                      Pick one in secret. Nobody sees either pick until you have
-                      both locked in.
-                    </T>
-                    <Btn disabled={busy} on={() => hide(!secret)}>
-                      {secret ? "Cancel blind pick" : "Make a blind pick"}
-                    </Btn>
-                  </>
-                )}
-              </View>
-            </>
-          ) : (
-            <Row>
-              {["Music", "Movies", "Mixed"].map((k) => (
-                <Btn key={k} disabled={busy} on={() => post("invite", k)}>
-                  {k}
-                </Btn>
-              ))}
-            </Row>
-          )}
-          <FlatList
-            style={{ flex: 1 }}
-            // An inverted list draws its empty message upside down on Android.
-            inverted={shown.length > 0}
-            keyboardShouldPersistTaps="handled"
-            contentContainerStyle={{
-              gap: 10,
-              paddingVertical: 12,
-              ...(!shown.length && {
-                flexGrow: 1,
-                justifyContent: "flex-end",
-              }),
-            }}
-            data={shown}
-            keyExtractor={(e) => String(e.Seq)}
-            ListEmptyComponent={
-              <T tone="muted">Start with a favorite song or movie.</T>
-            }
-            ListFooterComponent={
-              q.hasNextPage ? (
-                <Btn on={() => q.fetchNextPage()}>Older messages</Btn>
-              ) : undefined
-            }
-            renderItem={({ item: e }) => {
-              const mine = e.Sender === me.ID,
-                s = roomState(events, e.Room);
-              return (
+                <Row>
+                  <Btn on={() => post("react", "♥", room)} disabled={busy}>
+                    ♥ React
+                  </Btn>
+                  <Btn on={() => post("finish", "", room)} disabled={busy}>
+                    Finish
+                  </Btn>
+                  <Btn on={() => pick("")}>Chat</Btn>
+                </Row>
                 <View
-                  key={e.Seq}
+                  accessibilityLabel="Blind swap"
                   style={{
-                    backgroundColor: mine ? c.accent + "26" : c.panel,
-                    padding: 14,
-                    borderRadius: 16,
-                    alignSelf: mine ? "flex-end" : "flex-start",
-                    maxWidth: "90%",
-                    gap: 6,
+                    backgroundColor: c.panel,
+                    borderRadius: 14,
+                    padding: 12,
+                    gap: 8,
                   }}
                 >
-                  <T tone={mine ? "accent" : "mint"} size={13}>
-                    {mine ? "You" : peer.Name}
-                    {e.Kind === "message"
-                      ? ""
-                      : " · " + eventTitle[e.Kind]} ·{" "}
-                    {new Date(e.Created).toLocaleTimeString([], {
-                      hour: "2-digit",
-                      minute: "2-digit",
-                    })}
+                  <T tone="accent" size={13}>
+                    BLIND SWAP
                   </T>
-                  {!!e.Body && <T>{e.Body}</T>}
-                  {e.Kind === "invite" &&
-                    !active &&
-                    !s.finished &&
-                    (s.joined ? (
-                      <Btn on={() => pick(e.Room)}>Open session</Btn>
-                    ) : !mine ? (
-                      <Btn disabled={busy} on={() => post("join", "", e.Room)}>
-                        Join
-                      </Btn>
-                    ) : (
-                      <T>Waiting for {peer.Name}</T>
-                    ))}
-                  {e.Kind === "finish" && (
+                  {swap.revealed ? (
+                    <>
+                      <T>You picked: {swap.mine?.Body}</T>
+                      <T>
+                        {peer.Name} picked: {swap.theirs?.Body}
+                      </T>
+                    </>
+                  ) : swap.mine ? (
                     <T>
-                      Shared picks · {s.collection.join(" • ") || "No picks"}
+                      Locked in: {swap.mine.Body}. {peer.Name}'s pick appears
+                      the moment they lock in theirs.
                     </T>
+                  ) : (
+                    <>
+                      <T tone="muted">
+                        Pick one in secret. Nobody sees either pick until you
+                        have both locked in.
+                      </T>
+                      <Btn disabled={busy} on={() => hide(!secret)}>
+                        {secret ? "Cancel blind pick" : "Make a blind pick"}
+                      </Btn>
+                    </>
                   )}
-                  {mine &&
-                    events.some(
-                      (x) =>
-                        x.Kind === "read" &&
-                        x.Sender !== me.ID &&
-                        Number(x.Body) >= e.Seq,
-                    ) && (
-                      <T size={12} tone="muted">
-                        Read
+                </View>
+              </>
+            ) : (
+              <Row>
+                {["Music", "Movies", "Mixed"].map((k) => (
+                  <Btn key={k} disabled={busy} on={() => post("invite", k)}>
+                    {k}
+                  </Btn>
+                ))}
+              </Row>
+            )}
+            <FlatList
+              style={{ flex: 1 }}
+              // An inverted list draws its empty message upside down on Android.
+              inverted={shown.length > 0}
+              keyboardShouldPersistTaps="handled"
+              contentContainerStyle={{
+                gap: 10,
+                paddingVertical: 12,
+                ...(!shown.length && {
+                  flexGrow: 1,
+                  justifyContent: "flex-end",
+                }),
+              }}
+              data={shown}
+              keyExtractor={(e) => String(e.Seq)}
+              ListEmptyComponent={
+                <T tone="muted">Start with a favorite song or movie.</T>
+              }
+              ListFooterComponent={
+                q.hasNextPage ? (
+                  <Btn on={() => q.fetchNextPage()}>Older messages</Btn>
+                ) : undefined
+              }
+              renderItem={({ item: e }) => {
+                const mine = e.Sender === me.ID,
+                  s = roomState(events, e.Room);
+                return (
+                  <View
+                    key={e.Seq}
+                    style={{
+                      backgroundColor: mine ? c.accent + "26" : c.panel,
+                      padding: 14,
+                      borderRadius: 16,
+                      alignSelf: mine ? "flex-end" : "flex-start",
+                      maxWidth: "90%",
+                      gap: 6,
+                    }}
+                  >
+                    <T tone={mine ? "accent" : "mint"} size={13}>
+                      {mine ? "You" : peer.Name}
+                      {e.Kind === "message"
+                        ? ""
+                        : " · " + eventTitle[e.Kind]} ·{" "}
+                      {new Date(e.Created).toLocaleTimeString([], {
+                        hour: "2-digit",
+                        minute: "2-digit",
+                      })}
+                    </T>
+                    {!!e.Body && <T>{e.Body}</T>}
+                    {e.Kind === "invite" &&
+                      !active &&
+                      !s.finished &&
+                      (s.joined ? (
+                        <Btn on={() => pick(e.Room)}>Open session</Btn>
+                      ) : !mine ? (
+                        <Btn
+                          disabled={busy}
+                          on={() => post("join", "", e.Room)}
+                        >
+                          Join
+                        </Btn>
+                      ) : (
+                        <T>Waiting for {peer.Name}</T>
+                      ))}
+                    {e.Kind === "finish" && (
+                      <T>
+                        Shared picks · {s.collection.join(" • ") || "No picks"}
                       </T>
                     )}
-                </View>
-              );
-            }}
-          />
-          <View style={{ flexDirection: "row", gap: 10, alignItems: "center" }}>
-            <TextInput
-              accessibilityLabel={
-                active
-                  ? secret
-                    ? "Secret pick"
-                    : "Recommend something"
-                  : "Message"
-              }
-              placeholder={
-                active
-                  ? secret
-                    ? "Your secret pick"
-                    : "Recommend something"
-                  : "Message"
-              }
-              placeholderTextColor={c.muted}
-              style={{
-                flex: 1,
-                minHeight: 50,
-                paddingHorizontal: 14,
-                color: c.ink,
-                backgroundColor: c.panel,
-                borderRadius: 14,
-                fontSize: 16,
+                    {mine &&
+                      events.some(
+                        (x) =>
+                          x.Kind === "read" &&
+                          x.Sender !== me.ID &&
+                          Number(x.Body) >= e.Seq,
+                      ) && (
+                        <T size={12} tone="muted">
+                          Read
+                        </T>
+                      )}
+                  </View>
+                );
               }}
-              value={body}
-              onChangeText={set}
-              maxLength={active && secret ? pickLimit : 500}
             />
-            <Btn
-              primary
-              disabled={busy || !body.trim()}
-              on={() =>
-                post(
-                  active ? (secret ? "pick" : "recommend") : "message",
-                  body,
-                  active ? room : "",
-                )
-              }
+            <View
+              style={{ flexDirection: "row", gap: 10, alignItems: "center" }}
             >
-              {active && secret ? "Lock in" : "Send"}
-            </Btn>
-          </View>
-        </>
-      )}
+              <TextInput
+                accessibilityLabel={
+                  active
+                    ? secret
+                      ? "Secret pick"
+                      : "Recommend something"
+                    : "Message"
+                }
+                placeholder={
+                  active
+                    ? secret
+                      ? "Your secret pick"
+                      : "Recommend something"
+                    : "Message"
+                }
+                placeholderTextColor={c.muted}
+                style={{
+                  flex: 1,
+                  minHeight: 50,
+                  paddingHorizontal: 14,
+                  color: c.ink,
+                  backgroundColor: c.panel,
+                  borderRadius: 14,
+                  fontSize: 16,
+                }}
+                value={body}
+                onChangeText={set}
+                maxLength={active && secret ? pickLimit : 500}
+              />
+              <Btn
+                primary
+                disabled={busy || !body.trim()}
+                on={() =>
+                  post(
+                    active ? (secret ? "pick" : "recommend") : "message",
+                    body,
+                    active ? room : "",
+                  )
+                }
+              >
+                {active && secret ? "Lock in" : "Send"}
+              </Btn>
+            </View>
+          </>
+        )}
+      </View>
     </KeyboardAvoidingView>
   );
 }

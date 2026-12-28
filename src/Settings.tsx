@@ -17,7 +17,7 @@ import type { Request } from "./auth";
 import type { Event, Profile } from "./model";
 import { Push, unregister } from "./Push";
 import { SpotifyConnect } from "./Spotify";
-import { Btn, Group, Item, PageView, T, confirm, failure, useBack } from "./ui";
+import { Bar, Group, Item, PageView, T, confirm, failure, useBack } from "./ui";
 
 export const legal = [
   ["Terms of service", process.env.EXPO_PUBLIC_TERMS_URL],
@@ -72,9 +72,7 @@ export function SettingsScreen({
     await Share.share({ message: JSON.stringify({ me, events }) });
   }
   return (
-    <PageView>
-      <Btn on={back}>← Back</Btn>
-      <T size={32}>Settings</T>
+    <PageView bar={<Bar title="Settings" back={back} />}>
       <Group title="Privacy">
         <Item
           Icon={Eye}

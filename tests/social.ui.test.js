@@ -198,7 +198,7 @@ test("adult onboarding, pass, undo, incoming request, live session, report, bloc
   await tap("Music buddies");
   await tap("Continue");
   await shown("Your preview");
-  await tap("Save profile");
+  await icon("Save profile");
   expect(asked.mock.calls.at(-1)[1]).toMatch(/^4 March 1997\./);
   await act(async () => asked.mock.calls.at(-1)[2][1].onPress());
   await shown("Worldwide");
@@ -267,7 +267,7 @@ test("adult onboarding, pass, undo, incoming request, live session, report, bloc
   await shown("Past Lives");
   await tap("Finish");
   await shown(/Shared picks · Past Lives/);
-  await tap("← Back");
+  await icon("Back");
   await tab("Connections");
   fireEvent.press(await screen.findByLabelText(/Tala · Friends/));
   fill("Report a concern", "Test only");
@@ -323,18 +323,18 @@ test("adult onboarding, pass, undo, incoming request, live session, report, bloc
   expect(mockConsent.mock.calls.at(-1)[2]).toEqual(
     Platform.OS === "android" ? { browserPackage: "com.android.chrome" } : {},
   );
-  await tap("← Back");
+  await icon("Back");
   await shown("Top artists on Spotify");
   screen.getByLabelText("Open Heartbreak Anniversary by GIVĒON in Spotify");
   await tap("Preview");
   await shown(/what people see/);
-  await tap("← Back");
+  await icon("Back");
   await tap("Edit profile");
   await shown("Basics");
   fill("About you", "Updated bio");
   await tap("Sharing");
   fireEvent(screen.getByLabelText("Share artists"), "valueChange", false);
-  await tap("Save profile");
+  await icon("Save profile");
   await shown("Edit profile");
   await shown("Updated bio");
   await shown("Artists · Only you");

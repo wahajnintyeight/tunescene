@@ -18,7 +18,7 @@ import type { Draft } from "./media";
 import type { Identity } from "./auth";
 import { DraftPhotos } from "./PhotoEditor";
 import { WidgetFields } from "./Widgets";
-import { Btn, Field, PageView, Row, T, confirm, failure } from "./ui";
+import { Bar, Btn, Field, PageView, Row, T, confirm, failure } from "./ui";
 import { MusicSearch } from "./MusicSearch";
 import { MovieSearch } from "./MovieSearch";
 import { tagName } from "./music";
@@ -193,28 +193,38 @@ export function Editor({
   });
   if (!ready) return <T>Restoring draft…</T>;
   return (
-    <PageView key={step}>
+    <PageView
+      key={step}
+      bar={
+        <Bar
+          title={current ? "Edit profile" : steps[step]}
+          back={
+            current ? leave : step > 0 ? () => !busy && go(step - 1) : undefined
+          }
+          action={{
+            text: current || step === 4 ? "Save" : "Continue",
+            label: current || step === 4 ? "Save profile" : undefined,
+            disabled: busy,
+            on: next,
+          }}
+        />
+      }
+    >
       {current ? (
-        <>
-          <T size={32}>Edit profile</T>
-          <ScrollView
-            horizontal
-            showsHorizontalScrollIndicator={false}
-            keyboardShouldPersistTaps="handled"
-            contentContainerStyle={{ gap: 8 }}
-          >
-            {parts.map((title, i) => (
-              <Btn key={title} primary={i === step} on={() => go(i)}>
-                {title}
-              </Btn>
-            ))}
-          </ScrollView>
-        </>
+        <ScrollView
+          horizontal
+          showsHorizontalScrollIndicator={false}
+          keyboardShouldPersistTaps="handled"
+          contentContainerStyle={{ gap: 8 }}
+        >
+          {parts.map((title, i) => (
+            <Btn key={title} primary={i === step} on={() => go(i)}>
+              {title}
+            </Btn>
+          ))}
+        </ScrollView>
       ) : (
-        <>
-          <T tone="accent">Step {step + 1} of 5</T>
-          <T size={32}>{steps[step]}</T>
-        </>
+        <T tone="accent">Step {step + 1} of 5</T>
       )}
       {step === 0 && !current && (
         <T tone="muted">
@@ -407,11 +417,13 @@ export function Editor({
           <T tone="muted">Friends can still view a hidden profile.</T>
         </>
       )}
-      <Btn primary disabled={busy} on={next}>
-        {current || step === 4 ? "Save profile" : "Continue"}
-      </Btn>
-      {step > 0 && !current && <Btn on={() => go(step - 1)}>Back</Btn>}
-      <Btn on={current ? leave : exit}>{current ? "Cancel" : "Sign out"}</Btn>
+      {!current && step === 0 && (
+        <Row>
+          <Btn small disabled={busy} on={exit}>
+            Sign out
+          </Btn>
+        </Row>
+      )}
       {picking && (
         <DatePicker
           title="Your birth date"

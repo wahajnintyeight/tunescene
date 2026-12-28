@@ -36,6 +36,7 @@ import {
   type Request,
 } from "./auth";
 import {
+  Bar,
   Btn,
   Row,
   T,
@@ -279,8 +280,7 @@ function Preview({ me, back }: { me: Profile; back: () => void }) {
     return true;
   });
   return (
-    <PageView>
-      <Btn on={back}>← Back</Btn>
+    <PageView bar={<Bar title="Preview" back={back} />}>
       <T tone="muted">This is what people see when they open your profile.</T>
       <Card p={me} />
     </PageView>
@@ -394,15 +394,17 @@ function Tabs({
     );
   if (detail)
     return (
-      <PageView>
-        <Btn
-          on={() => {
-            open(undefined);
-            report("");
-          }}
-        >
-          ← Back
-        </Btn>
+      <PageView
+        bar={
+          <Bar
+            title="Profile"
+            back={() => {
+              open(undefined);
+              report("");
+            }}
+          />
+        }
+      >
         <Card p={detail} />
         {detail.Relation === "friends" ? (
           <Btn primary on={() => talk(detail)}>
@@ -450,6 +452,11 @@ function Tabs({
     <>
       <PageView
         key={alerts ? "alerts" : tab}
+        bar={
+          alerts ? (
+            <Bar title="Activity" back={() => notify(false)} />
+          ) : undefined
+        }
         rows={!listing ? undefined : list.isLoading || list.isError ? [] : rows}
         row={(p) => (
           <PersonRow
@@ -478,38 +485,39 @@ function Tabs({
           ) : undefined
         }
       >
-        <View
-          style={{
-            flexDirection: "row",
-            justifyContent: "space-between",
-            alignItems: "center",
-          }}
-        >
-          <T size={32}>{alerts ? "Activity" : tabs[tab]}</T>
-          <View style={{ flexDirection: "row" }}>
-            <Pressable
-              accessibilityRole="button"
-              accessibilityLabel="Toggle activity"
-              style={{ padding: 12 }}
-              onPress={() => notify(!alerts)}
-            >
-              <Bell color={c.accent} />
-            </Pressable>
-            {tab === 4 && !alerts && (
+        {!alerts && (
+          <View
+            style={{
+              flexDirection: "row",
+              justifyContent: "space-between",
+              alignItems: "center",
+            }}
+          >
+            <T size={32}>{tabs[tab]}</T>
+            <View style={{ flexDirection: "row" }}>
               <Pressable
                 accessibilityRole="button"
-                accessibilityLabel="Settings"
+                accessibilityLabel="Activity"
                 style={{ padding: 12 }}
-                onPress={() => edit("settings")}
+                onPress={() => notify(true)}
               >
-                <Gear color={c.accent} />
+                <Bell color={c.accent} />
               </Pressable>
-            )}
+              {tab === 4 && (
+                <Pressable
+                  accessibilityRole="button"
+                  accessibilityLabel="Settings"
+                  style={{ padding: 12 }}
+                  onPress={() => edit("settings")}
+                >
+                  <Gear color={c.accent} />
+                </Pressable>
+              )}
+            </View>
           </View>
-        </View>
+        )}
         {alerts ? (
           <>
-            <Btn on={() => notify(false)}>Close</Btn>
             {friends
               .filter((p) => p.Relation === "incoming")
               .map((p) => (

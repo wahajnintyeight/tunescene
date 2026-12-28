@@ -243,7 +243,7 @@ test("saves a photo story on top of the latest stories and clears it", async () 
     screen.getByLabelText("Photo story"),
     "  Met on the pier  ",
   );
-  await press("Save story");
+  await tile("Save story");
   await waitFor(() =>
     expect(server.Captions).toEqual({
       a: "Old story",
@@ -262,7 +262,7 @@ test("saves a photo story on top of the latest stories and clears it", async () 
     ),
   );
   fireEvent.changeText(screen.getByLabelText("Photo story"), "   ");
-  await press("Save story");
+  await tile("Save story");
   await waitFor(() => expect(server.Captions.b).toBeUndefined());
   expect(server.Captions.a).toBe("Old story");
   // Reordering leaves stories alone and moving a photo away does not lose them.
@@ -459,7 +459,7 @@ test("new members can pick photos and widgets before the profile is saved", asyn
   fill("The quote · widget 1", "  Stay curious ");
   await press("Continue");
   await screen.findByText("“Stay curious”");
-  await press("Save profile");
+  await tile("Save profile");
   // Nothing is saved until the birth date is confirmed.
   expect(save).not.toHaveBeenCalled();
   expect(asked.mock.calls.at(-1)[1]).toMatch(
@@ -491,13 +491,13 @@ test("setup marks each wrong field and lets the birth date be changed", async ()
     await press("Continue");
     await screen.findByText(step);
   }
-  await press("Save profile");
+  await tile("Save profile");
   await act(async () => asked.mock.calls.at(-1)[2][0].onPress());
   // The picker opens over the preview, so nothing needs retracing.
   await screen.findByText("Your birth date");
   screen.getByText("Your preview");
   await dated(1996, "May", 9);
-  await press("Save profile");
+  await tile("Save profile");
   expect(asked.mock.calls.at(-1)[1]).toMatch(/^9 May 1996\./);
   expect(save).not.toHaveBeenCalled();
   await act(async () => asked.mock.calls.at(-1)[2][1].onPress());
@@ -641,7 +641,7 @@ test("widget screen edits, reorders and saves the whole profile", async () => {
   await tile("Add film widget");
   await tile("Add question widget");
   await screen.findByText(/That’s all/);
-  await press("Save widgets");
+  await tile("Save widgets");
   // Blank widgets are not sent, because the gateway rejects them.
   expect(save.mock.calls[0][0]).toMatchObject({
     Name: "Ari",

@@ -6,6 +6,7 @@ import { encode, recover, type Draft } from "./media";
 import { PhotoStudio, type Start } from "./PhotoStudio";
 import { Photo, useRequest, type Picture } from "./images";
 import {
+  Bar,
   Btn,
   Field,
   PageView,
@@ -43,8 +44,14 @@ function StoryEditor({
         <T size={13} tone="muted">
           {text.length}/{captionLimit}
         </T>
-        <Btn disabled={busy || text.trim() === saved} on={() => save(text)}>
-          Save story
+        <Btn
+          small
+          primary
+          label="Save story"
+          disabled={busy || text.trim() === saved}
+          on={() => save(text)}
+        >
+          Save
         </Btn>
       </Row>
     </View>
@@ -464,8 +471,23 @@ export function PhotoManager({
     return true;
   });
   return (
-    <PageView>
-      <T size={32}>{onboarding ? "Adding your photos" : "Your photos"}</T>
+    <PageView
+      bar={
+        onboarding ? (
+          <Bar
+            title="Adding your photos"
+            action={{
+              text: "Continue",
+              label: "Continue to app",
+              disabled: busy || picking,
+              on: leave,
+            }}
+          />
+        ) : (
+          <Bar title="Your photos" back={leave} />
+        )
+      }
+    >
       <T tone="muted">
         {onboarding
           ? "Your profile is saved. Keep the app open while your photos upload."
@@ -503,9 +525,6 @@ export function PhotoManager({
             );
         }}
       />
-      <Btn disabled={busy || picking} on={leave}>
-        {onboarding ? "Continue to app" : "Done"}
-      </Btn>
       {studio}
     </PageView>
   );

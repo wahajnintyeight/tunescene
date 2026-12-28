@@ -98,6 +98,6 @@ test("a tapped notification opens the activity list over Settings", async () => 
   await screen.findByText("No recent messages.");
   expect(screen.queryByText("Delete social account")).toBeNull();
   // Closing it leaves it closed.
-  fireEvent.press(screen.getByText("Close"));
+  fireEvent.press(screen.getByLabelText("Back"));
   expect(screen.queryByText("No recent messages.")).toBeNull();
 });
