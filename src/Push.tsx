@@ -1,5 +1,6 @@
 import React from "react";
-import { Platform, Alert } from "react-native";
+import { Platform } from "react-native";
+import { ask } from "./ask";
 
 import * as Secure from "expo-secure-store";
 import Constants from "expo-constants";
@@ -36,7 +37,7 @@ export function Push({ request }: { request: Request }) {
         importance: Notifications.AndroidImportance.DEFAULT,
       });
     if (!(await Notifications.requestPermissionsAsync()).granted)
-      return Alert.alert(
+      return ask(
         "Notifications are off",
         "Allow notifications in device settings.",
       );

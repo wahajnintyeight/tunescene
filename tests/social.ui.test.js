@@ -6,7 +6,7 @@ const {
   waitFor,
   act,
 } = require("@testing-library/react-native");
-const { Alert, Platform } = require("react-native");
+const { Platform } = require("react-native");
 const mockPrimary = Platform.OS === "ios" ? "qa00" : "qa50";
 const http = require("node:http");
 const url = process.env.SOCIAL_UI_URL;
@@ -137,10 +137,20 @@ const icon = async (label) => {
 };
 const fill = (name, value) =>
   fireEvent.changeText(screen.getByLabelText(name), value);
+// Picks in an open date picker, then confirms.
+const dated = async (year, month, day) => {
+  await icon("Choose year");
+  await icon(String(year));
+  await icon(month);
+  await icon("Day " + day);
+  await tap(`Use ${day} ${month} ${year}`);
+};
 const shown = async (name) => screen.findByText(name, {}, { timeout: 5000 });
 const tab = async (name) => fireEvent.press(screen.getByRole("tab", { name }));
 test("adult onboarding, pass, undo, incoming request, live session, report, block, sign out", async () => {
-  const alert = jest.spyOn(Alert, "alert").mockImplementation(() => {});
+  const asked = jest
+    .spyOn(require("../src/ask"), "ask")
+    .mockImplementation(() => {});
   const peer = account("qa01");
   const profiles = await Promise.all(
     Array.from({ length: 36 }, (_, i) => {
@@ -160,11 +170,14 @@ test("adult onboarding, pass, undo, incoming request, live session, report, bloc
   await shown("The basics");
   fill("Display name", "Ari");
   fill("Username", "ari");
-  fill(/Private birth date/, "2020-01-01");
+  await icon("Private birth date");
+  await dated(2020, "January", 1);
   await tap("Continue");
   screen.getByText("You must be 18 or older.");
-  expect(alert).not.toHaveBeenCalled();
-  fill(/Private birth date/, "1997-03-04");
+  expect(asked).not.toHaveBeenCalled();
+  // The picker comes back with the problem.
+  await shown("Your birth date");
+  await dated(1997, "March", 4);
   fill("Country", "Spain");
   await tap("Continue");
   await shown("On repeat");
@@ -186,8 +199,8 @@ test("adult onboarding, pass, undo, incoming request, live session, report, bloc
   await tap("Continue");
   await shown("Your preview");
   await tap("Save profile");
-  expect(alert.mock.calls.at(-1)[1]).toMatch(/^4 March 1997\./);
-  await act(async () => alert.mock.calls.at(-1)[2][1].onPress());
+  expect(asked.mock.calls.at(-1)[1]).toMatch(/^4 March 1997\./);
+  await act(async () => asked.mock.calls.at(-1)[2][1].onPress());
   await shown("Worldwide");
   await tap("Spain");
   await shown("Tala");
@@ -259,9 +272,9 @@ test("adult onboarding, pass, undo, incoming request, live session, report, bloc
   fireEvent.press(await screen.findByLabelText(/Tala · Friends/));
   fill("Report a concern", "Test only");
   await tap("Submit report");
-  await waitFor(() => expect(alert).toHaveBeenCalledWith("Report submitted"));
+  await waitFor(() => expect(asked).toHaveBeenCalledWith("Report submitted"));
   await tap("Block");
-  await act(async () => alert.mock.calls.at(-1)[2][1].onPress());
+  await act(async () => asked.mock.calls.at(-1)[2][1].onPress());
   await shown("No people here yet.");
   expect((await peer("/connections")).People).toHaveLength(0);
   expect(profiles.length).toBe(36);
@@ -296,12 +309,12 @@ test("adult onboarding, pass, undo, incoming request, live session, report, bloc
   consent(() => "code=good&state=someone-elses-attempt");
   await tap("Connect Spotify");
   await waitFor(() =>
-    expect(alert.mock.calls.at(-1)[1]).toMatch(/didn’t finish/),
+    expect(asked.mock.calls.at(-1)[1]).toMatch(/didn’t finish/),
   );
   consent((state) => "code=refused&state=" + state);
   await tap("Connect Spotify");
   await waitFor(() =>
-    expect(alert.mock.calls.at(-1)[1]).toMatch(/doesn’t allow this account/),
+    expect(asked.mock.calls.at(-1)[1]).toMatch(/doesn’t allow this account/),
   );
   expect((await account(mockPrimary)("/me")).Spotify).toBeNull();
   consent((state) => "code=good&state=" + state);
@@ -336,7 +349,7 @@ test("adult onboarding, pass, undo, incoming request, live session, report, bloc
   expect(shared.Spotify.Artists[0].Name).toBe("GIVĒON");
   await icon("Settings");
   await tap("Disconnect Spotify");
-  await act(async () => alert.mock.calls.at(-1)[2][1].onPress());
+  await act(async () => asked.mock.calls.at(-1)[2][1].onPress());
   await shown("Connect Spotify");
   expect((await account(mockPrimary)("/me")).Spotify).toBeNull();
   await tap("Sign out");
@@ -348,7 +361,7 @@ test("adult onboarding, pass, undo, incoming request, live session, report, bloc
   expect(screen.queryByText("Top artists on Spotify")).toBeNull();
   await icon("Settings");
   await tap("Delete social account");
-  await act(async () => alert.mock.calls.at(-1)[2][1].onPress());
+  await act(async () => asked.mock.calls.at(-1)[2][1].onPress());
   await shown("Continue with Google");
   expect(await account(mockPrimary)("/me")).toBeNull();
 });

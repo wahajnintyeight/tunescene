@@ -1,4 +1,5 @@
-import { Alert, Linking, Platform } from "react-native";
+import { Linking, Platform } from "react-native";
+import { ask } from "./ask";
 import { requireOptionalNativeModule } from "expo";
 import type { Rect, Size } from "./crop";
 // Metro reports a failed lazy require as fatal, so look for the native half
@@ -101,7 +102,7 @@ export async function systemCamera(): Promise<string[]> {
   const images = picker();
   const access = await images.requestCameraPermissionsAsync();
   if (!access.granted) {
-    Alert.alert(
+    ask(
       "Camera access is off",
       "Allow camera access to take a profile photo.",
       access.canAskAgain

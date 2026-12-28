@@ -1,11 +1,7 @@
 import React, { useState, useEffect, useMemo } from "react";
-import {
-  AppState,
-  View,
-  ActivityIndicator,
-  Alert,
-  Pressable,
-} from "react-native";
+import { AppState, View, ActivityIndicator, Pressable } from "react-native";
+import { ask } from "./ask";
+import { Prompts } from "./Prompt";
 import { SafeAreaProvider, SafeAreaView } from "react-native-safe-area-context";
 import { GestureHandlerRootView } from "react-native-gesture-handler";
 import {
@@ -136,6 +132,7 @@ export default function App() {
             />
           )}
         </SafeAreaView>
+        <Prompts />
       </SafeAreaProvider>
     </GestureHandlerRootView>
   );
@@ -328,7 +325,7 @@ function Tabs({
     try {
       await send(p, k, k === "report" ? reason : "");
       if (k === "report") {
-        Alert.alert("Report submitted");
+        ask("Report submitted");
         report("");
         return;
       }

@@ -1,5 +1,6 @@
 import React, { useState } from "react";
-import { Alert, Linking, Platform, Pressable, View } from "react-native";
+import { Linking, Platform, Pressable, View } from "react-native";
+import { ask } from "./ask";
 import * as Crypto from "expo-crypto";
 import * as Browser from "expo-web-browser";
 import { ArrowUpRight, Music2, Unlink } from "lucide-react-native";
@@ -110,7 +111,7 @@ export function SpotifyConnect({
         Code: back.code,
       });
       if (!saved.Spotify?.Artists.length && !saved.Spotify?.Songs.length)
-        Alert.alert(
+        ask(
           "Spotify connected",
           "Spotify has no top artists or songs for you yet. Listen for a while, then update.",
         );

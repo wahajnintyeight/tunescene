@@ -52,8 +52,8 @@ test("each required profile field explains its own problem", () => {
   );
   const born = (DOB) => profileProblems({ ...good, DOB }, now).DOB;
   assert.match(born("2015-01-01"), /18 or older/);
-  assert.match(born("1997-02-30"), /real date/);
-  assert.match(born("04/03/1997"), /real date/);
+  assert.match(born("1997-02-30"), /Choose your birth date/);
+  assert.match(born("04/03/1997"), /Choose your birth date/);
   assert.equal(spelledDate("1997-03-04"), "4 March 1997");
 });
 test("age gate rejects invalid dates and underage profiles", () => {

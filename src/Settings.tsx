@@ -1,5 +1,6 @@
 import React, { useState } from "react";
-import { Alert, Linking, Share } from "react-native";
+import { Linking, Share } from "react-native";
+import { ask } from "./ask";
 import Constants from "expo-constants";
 import * as Secure from "expo-secure-store";
 import * as Updates from "expo-updates";
@@ -56,7 +57,7 @@ export function SettingsScreen({
   async function check() {
     if (ready) return Updates.reloadAsync();
     const result = await Updates.checkForUpdateAsync();
-    if (!result.isAvailable) return Alert.alert("You’re up to date");
+    if (!result.isAvailable) return ask("You’re up to date");
     await Updates.fetchUpdateAsync();
     set(true);
   }
@@ -136,7 +137,7 @@ export function SettingsScreen({
           on={() =>
             unregister(request)
               .catch(() =>
-                Alert.alert(
+                ask(
                   "Could not turn off notifications",
                   "You may still receive generic activity alerts on this device.",
                 ),

@@ -108,7 +108,7 @@ export function adult(date: string, now = new Date()) {
   d.setUTCFullYear(d.getUTCFullYear() + 18);
   return d <= now;
 }
-const months = [
+export const months = [
   "January",
   "February",
   "March",
@@ -142,7 +142,7 @@ export function profileProblems(
     out.DOB =
       real && born.getUTCFullYear() >= 1900
         ? "You must be 18 or older."
-        : "Enter a real date as YYYY-MM-DD, like 1995-04-23.";
+        : "Choose your birth date.";
   }
   return out;
 }

@@ -5,7 +5,8 @@ import {
   Pressable,
   TextInput,
   useColorScheme,
-  Alert,
+  Modal,
+  StyleSheet,
   ScrollView,
   Switch,
   FlatList,
@@ -15,6 +16,7 @@ import {
   type TextInputProps,
 } from "react-native";
 import { ChevronRight, type LucideIcon } from "lucide-react-native";
+import { ask } from "./ask";
 export function useColors() {
   return useColorScheme() === "light"
     ? {
@@ -290,38 +292,19 @@ export function Item({
     </Pressable>
   );
 }
-export function Field({
+// A label above a control, with its problem or hint below.
+export function Labelled({
   label,
   hint,
   error,
-  ...props
-}: TextInputProps & {
-  label: string;
-  hint?: string;
-  error?: string;
-  ref?: React.Ref<React.ComponentRef<typeof TextInput>>;
-}) {
-  const c = useColors();
+  children,
+}: Kids & { label: string; hint?: string; error?: string }) {
   return (
     <View style={{ gap: 6 }}>
       <T size={14} tone="muted">
         {label}
       </T>
-      <TextInput
-        accessibilityLabel={label}
-        placeholderTextColor={c.muted}
-        style={{
-          backgroundColor: c.panel,
-          borderRadius: 12,
-          padding: 14,
-          minHeight: 50,
-          color: c.ink,
-          fontSize: 16,
-          borderWidth: 1,
-          borderColor: error ? c.rose : c.panel,
-        }}
-        {...props}
-      />
+      {children}
       {!!error && (
         <View accessibilityLiveRegion="polite">
           <T size={13} tone="rose">
@@ -337,9 +320,82 @@ export function Field({
     </View>
   );
 }
+export function Field({
+  label,
+  hint,
+  error,
+  ...props
+}: TextInputProps & {
+  label: string;
+  hint?: string;
+  error?: string;
+  ref?: React.Ref<React.ComponentRef<typeof TextInput>>;
+}) {
+  const c = useColors();
+  return (
+    <Labelled label={label} hint={hint} error={error}>
+      <TextInput
+        accessibilityLabel={label}
+        placeholderTextColor={c.muted}
+        style={{
+          backgroundColor: c.panel,
+          borderRadius: 12,
+          padding: 14,
+          minHeight: 50,
+          color: c.ink,
+          fontSize: 16,
+          borderWidth: 1,
+          borderColor: error ? c.rose : c.panel,
+        }}
+        {...props}
+      />
+    </Labelled>
+  );
+}
+// A card over a dimmed screen. Back and a tap outside both close it.
+export function Dialog({ children, onClose }: Kids & { onClose: () => void }) {
+  const c = useColors();
+  return (
+    <Modal
+      transparent
+      visible
+      statusBarTranslucent
+      animationType="fade"
+      onRequestClose={onClose}
+    >
+      <View
+        style={{
+          flex: 1,
+          justifyContent: "center",
+          padding: 20,
+          backgroundColor: "rgba(0,0,0,0.65)",
+        }}
+      >
+        <Pressable
+          accessibilityLabel="Dismiss"
+          onPress={onClose}
+          style={StyleSheet.absoluteFill}
+        />
+        <View
+          accessibilityViewIsModal
+          style={{
+            backgroundColor: c.bg,
+            borderRadius: 22,
+            borderWidth: 1,
+            borderColor: c.line,
+            padding: 18,
+            gap: 12,
+          }}
+        >
+          {children}
+        </View>
+      </View>
+    </Modal>
+  );
+}
 export function failure(e: any) {
   if (e?.code !== "ERR_REQUEST_CANCELED")
-    Alert.alert(
+    ask(
       "Something went wrong",
       e?.message?.length < 100
         ? e.message
@@ -347,7 +403,7 @@ export function failure(e: any) {
     );
 }
 export function confirm(title: string, fn: () => void) {
-  Alert.alert(title, undefined, [
+  ask(title, undefined, [
     { text: "Cancel", style: "cancel" },
     { text: "Confirm", style: "destructive", onPress: fn },
   ]);

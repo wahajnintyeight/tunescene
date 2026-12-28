@@ -1,8 +1,10 @@
 import React, { useState } from "react";
-import { ScrollView, Switch, Alert, type TextInput } from "react-native";
+import { ScrollView, Switch, type TextInput } from "react-native";
 import * as Secure from "expo-secure-store";
 import { Card } from "./People";
 import { useBack } from "./ui";
+import { ask } from "./ask";
+import { DateField, DatePicker } from "./DatePicker";
 import {
   blank,
   cleanWidgets,
@@ -80,16 +82,20 @@ export function Editor({
   const [ready, start] = useState(!!current);
   // Errors appear after the first attempt and clear as fields are corrected.
   const [tried, attempt] = useState(false),
-    [focus, point] = useState("");
+    [focus, point] = useState(""),
+    [picking, pick] = useState(false);
   const inputs = React.useRef<
     Record<string, React.ComponentRef<typeof TextInput> | null>
   >({});
-  // Focusing also scrolls the field into view. A field cannot take focus until
-  // it is laid out, so wait out a step change or a closing dialog.
+  // Takes the person to a field: the date opens its picker, and focusing a text
+  // field also scrolls it into view. A field cannot take focus until it is laid
+  // out, so wait out a step change or a closing dialog.
   React.useEffect(() => {
-    if (!focus || step !== 0) return;
+    const date = focus === "DOB";
+    if (!focus || (!date && step !== 0)) return;
     const later = setTimeout(() => {
-      inputs.current[focus]?.focus();
+      if (date) pick(!current);
+      else inputs.current[focus]?.focus();
       point("");
     }, 300);
     return () => clearTimeout(later);
@@ -148,11 +154,11 @@ export function Editor({
     }
     // The first save fixes the birth date for good, so ask before it.
     if (!current && step === 4)
-      return Alert.alert(
+      return ask(
         "Is your birth date right?",
         `${spelledDate(p.DOB)}. You can’t change it after saving your profile.`,
         [
-          { text: "Change it", onPress: () => fix("DOB") },
+          { text: "Change it", onPress: () => point("DOB") },
           { text: "Save profile", onPress: () => void advance() },
         ],
       );
@@ -226,32 +232,43 @@ export function Editor({
       {step === 0 &&
         (
           ["Name", "Handle", "DOB", "Bio", "Country", "City", "Prompt"] as const
-        ).map((k, i) => (
-          <Field
-            key={k}
-            label={
-              [
-                "Display name",
-                "Username",
-                "Private birth date · YYYY-MM-DD",
-                "About you",
-                "Country",
-                "City",
-                "A recommendation I’d love to get…",
-              ][i]
-            }
-            value={p[k]}
-            ref={(input) => {
-              inputs.current[k] = input;
-            }}
-            hint={current ? undefined : hints[k]}
-            error={tried ? problems[k] : undefined}
-            editable={k !== "DOB" || !current}
-            autoCapitalize={k === "Handle" ? "none" : "sentences"}
-            maxLength={[60, 24, 10, 350, 60, 60, 180][i]}
-            onChangeText={(s) => set({ ...p, [k]: s })}
-          />
-        ))}
+        ).map((k, i) =>
+          k === "DOB" ? (
+            <DateField
+              key={k}
+              label="Private birth date"
+              value={p.DOB}
+              hint={current ? undefined : hints.DOB}
+              error={tried ? problems.DOB : undefined}
+              disabled={!!current}
+              on={() => pick(true)}
+            />
+          ) : (
+            <Field
+              key={k}
+              label={
+                [
+                  "Display name",
+                  "Username",
+                  "",
+                  "About you",
+                  "Country",
+                  "City",
+                  "A recommendation I’d love to get…",
+                ][i]
+              }
+              value={p[k]}
+              ref={(input) => {
+                inputs.current[k] = input;
+              }}
+              hint={current ? undefined : hints[k]}
+              error={tried ? problems[k] : undefined}
+              autoCapitalize={k === "Handle" ? "none" : "sentences"}
+              maxLength={[60, 24, 0, 350, 60, 60, 180][i]}
+              onChangeText={(s) => set({ ...p, [k]: s })}
+            />
+          ),
+        )}
       {step < 4 && (
         <T tone="muted">
           {
@@ -395,6 +412,18 @@ export function Editor({
       </Btn>
       {step > 0 && !current && <Btn on={() => go(step - 1)}>Back</Btn>}
       <Btn on={current ? leave : exit}>{current ? "Cancel" : "Sign out"}</Btn>
+      {picking && (
+        <DatePicker
+          title="Your birth date"
+          value={p.DOB}
+          error={tried ? problems.DOB : undefined}
+          pick={(DOB) => {
+            set({ ...p, DOB });
+            pick(false);
+          }}
+          close={() => pick(false)}
+        />
+      )}
     </PageView>
   );
 }

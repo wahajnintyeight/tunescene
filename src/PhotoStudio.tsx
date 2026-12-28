@@ -14,6 +14,7 @@ import { browse, camera, systemCamera, type Draft } from "./media";
 import { Camera } from "./Camera";
 import { Cropper, Tool } from "./Cropper";
 import { confirm, failure } from "./ui";
+import { Prompts } from "./Prompt";
 
 // A list of image files goes straight to cropping.
 export type Start = "camera" | "library" | string[];
@@ -153,6 +154,7 @@ export function PhotoStudio({
               </View>
             )}
           </SafeAreaView>
+          <Prompts />
         </SafeAreaProvider>
       </GestureHandlerRootView>
     </Modal>

@@ -7,7 +7,7 @@ const {
   act,
   cleanup,
 } = require("@testing-library/react-native");
-const { Alert, Image, Modal } = require("react-native");
+const { Image, Modal } = require("react-native");
 const {
   QueryClient,
   QueryClientProvider,
@@ -119,7 +119,7 @@ const base = {
   Tags: {},
   Visible: true,
 };
-let server, request, cache, alert, screen, saves, edits;
+let server, request, cache, asked, screen, saves, edits;
 beforeEach(() => {
   saves = 0;
   server = { ...base, Photos: ["a", "b", "c"] };
@@ -142,7 +142,7 @@ beforeEach(() => {
     return { ...server };
   });
   cache = new QueryClient({ defaultOptions: { queries: { retry: false } } });
-  alert = jest.spyOn(Alert, "alert").mockImplementation(() => {});
+  asked = jest.spyOn(require("../src/ask"), "ask").mockImplementation(() => {});
   mockPicker.getPendingResultAsync.mockResolvedValue(null);
   mockPicker.requestCameraPermissionsAsync.mockResolvedValue({ granted: true });
   // Only final encodes ask for base64; the upright working copy does not.
@@ -194,6 +194,18 @@ const tile = async (label) => {
   const el = await screen.findByLabelText(label);
   await act(async () => void fireEvent.press(el));
 };
+// Picks in an open date picker, then confirms.
+const dated = async (year, month, day) => {
+  await tile("Choose year");
+  await tile(String(year));
+  await tile(month);
+  await tile("Day " + day);
+  await press(`Use ${day} ${month} ${year}`);
+};
+const born = async (...date) => {
+  await tile("Private birth date");
+  await dated(...date);
+};
 const chosen = (...uris) => ({
   canceled: false,
   assets: uris.map((uri) => ({ uri })),
@@ -218,7 +230,7 @@ test("reorders, sets the main photo and removes against the latest order", async
   await waitFor(() => expect(server.Photos).toEqual(["c", "b", "a", "d"]));
   await press("Remove photo");
   expect(server.Photos).toHaveLength(4);
-  await act(async () => alert.mock.calls.at(-1)[2][1].onPress());
+  await act(async () => asked.mock.calls.at(-1)[2][1].onPress());
   await waitFor(() => expect(server.Photos).toEqual(["c", "b", "d"]));
 });
 test("saves a photo story on top of the latest stories and clears it", async () => {
@@ -438,7 +450,7 @@ test("new members can pick photos and widgets before the profile is saved", asyn
     fireEvent.changeText(screen.getByLabelText(label), value);
   fill("Display name", "Ari");
   fill("Username", "ari");
-  fill(/Private birth date/, "1997-03-04");
+  await born(1997, "March", 4);
   for (const step of ["On repeat", "On screen", "Here for"]) {
     await press("Continue");
     await screen.findByText(step);
@@ -450,10 +462,10 @@ test("new members can pick photos and widgets before the profile is saved", asyn
   await press("Save profile");
   // Nothing is saved until the birth date is confirmed.
   expect(save).not.toHaveBeenCalled();
-  expect(alert.mock.calls.at(-1)[1]).toMatch(
+  expect(asked.mock.calls.at(-1)[1]).toMatch(
     /^4 March 1997\. You can’t change/,
   );
-  await act(async () => alert.mock.calls.at(-1)[2][1].onPress());
+  await act(async () => asked.mock.calls.at(-1)[2][1].onPress());
   const [profile, photos] = save.mock.calls[0];
   expect(photos.map((p) => p.JPEG)).toEqual(["J2", "J3"]);
   expect(profile.Widgets).toEqual([
@@ -468,22 +480,73 @@ test("setup marks each wrong field and lets the birth date be changed", async ()
   await press("Continue");
   screen.getByText("Enter a display name.");
   screen.getByText("Use 3–24 letters, numbers or underscores.");
-  screen.getByText(/^Enter a real date/);
+  screen.getByText("Choose your birth date.");
   const fill = (label, value) =>
     fireEvent.changeText(screen.getByLabelText(label), value);
   fill("Display name", "Ari");
   expect(screen.queryByText("Enter a display name.")).toBeNull();
   fill("Username", "ari");
-  fill(/Private birth date/, "1997-03-04");
+  await born(1997, "March", 4);
   for (const step of ["On repeat", "On screen", "Here for", "Your preview"]) {
     await press("Continue");
     await screen.findByText(step);
   }
   await press("Save profile");
-  await act(async () => alert.mock.calls.at(-1)[2][0].onPress());
-  await screen.findByText("The basics");
-  screen.getByDisplayValue("1997-03-04");
+  await act(async () => asked.mock.calls.at(-1)[2][0].onPress());
+  // The picker opens over the preview, so nothing needs retracing.
+  await screen.findByText("Your birth date");
+  screen.getByText("Your preview");
+  await dated(1996, "May", 9);
+  await press("Save profile");
+  expect(asked.mock.calls.at(-1)[1]).toMatch(/^9 May 1996\./);
   expect(save).not.toHaveBeenCalled();
+  await act(async () => asked.mock.calls.at(-1)[2][1].onPress());
+  expect(save.mock.calls[0][0].DOB).toBe("1996-05-09");
+});
+test("the date picker clears a day the new month lacks", async () => {
+  const { DatePicker } = require("../src/DatePicker");
+  const pick = jest.fn();
+  const props = { title: "Born", value: "2000-02-29", pick, close() {} };
+  show(h(DatePicker, props));
+  await tile("Choose year");
+  await tile("1999");
+  await press("Choose a day, month and year");
+  expect(pick).not.toHaveBeenCalled();
+  await tile("February");
+  expect(screen.queryByLabelText("Day 29")).toBeNull();
+  await tile("Day 28");
+  await press("Use 28 February 1999");
+  expect(pick).toHaveBeenCalledWith("1999-02-28");
+});
+test("the app's prompt acts once, queues and cancels on back", async () => {
+  asked.mockRestore();
+  const { ask } = require("../src/ask");
+  const { Prompts } = require("../src/Prompt");
+  const keep = jest.fn(),
+    remove = jest.fn();
+  const choices = [
+    { text: "Keep", style: "cancel", onPress: keep },
+    { text: "Remove", style: "destructive", onPress: remove },
+  ];
+  // A second host, as in a full screen modal, takes over from the first.
+  show(h(React.Fragment, null, h(Prompts), h(Prompts)));
+  await act(async () => ask("Remove it?", "For good.", choices));
+  screen.getByText("For good.");
+  await act(
+    async () => void fireEvent(screen.UNSAFE_getByType(Modal), "requestClose"),
+  );
+  expect(keep).toHaveBeenCalledTimes(1);
+  expect(remove).not.toHaveBeenCalled();
+  expect(screen.queryByText("Remove it?")).toBeNull();
+  await act(async () => {
+    ask("First", undefined, choices);
+    ask("Second");
+  });
+  expect(screen.queryByText("Second")).toBeNull();
+  await press("Remove");
+  expect(remove).toHaveBeenCalledTimes(1);
+  await press("OK");
+  expect(screen.queryByText("Second")).toBeNull();
 });
 test("an empty chat shows its prompt the right way up", async () => {
   const { Chat } = require("../src/Chat");
@@ -544,7 +607,7 @@ test("setup still opens when Google details are unavailable", async () => {
   await screen.findByText("The basics");
   await act(async () => {});
   expect(screen.getByLabelText("Display name").props.value).toBe("");
-  expect(alert).not.toHaveBeenCalled();
+  expect(asked).not.toHaveBeenCalled();
 });
 test("shows a signed photo link and renews it before it expires", async () => {
   let n = 0;
