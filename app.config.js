@@ -1,6 +1,18 @@
+const { withGradleProperties } = require("expo/config-plugins");
 const env = process.env;
 const id = env.APP_ID?.trim() || "com.tunescene";
 const projectId = env.EAS_PROJECT_ID;
+// expo-updates holds back app start by default, and Expo drops a notification
+// tap that arrives while it waits. Updates are only checked by hand here.
+const withPromptStart = (config) =>
+  withGradleProperties(config, (gradle) => {
+    gradle.modResults.push({
+      type: "property",
+      key: "EX_UPDATES_ANDROID_DELAY_LOAD_APP",
+      value: "false",
+    });
+    return gradle;
+  });
 module.exports = {
   name: env.APP_NAME?.trim() || "Tunescene",
   slug: env.APP_SLUG?.trim() || "tunescene",
@@ -23,6 +35,7 @@ module.exports = {
   },
   ios: { bundleIdentifier: id, usesAppleSignIn: true },
   plugins: [
+    withPromptStart,
     "expo-secure-store",
     "expo-apple-authentication",
     [
