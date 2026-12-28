@@ -1,6 +1,9 @@
 import React, { useState, useEffect, useMemo } from "react";
-import { AppState, View, ActivityIndicator, Pressable } from "react-native";
+import { AppState, View, ActivityIndicator } from "react-native";
+import { useFonts } from "expo-font";
 import { ask } from "./ask";
+import { faces } from "./text";
+import { Press } from "./motion";
 import { Prompts } from "./Prompt";
 import { usePush } from "./Push";
 import { SafeAreaProvider, SafeAreaView } from "react-native-safe-area-context";
@@ -38,7 +41,10 @@ import {
 import {
   Bar,
   Btn,
+  IconBtn,
   Row,
+  Segment,
+  TabBar,
   T,
   Field,
   PageView,
@@ -62,9 +68,18 @@ import { Chat, type Send } from "./Chat";
 type Editing = "" | Screen;
 const name = Constants.expoConfig?.name;
 const tabs = ["Discover", "Explore", "Connections", "Messages", "Profile"];
+const notes = [
+  "People who share your taste",
+  "Search by artist, movie or interest",
+  "Requests and friends",
+  "Pick up where you left off",
+  "What people see, and what they don’t",
+];
 const icons = [Compass, Search, Users, MessageCircle, User];
 export default function App() {
   const c = useColors();
+  // A font that fails to load falls back to the system one.
+  const [loaded, broken] = useFonts(faces);
   const [session, set] = useState<Session | null>(null),
     [busy, wait] = useState(true),
     [pending, sign] = useState(""),
@@ -119,7 +134,7 @@ export default function App() {
     <GestureHandlerRootView style={{ flex: 1 }}>
       <SafeAreaProvider>
         <SafeAreaView style={{ flex: 1, backgroundColor: c.bg }}>
-          {busy ? (
+          {busy || !(loaded || broken) ? (
             <ActivityIndicator style={{ flex: 1 }} color={c.accent} />
           ) : session ? (
             <QueryClientProvider client={cache}>
@@ -206,12 +221,21 @@ function Home({ session, exit }: { session: Session; exit: () => void }) {
       socket?.close();
     }
     void connect();
+    // Some networks and proxies refuse live connections. Until one opens, ask
+    // for messages and requests instead.
+    const poll = setInterval(() => {
+      if (socket?.readyState === 1 || AppState.currentState !== "active")
+        return;
+      void cache.invalidateQueries({ queryKey: ["events"] });
+      void cache.invalidateQueries({ queryKey: ["people", "/connections?"] });
+    }, 5000);
     const listener = AppState.addEventListener("change", (state) => {
       stop();
       if (state === "active") void connect();
     });
     return () => {
       stopped = true;
+      clearInterval(poll);
       listener.remove();
       stop();
     };
@@ -471,6 +495,19 @@ function Tabs({
                   )
                 : undefined
             }
+            quick={
+              tab !== 2
+                ? undefined
+                : p.Relation === "incoming"
+                  ? {
+                      text: "Accept",
+                      disabled: busy,
+                      on: () => choose(p, "connect"),
+                    }
+                  : p.Relation === "friends"
+                    ? { text: "Message", on: () => talk(p) }
+                    : undefined
+            }
             on={() => (tab === 3 ? talk(p) : open(p))}
           />
         )}
@@ -480,7 +517,11 @@ function Tabs({
               {listing && list.hasNextPage && (
                 <Btn on={() => list.fetchNextPage()}>Load more</Btn>
               )}
-              <Btn on={() => list.refetch()}>Refresh</Btn>
+              <Row>
+                <Btn small on={() => list.refetch()}>
+                  Refresh
+                </Btn>
+              </Row>
             </>
           ) : undefined
         }
@@ -493,25 +534,20 @@ function Tabs({
               alignItems: "center",
             }}
           >
-            <T size={32}>{tabs[tab]}</T>
+            <View style={{ flex: 1 }}>
+              <T size={28}>{tabs[tab]}</T>
+              <T size={14} tone="muted">
+                {notes[tab]}
+              </T>
+            </View>
             <View style={{ flexDirection: "row" }}>
-              <Pressable
-                accessibilityRole="button"
-                accessibilityLabel="Activity"
-                style={{ padding: 12 }}
-                onPress={() => notify(true)}
-              >
-                <Bell color={c.accent} />
-              </Pressable>
+              <IconBtn Icon={Bell} label="Activity" on={() => notify(true)} />
               {tab === 4 && (
-                <Pressable
-                  accessibilityRole="button"
-                  accessibilityLabel="Settings"
-                  style={{ padding: 12 }}
-                  onPress={() => edit("settings")}
-                >
-                  <Gear color={c.accent} />
-                </Pressable>
+                <IconBtn
+                  Icon={Gear}
+                  label="Settings"
+                  on={() => edit("settings")}
+                />
               )}
             </View>
           </View>
@@ -543,23 +579,23 @@ function Tabs({
                     " · " +
                     new Date(e.Created).toLocaleDateString();
                   return who ? (
-                    <Pressable
+                    <Press
                       key={e.Seq}
                       accessibilityRole="button"
                       accessibilityLabel={"Chat with " + who.Name}
                       onPress={() => talk(who)}
                       style={{
-                        paddingVertical: 10,
-                        gap: 6,
-                        borderBottomColor: c.line,
-                        borderBottomWidth: 1,
+                        padding: 14,
+                        gap: 4,
+                        borderRadius: 20,
+                        backgroundColor: c.panel,
                       }}
                     >
                       <T bold>{who.Name}</T>
                       <T size={14} tone="muted">
                         {caption}
                       </T>
-                    </Pressable>
+                    </Press>
                   ) : (
                     <T key={e.Seq}>A friend · {caption}</T>
                   );
@@ -571,14 +607,11 @@ function Tabs({
         ) : (
           <>
             {tab < 2 && !!me.Country && (
-              <Row>
-                <Btn primary={!region} on={() => local(false)}>
-                  Worldwide
-                </Btn>
-                <Btn primary={region} on={() => local(true)}>
-                  {me.Country}
-                </Btn>
-              </Row>
+              <Segment
+                options={[{ text: "Worldwide" }, { text: me.Country }]}
+                at={region ? 1 : 0}
+                on={(i) => local(i === 1)}
+              />
             )}
             {tab === 1 && (
               <Field
@@ -624,33 +657,14 @@ function Tabs({
           </>
         )}
       </PageView>
-      <View
-        style={{ flexDirection: "row", borderTopWidth: 1, borderColor: c.line }}
-      >
-        {icons.map((Icon, i) => (
-          <Pressable
-            key={i}
-            accessibilityRole="tab"
-            accessibilityLabel={tabs[i]}
-            accessibilityState={{ selected: tab === i }}
-            onPress={() => {
-              notify(false);
-              go(i);
-            }}
-            style={{
-              flex: 1,
-              paddingVertical: 12,
-              gap: 4,
-              alignItems: "center",
-            }}
-          >
-            <Icon size={22} color={tab === i ? c.accent : c.muted} />
-            <T size={11} tone={tab === i ? "accent" : "muted"}>
-              {tabs[i]}
-            </T>
-          </Pressable>
-        ))}
-      </View>
+      <TabBar
+        tabs={tabs.map((title, i) => ({ title, Icon: icons[i] }))}
+        at={tab}
+        on={(i) => {
+          notify(false);
+          go(i);
+        }}
+      />
     </>
   );
 }

@@ -3,10 +3,10 @@ import {
   AppState,
   Linking,
   Pressable,
-  Text,
   View,
   useWindowDimensions,
 } from "react-native";
+import { Text } from "./text";
 import type { CameraView as CameraHandle } from "expo-camera";
 import { Images, SwitchCamera, Zap, ZapOff } from "lucide-react-native";
 import { Action, Tool } from "./Cropper";

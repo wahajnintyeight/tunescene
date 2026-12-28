@@ -72,7 +72,7 @@ export function SettingsScreen({
     await Share.share({ message: JSON.stringify({ me, events }) });
   }
   return (
-    <PageView bar={<Bar title="Settings" back={back} />}>
+    <PageView bar={<Bar title="Settings" note={"@" + me.Handle} back={back} />}>
       <Group title="Privacy">
         <Item
           Icon={Eye}

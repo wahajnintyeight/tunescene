@@ -3,10 +3,10 @@ import {
   ActivityIndicator,
   Image,
   Pressable,
-  Text,
   View,
   useWindowDimensions,
 } from "react-native";
+import { Text } from "./text";
 import {
   GestureDetector,
   usePanGesture,

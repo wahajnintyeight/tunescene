@@ -8,6 +8,7 @@ const {
 } = require("@testing-library/react-native");
 const { Text } = require("react-native");
 process.env.EXPO_PUBLIC_PUSH = "true";
+jest.mock("react-native-reanimated", () => require("./motion"));
 jest.mock("expo-constants", () => ({
   expoConfig: { extra: { eas: { projectId: "project" } } },
 }));

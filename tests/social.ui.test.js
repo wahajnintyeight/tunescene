@@ -23,14 +23,8 @@ jest.mock("react-native-gesture-handler", () => ({
   PanGestureHandler: require("react-native").View,
   State: { END: 5, ACTIVE: 4 },
 }));
-jest.mock("react-native-reanimated", () => ({
-  __esModule: true,
-  default: { View: require("react-native").View },
-  useSharedValue: (value) => ({ value }),
-  useAnimatedStyle: (fn) => fn(),
-  useReducedMotion: () => true,
-  withSpring: (x) => x,
-}));
+jest.mock("react-native-reanimated", () => require("./motion"));
+jest.mock("expo-font", () => ({ useFonts: () => [true, null] }));
 jest.mock(
   "lucide-react-native",
   () => new Proxy({}, { get: () => () => null }),

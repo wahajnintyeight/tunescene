@@ -27,17 +27,10 @@ jest.mock("react-native-gesture-handler", () => ({
   useTapGesture: (g) => (mockGestures.tap = g),
   useSimultaneousGestures: () => ({}),
 }));
-jest.mock("react-native-reanimated", () => {
-  const { useRef } = require("react");
-  return {
-    __esModule: true,
-    default: { View: require("react-native").View },
-    useSharedValue: (value) => useRef({ value }).current,
-    useAnimatedStyle: (fn) => fn(),
-    useReducedMotion: () => false,
-    withTiming: (x) => x,
-  };
-});
+jest.mock("react-native-reanimated", () => ({
+  ...require("./motion"),
+  useReducedMotion: () => false,
+}));
 const mockMissing = new Set();
 jest.mock(
   "expo",
@@ -510,7 +503,7 @@ test("the date picker clears a day the new month lacks", async () => {
   show(h(DatePicker, props));
   await tile("Choose year");
   await tile("1999");
-  await press("Choose a day, month and year");
+  await press("Choose a full date");
   expect(pick).not.toHaveBeenCalled();
   await tile("February");
   expect(screen.queryByLabelText("Day 29")).toBeNull();

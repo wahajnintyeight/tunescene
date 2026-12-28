@@ -1,7 +1,6 @@
 import React from "react";
 import {
   View,
-  Text,
   Pressable,
   TextInput,
   useColorScheme,
@@ -12,16 +11,20 @@ import {
   FlatList,
   BackHandler,
   KeyboardAvoidingView,
-  Platform,
   type TextInputProps,
 } from "react-native";
 import { ArrowLeft, ChevronRight, type LucideIcon } from "lucide-react-native";
+import Animated, { useAnimatedStyle } from "react-native-reanimated";
 import { ask } from "./ask";
+import { Text } from "./text";
+import { Press, arrive, useGlide } from "./motion";
 export function useColors() {
   return useColorScheme() === "light"
     ? {
-        bg: "#F8F7FC",
-        panel: "#EEEAF6",
+        bg: "#F3F1F8",
+        panel: "#FFFFFF",
+        // Quiet buttons, readable on both the page and a card.
+        soft: "#E6E0F3",
         ink: "#191729",
         muted: "#565369",
         accent: "#6442AF",
@@ -33,6 +36,7 @@ export function useColors() {
     : {
         bg: "#0B0D12",
         panel: "#191C27",
+        soft: "#282D3D",
         ink: "#F5F5F7",
         muted: "#ABB1C1",
         accent: "#B9A1FF",
@@ -68,15 +72,233 @@ export function T({
     </Text>
   );
 }
+const Gap = () => <View style={{ height: 8 }} />;
+// A round icon button.
+export function IconBtn({
+  Icon,
+  label,
+  on,
+}: {
+  Icon: LucideIcon;
+  label: string;
+  on: () => void;
+}) {
+  const c = useColors();
+  return (
+    <Press
+      accessibilityRole="button"
+      accessibilityLabel={label}
+      onPress={on}
+      style={{
+        width: 48,
+        height: 48,
+        alignItems: "center",
+        justifyContent: "center",
+      }}
+    >
+      <View
+        style={{
+          width: 38,
+          height: 38,
+          borderRadius: 19,
+          alignItems: "center",
+          justifyContent: "center",
+          backgroundColor: c.panel,
+        }}
+      >
+        <Icon size={19} color={c.ink} />
+      </View>
+    </Press>
+  );
+}
+// A short handwritten aside. Use one per screen at most, never for anything
+// people need to read.
+export function Note({ children }: { children: string }) {
+  const c = useColors();
+  return (
+    <Text
+      style={{
+        fontFamily: "Caveat",
+        fontSize: 24,
+        lineHeight: 32,
+        color: c.accent,
+        alignSelf: "flex-start",
+        transform: [{ rotate: "-3deg" }],
+      }}
+    >
+      {children}
+    </Text>
+  );
+}
+// Joined options with one filled. The fill slides to the choice.
+export function Segment({
+  options,
+  at,
+  on,
+}: {
+  options: { text: string; label?: string }[];
+  at: number;
+  on: (i: number) => void;
+}) {
+  const c = useColors();
+  const [width, measure] = React.useState(0);
+  const each = Math.max(0, width - 8) / options.length;
+  const place = useGlide(at);
+  const thumb = useAnimatedStyle(() => ({
+    transform: [{ translateX: place.value * each }],
+  }));
+  return (
+    <View
+      onLayout={(e) => measure(e.nativeEvent.layout.width)}
+      style={{
+        flexDirection: "row",
+        padding: 4,
+        borderRadius: 24,
+        backgroundColor: c.panel,
+      }}
+    >
+      <Animated.View
+        style={[
+          {
+            position: "absolute",
+            top: 4,
+            bottom: 4,
+            left: 4,
+            width: each,
+            borderRadius: 20,
+            backgroundColor: c.accent,
+          },
+          thumb,
+        ]}
+      />
+      {options.map(({ text, label }, i) => (
+        <Pressable
+          key={i}
+          accessibilityRole="button"
+          accessibilityLabel={label ?? text}
+          accessibilityState={{ selected: i === at }}
+          hitSlop={{ top: 4, bottom: 4 }}
+          onPress={() => on(i)}
+          style={{
+            flex: 1,
+            minHeight: 40,
+            paddingHorizontal: 6,
+            alignItems: "center",
+            justifyContent: "center",
+          }}
+        >
+          <Text
+            numberOfLines={1}
+            style={{
+              fontSize: 15,
+              fontWeight: "600",
+              // Until it is measured there is no fill to sit on.
+              color: i === at && width ? c.on : c.ink,
+            }}
+          >
+            {text}
+          </Text>
+        </Pressable>
+      ))}
+    </View>
+  );
+}
+function Mark({ on }: { on: boolean }) {
+  const c = useColors();
+  const size = useGlide(on ? 1 : 0);
+  const style = useAnimatedStyle(() => ({
+    opacity: size.value,
+    transform: [{ scaleX: size.value }],
+  }));
+  return (
+    <Animated.View
+      style={[
+        { width: 16, height: 3, borderRadius: 2, backgroundColor: c.accent },
+        style,
+      ]}
+    />
+  );
+}
+// The floating bar at the bottom. Icons only, named for screen readers.
+export function TabBar({
+  tabs,
+  at,
+  on,
+}: {
+  tabs: { title: string; Icon: LucideIcon }[];
+  at: number;
+  on: (i: number) => void;
+}) {
+  const c = useColors();
+  return (
+    <View
+      style={{
+        flexDirection: "row",
+        marginHorizontal: 20,
+        marginTop: 4,
+        marginBottom: 10,
+        borderRadius: 30,
+        backgroundColor: c.panel,
+        boxShadow: "0 4 16 0 rgba(20, 14, 40, 0.12)",
+      }}
+    >
+      {tabs.map(({ title, Icon }, i) => (
+        <Press
+          key={title}
+          accessibilityRole="tab"
+          accessibilityLabel={title}
+          accessibilityState={{ selected: at === i }}
+          onPress={() => on(i)}
+          style={{
+            flex: 1,
+            minHeight: 58,
+            gap: 6,
+            alignItems: "center",
+            justifyContent: "center",
+          }}
+        >
+          <Icon size={22} color={at === i ? c.accent : c.muted} />
+          <Mark on={at === i} />
+        </Press>
+      ))}
+    </View>
+  );
+}
+// How far through a set of steps this is.
+export function Steps({ at, of }: { at: number; of: number }) {
+  const c = useColors();
+  return (
+    <View
+      accessible
+      accessibilityLabel={`Step ${at + 1} of ${of}`}
+      style={{ flexDirection: "row", gap: 6 }}
+    >
+      {Array.from({ length: of }, (_, i) => (
+        <View
+          key={i}
+          style={{
+            flex: 1,
+            height: 4,
+            borderRadius: 2,
+            backgroundColor: i <= at ? c.accent : c.soft,
+          }}
+        />
+      ))}
+    </View>
+  );
+}
 // The one place for going back and for saving: back sits top left, a compact
 // action top right. Give it to PageView as bar so it stays put while scrolling.
 export function Bar({
   title,
+  note,
   back,
   lead,
   action,
 }: {
   title: string;
+  // A quiet line under the title.
+  note?: string;
   back?: () => void;
   lead?: React.ReactNode;
   action?: { text: string; label?: string; disabled?: boolean; on: () => void };
@@ -93,41 +315,22 @@ export function Bar({
         paddingRight: 16,
       }}
     >
-      {back && (
-        <Pressable
-          accessibilityRole="button"
-          accessibilityLabel="Back"
-          onPress={back}
-          style={({ pressed }) => ({
-            width: 48,
-            height: 48,
-            alignItems: "center",
-            justifyContent: "center",
-            opacity: pressed ? 0.6 : 1,
-          })}
-        >
-          <View
-            style={{
-              width: 36,
-              height: 36,
-              borderRadius: 18,
-              alignItems: "center",
-              justifyContent: "center",
-              backgroundColor: c.panel,
-            }}
-          >
-            <ArrowLeft size={20} color={c.ink} />
-          </View>
-        </Pressable>
-      )}
+      {back && <IconBtn Icon={ArrowLeft} label="Back" on={back} />}
       {lead}
-      <Text
-        accessibilityRole="header"
-        numberOfLines={1}
-        style={{ flex: 1, fontSize: 20, fontWeight: "700", color: c.ink }}
-      >
-        {title}
-      </Text>
+      <View style={{ flex: 1 }}>
+        <Text
+          accessibilityRole="header"
+          numberOfLines={1}
+          style={{ fontSize: 20, fontWeight: "700", color: c.ink }}
+        >
+          {title}
+        </Text>
+        {!!note && (
+          <Text numberOfLines={1} style={{ fontSize: 13, color: c.muted }}>
+            {note}
+          </Text>
+        )}
+      </View>
       {action && (
         <Btn
           primary
@@ -157,41 +360,44 @@ export function PageView<R extends { ID: string }>({
   footer?: React.ReactElement;
 }) {
   return (
-    <KeyboardAvoidingView
-      style={{ flex: 1 }}
-      behavior={Platform.OS === "ios" ? "padding" : undefined}
-    >
-      {bar}
-      {rows && row ? (
-        <FlatList
-          keyboardShouldPersistTaps="handled"
-          contentContainerStyle={{ padding: 20, flexGrow: 1 }}
-          data={rows}
-          keyExtractor={(item) => item.ID}
-          renderItem={({ item }) => row(item)}
-          initialNumToRender={12}
-          windowSize={5}
-          ListHeaderComponent={
-            <View style={{ gap: 16, marginBottom: 16 }}>{children}</View>
-          }
-          ListFooterComponent={
-            <View style={{ gap: 16, marginTop: 16 }}>{footer}</View>
-          }
-        />
-      ) : (
-        <ScrollView
-          keyboardShouldPersistTaps="handled"
-          contentContainerStyle={{
-            padding: 20,
-            paddingTop: bar ? 8 : 20,
-            gap: 16,
-            flexGrow: 1,
-          }}
-        >
-          {children}
-          {footer}
-        </ScrollView>
-      )}
+    <KeyboardAvoidingView style={{ flex: 1 }} behavior="padding">
+      <Animated.View
+        style={{ flex: 1 }}
+        entering={bar ? arrive.push : arrive.fade}
+      >
+        {bar}
+        {rows && row ? (
+          <FlatList
+            keyboardShouldPersistTaps="handled"
+            contentContainerStyle={{ padding: 20, flexGrow: 1 }}
+            ItemSeparatorComponent={Gap}
+            data={rows}
+            keyExtractor={(item) => item.ID}
+            renderItem={({ item }) => row(item)}
+            initialNumToRender={12}
+            windowSize={5}
+            ListHeaderComponent={
+              <View style={{ gap: 16, marginBottom: 16 }}>{children}</View>
+            }
+            ListFooterComponent={
+              <View style={{ gap: 16, marginTop: 16 }}>{footer}</View>
+            }
+          />
+        ) : (
+          <ScrollView
+            keyboardShouldPersistTaps="handled"
+            contentContainerStyle={{
+              padding: 20,
+              paddingTop: bar ? 8 : 20,
+              gap: 16,
+              flexGrow: 1,
+            }}
+          >
+            {children}
+            {footer}
+          </ScrollView>
+        )}
+      </Animated.View>
     </KeyboardAvoidingView>
   );
 }
@@ -231,32 +437,32 @@ export function Btn({
 }) {
   const c = useColors();
   return (
-    <Pressable
+    <Press
       disabled={disabled}
+      dim={disabled ? 0.45 : 1}
       accessibilityRole="button"
       accessibilityLabel={label}
-      hitSlop={small ? 6 : undefined}
+      hitSlop={small ? 6 : 2}
       onPress={on}
-      style={({ pressed }) => ({
+      style={{
         flexGrow: grow ? 1 : 0,
-        backgroundColor: primary ? c.accent : c.panel,
-        opacity: disabled ? 0.45 : pressed ? 0.7 : 1,
-        paddingHorizontal: 16,
-        paddingVertical: small ? 6 : 12,
-        minHeight: small ? 36 : 48,
+        backgroundColor: primary ? c.accent : c.soft,
+        paddingHorizontal: small ? 14 : 18,
+        paddingVertical: small ? 6 : 10,
+        minHeight: small ? 36 : 44,
         justifyContent: "center",
         alignItems: "center",
-        borderRadius: small ? 18 : 14,
-      })}
+        borderRadius: 22,
+      }}
     >
       <T
         bold
-        size={small ? 15 : 16}
+        size={small ? 14 : 15}
         tone={danger ? "rose" : primary ? "on" : "ink"}
       >
         {children}
       </T>
-    </Pressable>
+    </Press>
   );
 }
 // A titled block on the profile page with one link to edit it.
@@ -309,7 +515,7 @@ export function Group({ title, children }: Kids & { title: string }) {
       </T>
       <View
         style={{
-          borderRadius: 18,
+          borderRadius: 22,
           overflow: "hidden",
           gap: 1,
           backgroundColor: c.line,
@@ -433,9 +639,10 @@ export function Field({
         placeholderTextColor={c.muted}
         style={{
           backgroundColor: c.panel,
-          borderRadius: 12,
+          borderRadius: 16,
           padding: 14,
           minHeight: 50,
+          fontFamily: "Figtree",
           color: c.ink,
           fontSize: 16,
           borderWidth: 1,
@@ -446,6 +653,14 @@ export function Field({
     </Labelled>
   );
 }
+// The row of answers that closes a dialog, main one last.
+export const actions = {
+  flexDirection: "row",
+  flexWrap: "wrap",
+  justifyContent: "flex-end",
+  gap: 10,
+  marginTop: 4,
+} as const;
 // A card over a dimmed screen. Back and a tap outside both close it.
 export function Dialog({ children, onClose }: Kids & { onClose: () => void }) {
   const c = useColors();
@@ -470,19 +685,18 @@ export function Dialog({ children, onClose }: Kids & { onClose: () => void }) {
           onPress={onClose}
           style={StyleSheet.absoluteFill}
         />
-        <View
+        <Animated.View
+          entering={arrive.rise}
           accessibilityViewIsModal
           style={{
             backgroundColor: c.bg,
-            borderRadius: 22,
-            borderWidth: 1,
-            borderColor: c.line,
-            padding: 18,
+            borderRadius: 28,
+            padding: 20,
             gap: 12,
           }}
         >
           {children}
-        </View>
+        </Animated.View>
       </View>
     </Modal>
   );

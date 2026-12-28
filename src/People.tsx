@@ -1,5 +1,7 @@
 import React from "react";
-import { View, Text, Pressable, useWindowDimensions } from "react-native";
+import { View, useWindowDimensions } from "react-native";
+import { Text } from "./text";
+import { Press } from "./motion";
 import { LinearGradient } from "expo-linear-gradient";
 import {
   ChevronRight,
@@ -9,7 +11,7 @@ import {
   Languages,
   HeartHandshake,
 } from "lucide-react-native";
-import { T, useColors } from "./ui";
+import { Btn, T, useColors } from "./ui";
 import type { Profile, Event } from "./model";
 import { Gallery, Photo, type Picture } from "./images";
 import { Widgets } from "./Widgets";
@@ -65,7 +67,7 @@ export function Cover({ p }: { p: Profile }) {
       // Takes whatever height the screen leaves, so the buttons below stay visible.
       style={{
         flex: 1,
-        borderRadius: 24,
+        borderRadius: 28,
         overflow: "hidden",
         justifyContent: "flex-end",
       }}
@@ -159,11 +161,14 @@ export function PersonRow({
   p,
   tab,
   last,
+  quick,
   on,
 }: {
   p: Profile;
   tab: number;
   last?: Event;
+  // The likeliest next step, without opening the profile.
+  quick?: { text: string; disabled?: boolean; on: () => void };
   on: () => void;
 }) {
   const c = useColors();
@@ -188,54 +193,75 @@ export function PersonRow({
             .filter(Boolean)
             .join(" · ");
   return (
-    <Pressable
-      accessibilityRole="button"
-      accessibilityLabel={
-        p.Name + " · " + (tab === 1 ? "@" + p.Handle : detail)
-      }
-      onPress={on}
-      style={({ pressed }) => ({
-        paddingVertical: 10,
+    <View
+      style={{
         flexDirection: "row",
         alignItems: "center",
-        gap: 14,
-        borderBottomWidth: 1,
-        borderColor: c.line,
-        opacity: pressed ? 0.65 : 1,
-      })}
+        gap: 10,
+        paddingRight: 14,
+        borderRadius: 20,
+        backgroundColor: c.panel,
+      }}
     >
-      <Avatar p={p} />
-      <View style={{ flex: 1, gap: 4 }}>
-        <Text
-          numberOfLines={1}
-          style={{ fontSize: 18, color: c.ink, fontWeight: "600" }}
+      <Press
+        accessibilityRole="button"
+        accessibilityLabel={
+          p.Name + " · " + (tab === 1 ? "@" + p.Handle : detail)
+        }
+        onPress={on}
+        style={{
+          flex: 1,
+          paddingVertical: 12,
+          paddingLeft: 14,
+          flexDirection: "row",
+          alignItems: "center",
+          gap: 14,
+        }}
+      >
+        <Avatar p={p} />
+        <View style={{ flex: 1, gap: 4 }}>
+          <Text
+            numberOfLines={1}
+            style={{ fontSize: 18, color: c.ink, fontWeight: "600" }}
+          >
+            {p.Name}
+            {tab === 1 && (
+              <Text style={{ color: c.muted, fontWeight: "400", fontSize: 14 }}>
+                {" "}
+                @{p.Handle}
+              </Text>
+            )}
+          </Text>
+          <Text
+            numberOfLines={2}
+            style={{
+              fontSize: 15,
+              lineHeight: 21,
+              color: p.Relation === "incoming" ? c.mint : c.muted,
+            }}
+          >
+            {detail || "View profile"}
+          </Text>
+        </View>
+        {tab === 1 && !!p.Score && (
+          <T tone="mint" size={14} bold>
+            {p.Score}%
+          </T>
+        )}
+        {!quick && <ChevronRight color={c.muted} size={18} />}
+      </Press>
+      {quick && (
+        <Btn
+          small
+          primary
+          label={quick.text + " " + p.Name}
+          disabled={quick.disabled}
+          on={quick.on}
         >
-          {p.Name}
-          {tab === 1 && (
-            <Text style={{ color: c.muted, fontWeight: "400", fontSize: 14 }}>
-              {" "}
-              @{p.Handle}
-            </Text>
-          )}
-        </Text>
-        <Text
-          numberOfLines={2}
-          style={{
-            fontSize: 15,
-            lineHeight: 21,
-            color: p.Relation === "incoming" ? c.mint : c.muted,
-          }}
-        >
-          {detail || "View profile"}
-        </Text>
-      </View>
-      {tab === 1 && !!p.Score && (
-        <T tone="mint" size={14} bold>
-          {p.Score}%
-        </T>
+          {quick.text}
+        </Btn>
       )}
-      <ChevronRight color={c.muted} size={18} />
-    </Pressable>
+    </View>
   );
 }
 const order = [
@@ -340,7 +366,7 @@ export function Card({
   const sections = tagSections(p);
   return (
     <View
-      style={{ backgroundColor: c.panel, borderRadius: 24, overflow: "hidden" }}
+      style={{ backgroundColor: c.panel, borderRadius: 28, overflow: "hidden" }}
     >
       <LinearGradient
         colors={colors(p)}

@@ -1,7 +1,7 @@
 import React, { useEffect, useState, useSyncExternalStore } from "react";
 import { View } from "react-native";
 import { answer, join, questionFor, subscribe } from "./ask";
-import { Btn, Dialog, T } from "./ui";
+import { Btn, Dialog, T, actions } from "./ui";
 
 // Draws whatever ask() is waiting on. Mount one inside each full screen modal.
 export function Prompts() {
@@ -20,9 +20,10 @@ export function Prompts() {
     <Dialog onClose={dismiss}>
       <T size={20}>{q.title}</T>
       {!!q.message && <T tone="muted">{q.message}</T>}
-      <View style={{ gap: 10, marginTop: 4 }}>
-        {[...q.choices].reverse().map((x) => (
+      <View style={actions}>
+        {q.choices.map((x) => (
           <Btn
+            small
             key={x.text}
             primary={x === main && x.style !== "destructive"}
             danger={x.style === "destructive"}

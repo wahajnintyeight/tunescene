@@ -8,7 +8,9 @@ import Animated, {
   useReducedMotion,
   withTiming,
   runOnJS,
+  interpolate,
 } from "react-native-reanimated";
+import { arrive, ease, settle } from "./motion";
 import * as Haptics from "expo-haptics";
 import { Cover, place } from "./People";
 import { usePhoto } from "./images";
@@ -40,11 +42,21 @@ export function Deck({
       { rotate: (reduce ? 0 : x.value / 24) + "deg" },
     ],
   }));
+  // The card behind rises as the front one leaves.
+  const behind = useAnimatedStyle(() => {
+    const gone = Math.min(1, Math.abs(x.value) / (width * 0.6));
+    return {
+      transform: [
+        { translateY: interpolate(gone, [0, 1], [0, -8]) },
+        { scaleX: interpolate(gone, [0, 1], [1, 1.05]) },
+      ],
+    };
+  });
   async function submit(kind: string) {
     try {
       await choose(kind);
     } finally {
-      x.value = reduce ? 0 : withSpring(0);
+      x.value = reduce ? 0 : withSpring(0, settle);
       moving.current = false;
     }
   }
@@ -58,7 +70,7 @@ export function Deck({
     }
     x.value = withTiming(
       kind === "connect" ? width * 1.5 : -width * 1.5,
-      { duration: 240 },
+      { duration: 280, easing: ease },
       (finished) => {
         if (finished) runOnJS(submit)(kind);
       },
@@ -67,16 +79,19 @@ export function Deck({
   return (
     <>
       <View style={{ flex: 1, minHeight: 300, marginBottom: 8 }}>
-        <View
-          style={{
-            position: "absolute",
-            left: 12,
-            right: 12,
-            bottom: -8,
-            height: 80,
-            borderRadius: 24,
-            backgroundColor: c.line,
-          }}
+        <Animated.View
+          style={[
+            {
+              position: "absolute",
+              left: 14,
+              right: 14,
+              bottom: -8,
+              height: 80,
+              borderRadius: 28,
+              backgroundColor: c.soft,
+            },
+            behind,
+          ]}
         />
         <PanGestureHandler
           enabled={!busy}
@@ -89,10 +104,10 @@ export function Deck({
             if (e.state === State.END && Math.abs(e.translationX) > 100) {
               act(e.translationX > 0 ? "connect" : "pass");
             } else if (e.state !== State.ACTIVE && !moving.current)
-              x.value = reduce ? 0 : withSpring(0);
+              x.value = reduce ? 0 : withSpring(0, settle);
           }}
         >
-          <Animated.View style={[{ flex: 1 }, style]}>
+          <Animated.View entering={arrive.fade} style={[{ flex: 1 }, style]}>
             <Pressable
               accessibilityRole="button"
               accessibilityLabel={[

@@ -3,10 +3,10 @@ import {
   Image,
   ScrollView,
   StyleSheet,
-  Text,
   View,
   useWindowDimensions,
 } from "react-native";
+import { Text } from "./text";
 import { useQuery, type QueryClient } from "@tanstack/react-query";
 import type { Request } from "./auth";
 

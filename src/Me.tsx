@@ -1,5 +1,7 @@
 import React from "react";
-import { Pressable, ScrollView, Text, View } from "react-native";
+import { ScrollView, View } from "react-native";
+import { Text } from "./text";
+import { Press } from "./motion";
 import { LinearGradient } from "expo-linear-gradient";
 import { Eye, EyeOff, Lock, Plus } from "lucide-react-native";
 import { photoLimit, widgetLimit, type Profile } from "./model";
@@ -24,23 +26,22 @@ function Tile({
 }) {
   const c = useColors();
   return (
-    <Pressable
+    <Press
       accessibilityRole="button"
       accessibilityLabel={label}
       onPress={on}
-      style={({ pressed }) => ({
+      style={{
         width: 96,
         height: 120,
-        borderRadius: 16,
+        borderRadius: 20,
         overflow: "hidden",
         alignItems: "center",
         justifyContent: "center",
         backgroundColor: c.panel,
-        opacity: pressed ? 0.7 : 1,
-      })}
+      }}
     >
       {children}
-    </Pressable>
+    </Press>
   );
 }
 export function Me({ me, open }: { me: Profile; open: (s: Screen) => void }) {
@@ -54,7 +55,7 @@ export function Me({ me, open }: { me: Profile; open: (s: Screen) => void }) {
         colors={colors(me)}
         start={{ x: 0, y: 0 }}
         end={{ x: 1, y: 1 }}
-        style={{ borderRadius: 24, padding: 20, gap: 18 }}
+        style={{ borderRadius: 28, padding: 20, gap: 18 }}
       >
         <View style={{ flexDirection: "row", alignItems: "center", gap: 16 }}>
           <Avatar p={me} size={84} />

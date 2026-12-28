@@ -1,5 +1,7 @@
 import React, { useState } from "react";
-import { Pressable, Text, View } from "react-native";
+import { View } from "react-native";
+import { Text } from "./text";
+import { Press } from "./motion";
 import { LinearGradient } from "expo-linear-gradient";
 import {
   Disc3,
@@ -108,7 +110,7 @@ function WidgetCard({ w }: { w: Widget }) {
       colors={s.colors}
       start={{ x: 0, y: 0 }}
       end={{ x: 1, y: 1 }}
-      style={{ borderRadius: 20, padding: 18, gap: 10, overflow: "hidden" }}
+      style={{ borderRadius: 24, padding: 18, gap: 10, overflow: "hidden" }}
     >
       {w.Kind === "song" &&
         [150, 112, 74, 24].map((size) => (
@@ -139,7 +141,7 @@ function WidgetCard({ w }: { w: Widget }) {
             <Text
               style={[
                 light,
-                { fontSize: 20, lineHeight: 29, fontStyle: "italic" },
+                { fontFamily: "Caveat", fontSize: 27, lineHeight: 34 },
               ]}
             >
               “{w.Body}”
@@ -274,15 +276,12 @@ export function WidgetFields({
           {widgetKinds.map((Kind) => {
             const { Icon, name, colors } = styles[Kind];
             return (
-              <Pressable
+              <Press
                 key={Kind}
                 accessibilityRole="button"
                 accessibilityLabel={"Add " + name.toLowerCase() + " widget"}
                 onPress={() => set([...widgets, { Kind, Title: "", Body: "" }])}
-                style={({ pressed }) => ({
-                  width: "31%",
-                  opacity: pressed ? 0.7 : 1,
-                })}
+                style={{ width: "31%" }}
               >
                 <LinearGradient
                   colors={colors}
@@ -296,7 +295,7 @@ export function WidgetFields({
                   <Icon size={24} color="#FFFFFF" />
                   <Text style={{ color: "#FFFFFF", fontSize: 14 }}>{name}</Text>
                 </LinearGradient>
-              </Pressable>
+              </Press>
             );
           })}
         </View>

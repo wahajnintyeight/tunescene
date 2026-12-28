@@ -4,9 +4,9 @@ import {
   Modal,
   ScrollView,
   StatusBar,
-  Text,
   View,
 } from "react-native";
+import { Text } from "./text";
 import { SafeAreaProvider, SafeAreaView } from "react-native-safe-area-context";
 import { GestureHandlerRootView } from "react-native-gesture-handler";
 import { ArrowLeft, X } from "lucide-react-native";

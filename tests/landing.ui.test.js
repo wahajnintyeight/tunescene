@@ -2,19 +2,11 @@ const React = require("react");
 const { render, fireEvent } = require("@testing-library/react-native");
 const { Platform } = require("react-native");
 const mockMotion = { reduce: false, repeat: jest.fn((x) => x) };
-jest.mock("react-native-reanimated", () => {
-  const { useRef } = require("react");
-  return {
-    __esModule: true,
-    default: { View: require("react-native").View },
-    Easing: { linear: 0, cubic: 0, out: (x) => x },
-    useSharedValue: (value) => useRef({ value }).current,
-    useAnimatedStyle: (fn) => fn(),
-    useReducedMotion: () => mockMotion.reduce,
-    withTiming: (x) => x,
-    withRepeat: (x) => mockMotion.repeat(x),
-  };
-});
+jest.mock("react-native-reanimated", () => ({
+  ...require("./motion"),
+  useReducedMotion: () => mockMotion.reduce,
+  withRepeat: (x) => mockMotion.repeat(x),
+}));
 jest.mock(
   "lucide-react-native",
   () => new Proxy({}, { get: () => () => null }),

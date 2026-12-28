@@ -1,5 +1,6 @@
 import React, { useEffect, useRef, useState } from "react";
-import { ActivityIndicator, Pressable, Text, View } from "react-native";
+import { ActivityIndicator, Pressable, View } from "react-native";
+import { Text } from "./text";
 import { useQueryClient } from "@tanstack/react-query";
 import { captionLimit, photoLimit, shift, type Profile } from "./model";
 import { encode, recover, type Draft } from "./media";

@@ -2,7 +2,7 @@ import React, { useState } from "react";
 import { Pressable, ScrollView, View } from "react-native";
 import { Calendar } from "lucide-react-native";
 import { months, spelledDate } from "./model";
-import { Btn, Dialog, Labelled, T, useColors } from "./ui";
+import { Btn, Dialog, Labelled, Segment, T, actions, useColors } from "./ui";
 
 const oldest = 1900;
 const row = 48;
@@ -50,7 +50,7 @@ export function DateField({
         onPress={on}
         style={({ pressed }) => ({
           backgroundColor: c.panel,
-          borderRadius: 12,
+          borderRadius: 16,
           padding: 14,
           minHeight: 50,
           flexDirection: "row",
@@ -93,7 +93,7 @@ function Cell({
         height: row,
         justifyContent: "center",
         alignItems: "center",
-        borderRadius: 12,
+        borderRadius: 24,
         backgroundColor: selected ? c.accent : "transparent",
         opacity: pressed ? 0.6 : 1,
       })}
@@ -119,7 +119,6 @@ export function DatePicker({
   pick: (value: string) => void;
   close: () => void;
 }) {
-  const c = useColors();
   const [[year, month, day], set] = useState(() => read(value));
   const [view, show] = useState<Part>(day ? "day" : "year");
   const thisYear = new Date().getFullYear();
@@ -147,26 +146,14 @@ export function DatePicker({
           {error}
         </T>
       )}
-      <View
-        style={{
-          flexDirection: "row",
-          backgroundColor: c.panel,
-          borderRadius: 14,
-          padding: 4,
-        }}
-      >
-        {tabs.map(([name, text]) => (
-          <Cell
-            key={name}
-            label={"Choose " + name}
-            width="33.33%"
-            selected={view === name}
-            on={() => show(name)}
-          >
-            {text}
-          </Cell>
-        ))}
-      </View>
+      <Segment
+        options={tabs.map(([name, text]) => ({
+          text,
+          label: "Choose " + name,
+        }))}
+        at={tabs.findIndex(([name]) => name === view)}
+        on={(i) => show(tabs[i][0])}
+      />
       <ScrollView
         key={view}
         style={{ height: row * 5 }}
@@ -222,10 +209,14 @@ export function DatePicker({
             ),
           )}
       </ScrollView>
-      <Btn primary disabled={!done} on={() => pick(result)}>
-        {done ? "Use " + spelledDate(result) : "Choose a day, month and year"}
-      </Btn>
-      <Btn on={close}>Cancel</Btn>
+      <View style={actions}>
+        <Btn small on={close}>
+          Cancel
+        </Btn>
+        <Btn small primary disabled={!done} on={() => pick(result)}>
+          {done ? "Use " + spelledDate(result) : "Choose a full date"}
+        </Btn>
+      </View>
     </Dialog>
   );
 }

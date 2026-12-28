@@ -4,11 +4,11 @@ import {
   Linking,
   Platform,
   Pressable,
-  Text,
   View,
   useColorScheme,
   useWindowDimensions,
 } from "react-native";
+import { Text } from "./text";
 import Animated, {
   Easing,
   useAnimatedStyle,
@@ -31,7 +31,7 @@ import {
 } from "lucide-react-native";
 import { configured, deviceQA } from "./auth";
 import { legal } from "./Settings";
-import { Btn, PageView, Row, T, failure, useColors } from "./ui";
+import { Btn, Note, PageView, Row, T, failure, useColors } from "./ui";
 
 // Every movement completes a whole number of turns per loop, so the clock can
 // restart without a visible jump.
@@ -302,7 +302,7 @@ function ProviderBtn({
         minHeight: 54,
         paddingHorizontal: 16,
         paddingVertical: 12,
-        borderRadius: 16,
+        borderRadius: 27,
         borderWidth: 1,
         borderColor: line,
         backgroundColor: bg,
@@ -357,6 +357,7 @@ export function Landing({
       <T bold>{name}</T>
       <Orbits clock={clock} intro={intro} />
       <Animated.View style={[{ flexGrow: 1, gap: 16 }, rise]}>
+        <Note>one song at a time</Note>
         <T size={38}>Find your kind of people.</T>
         <T tone="muted" size={18}>
           Make friends over the songs, films and shows you love.
@@ -405,7 +406,11 @@ export function Landing({
         )}
         <Row>
           {legal.map(([title, url]) => (
-            <Btn key={title} on={() => Linking.openURL(url).catch(failure)}>
+            <Btn
+              small
+              key={title}
+              on={() => Linking.openURL(url).catch(failure)}
+            >
               {title}
             </Btn>
           ))}

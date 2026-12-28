@@ -1,5 +1,6 @@
 const React = require("react");
 const { render, fireEvent, cleanup } = require("@testing-library/react-native");
+jest.mock("react-native-reanimated", () => require("./motion"));
 jest.mock(
   "lucide-react-native",
   () => new Proxy({}, { get: () => () => null }),

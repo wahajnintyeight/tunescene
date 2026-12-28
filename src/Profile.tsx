@@ -18,7 +18,17 @@ import type { Draft } from "./media";
 import type { Identity } from "./auth";
 import { DraftPhotos } from "./PhotoEditor";
 import { WidgetFields } from "./Widgets";
-import { Bar, Btn, Field, PageView, Row, T, confirm, failure } from "./ui";
+import {
+  Bar,
+  Btn,
+  Field,
+  PageView,
+  Row,
+  Steps,
+  T,
+  confirm,
+  failure,
+} from "./ui";
 import { MusicSearch } from "./MusicSearch";
 import { MovieSearch } from "./MovieSearch";
 import { tagName } from "./music";
@@ -198,6 +208,7 @@ export function Editor({
       bar={
         <Bar
           title={current ? "Edit profile" : steps[step]}
+          note={current ? "@" + current.Handle : `Step ${step + 1} of 5`}
           back={
             current ? leave : step > 0 ? () => !busy && go(step - 1) : undefined
           }
@@ -218,13 +229,13 @@ export function Editor({
           contentContainerStyle={{ gap: 8 }}
         >
           {parts.map((title, i) => (
-            <Btn key={title} primary={i === step} on={() => go(i)}>
+            <Btn small key={title} primary={i === step} on={() => go(i)}>
               {title}
             </Btn>
           ))}
         </ScrollView>
       ) : (
-        <T tone="accent">Step {step + 1} of 5</T>
+        <Steps at={step} of={5} />
       )}
       {step === 0 && !current && (
         <T tone="muted">
@@ -306,6 +317,7 @@ export function Editor({
             const v = tags(values.intentions || "");
             return (
               <Btn
+                small
                 key={k}
                 primary={v.includes(k)}
                 on={() =>
