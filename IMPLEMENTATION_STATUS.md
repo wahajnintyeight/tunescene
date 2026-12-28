@@ -8,6 +8,7 @@
 - Artist, song and album search in the “On repeat” profile step, using the public iTunes Search API directly from the app. Results can be added to profile taste tags and opened in Apple Music.
 - Movie search in the “On screen” profile step uses the same public catalog and adds selected titles to movie tags.
 - Connect, update and disconnect Spotify from Settings when the build enables it. Top artists and songs appear on the full profile.
+- Photos load from short-lived signed S3 links issued after the gateway's visibility and block checks, or inline from gateways without S3.
 - Photo stories: a caption of up to 240 characters on each saved photo, edited from the photo screen and shown on the photo in the gallery.
 - Blind swap in a session: each friend locks in one secret title, and both are revealed together once both are in. The gateway withholds a pick from the other member until they have made their own.
 - Profile tab with photo strip, taste chips, widgets, a link to edit each part and a preview. Settings is a separate screen with privacy, music, notifications, data and account groups. Existing members can open any part of the editor and save from it.

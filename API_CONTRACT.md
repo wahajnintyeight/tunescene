@@ -11,7 +11,7 @@ All social responses carry X-Social-API 1. GET /ready is an unauthenticated Mong
 | DELETE /me | Authentication within five minutes | true. Removes social records and preserves the shared Firebase identity |
 | POST /photos | JPEG, raw base64, at most 1 MiB decoded and 2048 px a side | Updated Profile with the new photo last |
 | PUT /photos | Photos, the ordered IDs to keep, and optional Captions | Updated Profile. Omitted photos and their stories are deleted. Captions, when sent, replaces every story: a map of photo ID to text of at most 240 characters, blanks removed, 400 for an ID not in Photos |
-| GET /photos/{id} | none | JPEG as base64 |
+| GET /photos/{id} | link=1 when the client accepts a link | URL, a signed link that works for 15 minutes, when the photo is in S3. Otherwise JPEG as base64 |
 | GET /spotify?state= | 16–64 letters, digits or hyphens made by the app | URL of the Spotify consent page and the Redirect address it returns to |
 | POST /spotify | Code from the redirect | Updated Profile with Spotify set. 400 used or expired code, 403 refused by Spotify, 503 not configured |
 | DELETE /spotify | none | Updated Profile with Spotify removed |

@@ -125,7 +125,8 @@ beforeEach(() => {
   server = { ...base, Photos: ["a", "b", "c"] };
   request = jest.fn(async (path, method = "GET", body) => {
     if (path === "/me") return { ...server };
-    if (path.startsWith("/photos/")) return { JPEG: "img-" + path.slice(8) };
+    if (path.startsWith("/photos/"))
+      return { JPEG: "img-" + path.slice(8, path.indexOf("?")) };
     if (method === "POST")
       server = { ...server, Photos: [...server.Photos, "new" + body.JPEG] };
     else {
@@ -498,6 +499,27 @@ test("setup still opens when Google details are unavailable", async () => {
   expect(screen.getByLabelText("Display name").props.value).toBe("");
   expect(alert).not.toHaveBeenCalled();
 });
+test("shows a signed photo link and renews it before it expires", async () => {
+  let n = 0;
+  request.mockImplementation(async () => ({
+    URL: "https://signed.test/" + ++n,
+  }));
+  const source = () =>
+    screen.UNSAFE_getAllByType(Image).map((i) => i.props.source.uri);
+  const { Photo } = require("../src/images");
+  const view = () => h(Photo, { id: "a", label: "Photo" });
+  show(view());
+  await screen.findByLabelText("Photo");
+  // Live updates refresh everything else, but not a link that still works.
+  await act(async () => void (await cache.invalidateQueries()));
+  expect(source()).toEqual(["https://signed.test/1"]);
+  const now = Date.now();
+  const clock = jest.spyOn(Date, "now").mockReturnValue(now + 11 * 60_000);
+  screen.unmount();
+  show(view());
+  await waitFor(() => expect(source()).toEqual(["https://signed.test/2"]));
+  clock.mockRestore();
+});
 test("widget screen edits, reorders and saves the whole profile", async () => {
   const save = jest.fn(async () => {});
   const Widgets = [
@@ -528,7 +550,7 @@ test("match avatars and cards share one download of the main photo", async () =>
     expect(screen.UNSAFE_getAllByType(Image)).toHaveLength(2),
   );
   // Two views of one photo share a download.
-  expect(request.mock.calls).toEqual([["/photos/a"]]);
+  expect(request.mock.calls).toEqual([["/photos/a?link=1"]]);
 });
 test("the first look shows the photo, name and place but no details", async () => {
   const p = {
@@ -554,9 +576,9 @@ test("full profiles page through photos without refetching them", async () => {
   expect(screen.getByText("1 / 3")).toBeTruthy();
   await screen.findByText("1 / 3");
   await act(async () => cache.invalidateQueries());
-  expect(request.mock.calls.filter((c) => c[0] === "/photos/a")).toHaveLength(
-    1,
-  );
+  expect(
+    request.mock.calls.filter((c) => c[0] === "/photos/a?link=1"),
+  ).toHaveLength(1);
 });
 test("idle photos are evicted oldest first", () => {
   ["old", "mid", "new"].forEach((id, i) =>

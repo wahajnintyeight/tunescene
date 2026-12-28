@@ -18,8 +18,9 @@ export function useRequest() {
   return request;
 }
 
-// Photos are immutable, so they never refetch. Offscreen ones are dropped after
-// two minutes, or sooner once they exceed this many base64 characters.
+// Photos are immutable, so inline ones never refetch. Links expire after 15
+// minutes, so a photo shown again after 10 asks for a new one. Offscreen photos
+// are dropped after two minutes, or sooner once they exceed this many base64 characters.
 const idleBudget = 12_000_000;
 export function trimPhotos(client: QueryClient, budget = idleBudget) {
   const cache = client.getQueryCache();
@@ -54,13 +55,20 @@ export function usePhoto(id?: string) {
     queryKey: ["photo", id],
     enabled: !!id && !!request,
     queryFn: async ({ signal, client }) => {
-      const { JPEG } = await queued(signal, () =>
-        request!<{ JPEG: string }>("/photos/" + encodeURIComponent(id!)),
+      const { URL, JPEG } = await queued(signal, () =>
+        request!<{ URL?: string; JPEG?: string }>(
+          "/photos/" + encodeURIComponent(id!) + "?link=1",
+        ),
       );
       trimPhotos(client);
-      return "data:image/jpeg;base64," + JPEG;
+      return URL ?? "data:image/jpeg;base64," + JPEG;
     },
-    staleTime: "static",
+    // "static" also ignores the refresh that every live update triggers.
+    staleTime: ({ state }) =>
+      state.data?.startsWith("data:") ||
+      Date.now() - state.dataUpdatedAt < 600_000
+        ? "static"
+        : 0,
     gcTime: 120_000,
     structuralSharing: false,
   }).data;
