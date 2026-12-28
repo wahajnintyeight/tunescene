@@ -20,7 +20,9 @@ jobs:
       EXPO_PUBLIC_GOOGLE_WEB_ID: ${{ vars.EXPO_PUBLIC_GOOGLE_WEB_ID }}
       EXPO_PUBLIC_TERMS_URL: ${{ vars.EXPO_PUBLIC_TERMS_URL }}
       EXPO_PUBLIC_PRIVACY_URL: ${{ vars.EXPO_PUBLIC_PRIVACY_URL }}
-      EXPO_PUBLIC_PUSH: "false"
+      # Push stays off until the repository variables turn it on. See DEPLOYMENT.md.
+      EXPO_PUBLIC_PUSH: ${{ vars.EXPO_PUBLIC_PUSH || 'false' }}
+      EAS_PROJECT_ID: ${{ vars.EAS_PROJECT_ID }}
       NODE_ENV: production
     steps:
       - uses: actions/checkout@v7
@@ -35,6 +37,14 @@ jobs:
       - uses: gradle/actions/setup-gradle@v6
       - name: Check the tag matches the app version
         run: test "$GITHUB_REF_NAME" = "v$(node -p "require('./package.json').version")"
+      - name: Add the Firebase client file
+        env:
+          FIREBASE_JSON: ${{ secrets.GOOGLE_SERVICES_BASE64 }}
+        run: |
+          if [ -n "$FIREBASE_JSON" ]; then
+            printf '%s' "$FIREBASE_JSON" | base64 -d > google-services.json
+            echo "GOOGLE_SERVICES_JSON=./google-services.json" >> "$GITHUB_ENV"
+          fi
       - run: npm ci --legacy-peer-deps --include=dev
       - run: npm run typecheck
       - run: npm test

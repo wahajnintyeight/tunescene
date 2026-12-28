@@ -25,7 +25,14 @@ module.exports = {
   plugins: [
     "expo-secure-store",
     "expo-apple-authentication",
-    "expo-notifications",
+    [
+      "expo-notifications",
+      {
+        icon: "./assets/notification-icon.png",
+        color: "#6442AF",
+        defaultChannel: "activity",
+      },
+    ],
     [
       "expo-image-picker",
       {

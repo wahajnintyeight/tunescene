@@ -2,6 +2,7 @@ import React, { useState, useEffect, useMemo } from "react";
 import { AppState, View, ActivityIndicator, Pressable } from "react-native";
 import { ask } from "./ask";
 import { Prompts } from "./Prompt";
+import { usePush } from "./Push";
 import { SafeAreaProvider, SafeAreaView } from "react-native-safe-area-context";
 import { GestureHandlerRootView } from "react-native-gesture-handler";
 import {
@@ -147,6 +148,18 @@ function Home({ session, exit }: { session: Session; exit: () => void }) {
   const [editing, edit] = useState<Editing>("");
   const [uploads, queue] = useState<Draft[]>([]);
   const [tab, go] = useState(0);
+  // A tapped notification asks for the activity list.
+  const [activity, showActivity] = useState(false);
+  usePush(request, session.uid, !!q.data?.ID, () => {
+    showActivity(true);
+    void cache.invalidateQueries({
+      predicate: (q) => q.queryKey[0] !== "me",
+    });
+  });
+  // Screens with nothing to lose make way for it at once. Editors stay open.
+  useEffect(() => {
+    if (activity && (editing === "settings" || editing === "preview")) edit("");
+  }, [activity, editing]);
   const draftKey = "onboarding." + session.uid;
   useEffect(() => {
     if (!q.data?.ID) return;
@@ -247,7 +260,15 @@ function Home({ session, exit }: { session: Session; exit: () => void }) {
       ) : editing === "preview" ? (
         <Preview me={q.data} back={() => edit("")} />
       ) : (
-        <Tabs tab={tab} go={go} me={q.data} request={request} edit={edit} />
+        <Tabs
+          tab={tab}
+          go={go}
+          me={q.data}
+          request={request}
+          edit={edit}
+          activity={activity}
+          seen={() => showActivity(false)}
+        />
       )}
     </RequestProvider>
   );
@@ -279,12 +300,16 @@ function Tabs({
   me,
   request,
   edit,
+  activity,
+  seen,
 }: {
   tab: number;
   go: (n: number) => void;
   me: Profile;
   request: Request;
   edit: (screen: Editing) => void;
+  activity: boolean;
+  seen: () => void;
 }) {
   const cache = useQueryClient(),
     c = useColors();
@@ -339,6 +364,14 @@ function Tabs({
       wait(false);
     }
   }
+  useEffect(() => {
+    if (!activity) return;
+    talk(undefined);
+    open(undefined);
+    report("");
+    notify(true);
+    seen();
+  }, [activity]);
   useBack(() => {
     if (chat) talk(undefined);
     else if (detail) {

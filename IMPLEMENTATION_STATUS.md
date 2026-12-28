@@ -15,6 +15,7 @@
 - Profile tab with photo strip, taste chips, widgets, a link to edit each part and a preview. Settings is a separate screen with privacy, music, notifications, data and account groups. Existing members can open any part of the editor and save from it.
 - Mutual requests, persisted messaging, read events, discovery invitations, reactions, shared recommendations and live refresh on a single gateway.
 - Reports, blocking, social profile deletion, export of profile and sent events, activity view, optional push queue and manual update UI.
+- Push in the app: one-time opt-in, registration kept current, a Settings switch, and a tap opens the activity list. Delivery to a phone is not yet verified.
 
 ## Verified locally
 - Expo SDK 58 dependency check, TypeScript, Android and iOS JS/Hermes exports and Node tests for naming, dates, selections, search and session isolation.
