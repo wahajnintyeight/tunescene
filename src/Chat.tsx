@@ -73,6 +73,9 @@ export function Chat({
     }
   }
   const last = events.find((e) => e.Kind !== "read");
+  const shown = events.filter(
+    (e) => e.Kind !== "read" && (!active || e.Room === room),
+  );
   React.useEffect(() => {
     if (
       last &&
@@ -178,12 +181,18 @@ export function Chat({
           )}
           <FlatList
             style={{ flex: 1 }}
-            inverted
+            // An inverted list draws its empty message upside down on Android.
+            inverted={shown.length > 0}
             keyboardShouldPersistTaps="handled"
-            contentContainerStyle={{ gap: 10, paddingVertical: 12 }}
-            data={events.filter(
-              (e) => e.Kind !== "read" && (!active || e.Room === room),
-            )}
+            contentContainerStyle={{
+              gap: 10,
+              paddingVertical: 12,
+              ...(!shown.length && {
+                flexGrow: 1,
+                justifyContent: "flex-end",
+              }),
+            }}
+            data={shown}
             keyExtractor={(e) => String(e.Seq)}
             ListEmptyComponent={
               <T tone="muted">Start with a favorite song or movie.</T>

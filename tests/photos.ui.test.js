@@ -448,11 +448,58 @@ test("new members can pick photos and widgets before the profile is saved", asyn
   await press("Continue");
   await screen.findByText("“Stay curious”");
   await press("Save profile");
+  // Nothing is saved until the birth date is confirmed.
+  expect(save).not.toHaveBeenCalled();
+  expect(alert.mock.calls.at(-1)[1]).toMatch(
+    /^4 March 1997\. You can’t change/,
+  );
+  await act(async () => alert.mock.calls.at(-1)[2][1].onPress());
   const [profile, photos] = save.mock.calls[0];
   expect(photos.map((p) => p.JPEG)).toEqual(["J2", "J3"]);
   expect(profile.Widgets).toEqual([
     { Kind: "quote", Title: "", Body: "Stay curious" },
   ]);
+});
+test("setup marks each wrong field and lets the birth date be changed", async () => {
+  const save = jest.fn(async () => {});
+  show(h(Editor, { current: null, draftKey: "rules", save, exit() {} }));
+  await screen.findByText("The basics");
+  screen.getByText(/can’t be changed after you save/);
+  await press("Continue");
+  screen.getByText("Enter a display name.");
+  screen.getByText("Use 3–24 letters, numbers or underscores.");
+  screen.getByText(/^Enter a real date/);
+  const fill = (label, value) =>
+    fireEvent.changeText(screen.getByLabelText(label), value);
+  fill("Display name", "Ari");
+  expect(screen.queryByText("Enter a display name.")).toBeNull();
+  fill("Username", "ari");
+  fill(/Private birth date/, "1997-03-04");
+  for (const step of ["On repeat", "On screen", "Here for", "Your preview"]) {
+    await press("Continue");
+    await screen.findByText(step);
+  }
+  await press("Save profile");
+  await act(async () => alert.mock.calls.at(-1)[2][0].onPress());
+  await screen.findByText("The basics");
+  screen.getByDisplayValue("1997-03-04");
+  expect(save).not.toHaveBeenCalled();
+});
+test("an empty chat shows its prompt the right way up", async () => {
+  const { Chat } = require("../src/Chat");
+  const { FlatList } = require("react-native");
+  let events = [];
+  const ask = async () => events;
+  const props = { peer: { ID: "p", Name: "Zoya" }, me: { ID: "m" } };
+  const chat = () =>
+    h(Chat, { ...props, request: ask, send: async () => {}, back() {} });
+  show(chat());
+  await screen.findByText("Start with a favorite song or movie.");
+  expect(screen.UNSAFE_getByType(FlatList).props.inverted).toBe(false);
+  events = [{ Seq: 1, Kind: "message", Body: "Hi", Sender: "m", Peer: "p" }];
+  await act(async () => void (await cache.invalidateQueries()));
+  await screen.findByText("Hi");
+  expect(screen.UNSAFE_getByType(FlatList).props.inverted).toBe(true);
 });
 test("a new profile starts from the Google name and offers the photo", async () => {
   const identify = jest.fn(async () => ({

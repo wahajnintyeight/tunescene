@@ -162,7 +162,8 @@ test("adult onboarding, pass, undo, incoming request, live session, report, bloc
   fill("Username", "ari");
   fill(/Private birth date/, "2020-01-01");
   await tap("Continue");
-  expect(alert.mock.calls[0][0]).toBe("Check your profile");
+  screen.getByText("You must be 18 or older.");
+  expect(alert).not.toHaveBeenCalled();
   fill(/Private birth date/, "1997-03-04");
   fill("Country", "Spain");
   await tap("Continue");
@@ -185,6 +186,8 @@ test("adult onboarding, pass, undo, incoming request, live session, report, bloc
   await tap("Continue");
   await shown("Your preview");
   await tap("Save profile");
+  expect(alert.mock.calls.at(-1)[1]).toMatch(/^4 March 1997\./);
+  await act(async () => alert.mock.calls.at(-1)[2][1].onPress());
   await shown("Worldwide");
   await tap("Spain");
   await shown("Tala");

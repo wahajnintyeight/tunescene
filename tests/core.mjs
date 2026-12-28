@@ -9,6 +9,8 @@ import {
   shift,
   cleanWidgets,
   suggestHandle,
+  profileProblems,
+  spelledDate,
 } from "../src/model.ts";
 import {
   centred,
@@ -39,6 +41,20 @@ test("usernames start from a name and always pass the profile check", () => {
   assert.equal(suggestHandle("美咲", 123), "");
   assert.equal(suggestHandle("Al", 123), "");
   assert.match(suggestHandle("A".repeat(60)), /^\w{3,24}$/);
+});
+test("each required profile field explains its own problem", () => {
+  const now = new Date("2026-12-28");
+  const good = { Name: "Ari", Handle: "ari_1", DOB: "1997-03-04" };
+  assert.deepEqual(profileProblems(good, now), {});
+  assert.deepEqual(
+    Object.keys(profileProblems({ Name: " ", Handle: "a!", DOB: "" }, now)),
+    ["Name", "Handle", "DOB"],
+  );
+  const born = (DOB) => profileProblems({ ...good, DOB }, now).DOB;
+  assert.match(born("2015-01-01"), /18 or older/);
+  assert.match(born("1997-02-30"), /real date/);
+  assert.match(born("04/03/1997"), /real date/);
+  assert.equal(spelledDate("1997-03-04"), "4 March 1997");
 });
 test("age gate rejects invalid dates and underage profiles", () => {
   const now = new Date("2026-12-25");

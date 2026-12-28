@@ -290,7 +290,17 @@ export function Item({
     </Pressable>
   );
 }
-export function Field({ label, ...props }: TextInputProps & { label: string }) {
+export function Field({
+  label,
+  hint,
+  error,
+  ...props
+}: TextInputProps & {
+  label: string;
+  hint?: string;
+  error?: string;
+  ref?: React.Ref<React.ComponentRef<typeof TextInput>>;
+}) {
   const c = useColors();
   return (
     <View style={{ gap: 6 }}>
@@ -307,9 +317,23 @@ export function Field({ label, ...props }: TextInputProps & { label: string }) {
           minHeight: 50,
           color: c.ink,
           fontSize: 16,
+          borderWidth: 1,
+          borderColor: error ? c.rose : c.panel,
         }}
         {...props}
       />
+      {!!error && (
+        <View accessibilityLiveRegion="polite">
+          <T size={13} tone="rose">
+            {error}
+          </T>
+        </View>
+      )}
+      {!!hint && !error && (
+        <T size={13} tone="muted">
+          {hint}
+        </T>
+      )}
     </View>
   );
 }

@@ -108,6 +108,44 @@ export function adult(date: string, now = new Date()) {
   d.setUTCFullYear(d.getUTCFullYear() + 18);
   return d <= now;
 }
+const months = [
+  "January",
+  "February",
+  "March",
+  "April",
+  "May",
+  "June",
+  "July",
+  "August",
+  "September",
+  "October",
+  "November",
+  "December",
+];
+// "1997-03-04" as "4 March 1997", so a swapped day and month is easy to spot.
+export function spelledDate(date: string) {
+  const [y, m, d] = date.split("-").map(Number);
+  return `${d} ${months[m - 1]} ${y}`;
+}
+// What is wrong with each required field, in the order they appear on screen.
+export function profileProblems(
+  p: Pick<Profile, "Name" | "Handle" | "DOB">,
+  now = new Date(),
+) {
+  const out: Partial<Record<"Name" | "Handle" | "DOB", string>> = {};
+  if (!p.Name.trim()) out.Name = "Enter a display name.";
+  if (!/^\w{3,24}$/.test(p.Handle))
+    out.Handle = "Use 3–24 letters, numbers or underscores.";
+  if (!adult(p.DOB, now)) {
+    const born = new Date(p.DOB + "T00:00:00Z");
+    const real = !isNaN(+born) && born.toISOString().slice(0, 10) === p.DOB;
+    out.DOB =
+      real && born.getUTCFullYear() >= 1900
+        ? "You must be 18 or older."
+        : "Enter a real date as YYYY-MM-DD, like 1995-04-23.";
+  }
+  return out;
+}
 export function roomState(events: Event[], room: string) {
   const list = events.filter((e) => e.Room === room);
   return {

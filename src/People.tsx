@@ -57,15 +57,14 @@ export const place = (p: Profile) =>
 // First look in Discover. The photo fills the card, and everything else waits
 // until the member opens the profile.
 export function Cover({ p }: { p: Profile }) {
-  // Leaves room for the header, filters, Pass and Connect, and the tab bar.
-  const height = Math.max(320, useWindowDimensions().height - 350);
   return (
     <LinearGradient
       colors={colors(p)}
       start={{ x: 0, y: 0 }}
       end={{ x: 1, y: 1 }}
+      // Takes whatever height the screen leaves, so the buttons below stay visible.
       style={{
-        height,
+        flex: 1,
         borderRadius: 24,
         overflow: "hidden",
         justifyContent: "flex-end",

@@ -66,7 +66,7 @@ export function Deck({
   }
   return (
     <>
-      <View style={{ marginBottom: 8 }}>
+      <View style={{ flex: 1, minHeight: 300, marginBottom: 8 }}>
         <View
           style={{
             position: "absolute",
@@ -92,7 +92,7 @@ export function Deck({
               x.value = reduce ? 0 : withSpring(0);
           }}
         >
-          <Animated.View style={style}>
+          <Animated.View style={[{ flex: 1 }, style]}>
             <Pressable
               accessibilityRole="button"
               accessibilityLabel={[
@@ -103,6 +103,7 @@ export function Deck({
                 .filter(Boolean)
                 .join(", ")}
               onPress={open}
+              style={{ flex: 1 }}
             >
               <Cover p={p} />
             </Pressable>

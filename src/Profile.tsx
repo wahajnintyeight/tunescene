@@ -1,12 +1,13 @@
 import React, { useState } from "react";
-import { ScrollView, Switch, Alert } from "react-native";
+import { ScrollView, Switch, Alert, type TextInput } from "react-native";
 import * as Secure from "expo-secure-store";
 import { Card } from "./People";
 import { useBack } from "./ui";
 import {
-  adult,
   blank,
   cleanWidgets,
+  profileProblems,
+  spelledDate,
   suggestHandle,
   tags,
   type Profile,
@@ -42,6 +43,12 @@ const sections = [
   ["intentions"],
   [],
 ];
+// Shown under the required fields while creating a profile.
+const hints: Record<string, string> = {
+  Name: "Required",
+  Handle: "Required · 3–24 letters, numbers or underscores",
+  DOB: "Required · 18 or older. Private, and it can’t be changed after you save.",
+};
 // Members with a profile jump straight to a part and save from anywhere.
 const parts = ["Basics", "Music", "Screen", "Here for", "Sharing"];
 export function Editor({
@@ -71,6 +78,22 @@ export function Editor({
   const [initial] = useState(values);
   const [photos, arrange] = useState<Draft[]>([]);
   const [ready, start] = useState(!!current);
+  // Errors appear after the first attempt and clear as fields are corrected.
+  const [tried, attempt] = useState(false),
+    [focus, point] = useState("");
+  const inputs = React.useRef<
+    Record<string, React.ComponentRef<typeof TextInput> | null>
+  >({});
+  // Focusing also scrolls the field into view. A field cannot take focus until
+  // it is laid out, so wait out a step change or a closing dialog.
+  React.useEffect(() => {
+    if (!focus || step !== 0) return;
+    const later = setTimeout(() => {
+      inputs.current[focus]?.focus();
+      point("");
+    }, 300);
+    return () => clearTimeout(later);
+  }, [focus, step]);
   const [googlePhoto, offer] = useState("");
   // Fills blanks only, so a restored draft or typed text is never replaced.
   async function prefill() {
@@ -112,12 +135,30 @@ export function Editor({
       Object.entries(values).map(([k, v]) => [k, tags(v)]),
     ),
   };
-  async function next() {
-    if (!p.Name.trim() || !/^\w{3,24}$/.test(p.Handle) || !adult(p.DOB))
+  const problems: Record<string, string | undefined> = profileProblems(p);
+  function fix(field: string) {
+    go(0);
+    point(field);
+  }
+  function next() {
+    const [wrong] = Object.keys(problems);
+    if (wrong) {
+      attempt(true);
+      return fix(wrong);
+    }
+    // The first save fixes the birth date for good, so ask before it.
+    if (!current && step === 4)
       return Alert.alert(
-        "Check your profile",
-        "Enter a name, a username of 3–24 letters, numbers or underscores and a valid birth date. You must be 18 or older.",
+        "Is your birth date right?",
+        `${spelledDate(p.DOB)}. You can’t change it after saving your profile.`,
+        [
+          { text: "Change it", onPress: () => fix("DOB") },
+          { text: "Save profile", onPress: () => void advance() },
+        ],
       );
+    void advance();
+  }
+  async function advance() {
     wait(true);
     try {
       if (current || step === 4) {
@@ -170,6 +211,11 @@ export function Editor({
         </>
       )}
       {step === 0 && !current && (
+        <T tone="muted">
+          Only your display name, username and birth date are required.
+        </T>
+      )}
+      {step === 0 && !current && (
         <DraftPhotos
           drafts={photos}
           set={arrange}
@@ -195,6 +241,11 @@ export function Editor({
               ][i]
             }
             value={p[k]}
+            ref={(input) => {
+              inputs.current[k] = input;
+            }}
+            hint={current ? undefined : hints[k]}
+            error={tried ? problems[k] : undefined}
             editable={k !== "DOB" || !current}
             autoCapitalize={k === "Handle" ? "none" : "sentences"}
             maxLength={[60, 24, 10, 350, 60, 60, 180][i]}
@@ -207,7 +258,7 @@ export function Editor({
             [
               current
                 ? "Your birth date stays private and can’t be changed."
-                : "Your birth date stays private. Add a name and username to get started.",
+                : "You can change everything except your birth date later.",
               "Add your favorites, separated by commas. You can choose what to share later.",
               "Separate picks with commas. Watched and watchlist are always private.",
               "Choose as many as you like, or add your own.",
