@@ -56,6 +56,10 @@ export type Room = RoomClock & {
   Queue: Entry[];
   Current: string;
   Now: number;
+  // What this view is called. Asking with it waits until something changes.
+  Tag?: string;
+  // How long the server kept the reply, in milliseconds.
+  Held?: number;
   Moments?: Moment[];
 };
 export type Order =

@@ -264,3 +264,21 @@ test("stops asking in the background and asks at once on return", async () => {
   await waitFor(() => expect(sent.length).toBeGreaterThan(before));
   expect(result.current.room).toBeTruthy();
 });
+
+test("asks again at once, naming the view it has, and does not count the wait as distance", async () => {
+  room = { ...room, Tag: "a b", Held: 4000 };
+  const { result } = await ready(false);
+  await waitFor(() =>
+    expect(sent.filter((s) => s.path === "/rooms/room?seen=a%20b").length).toBe(
+      1,
+    ),
+  );
+  // Replies came at once here, so a claimed wait of 4 s cannot be used.
+  expect(Number.isFinite(result.current.target())).toBe(true);
+  room = { ...room, Tag: "c", Held: 0, Status: "paused", Version: 5 };
+  await waitFor(() => expect(result.current.room.Status).toBe("paused"));
+  await waitFor(() =>
+    expect(sent.some((s) => s.path === "/rooms/room?seen=c")).toBe(true),
+  );
+  expect(Math.abs(result.current.target() - 10)).toBeLessThan(0.5);
+});

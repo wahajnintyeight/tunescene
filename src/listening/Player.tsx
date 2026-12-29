@@ -1,5 +1,5 @@
 import React, { useEffect, useRef, useState } from "react";
-import { AppState, Linking, View } from "react-native";
+import { AppState, Linking, useWindowDimensions, View } from "react-native";
 import { WebView } from "react-native-webview";
 import type {
   AndroidWebViewProps,
@@ -55,6 +55,7 @@ export function Player({
   onHeld: (held: "" | "paused" | "tap") => void;
 }) {
   const view = useRef<Handle>(null);
+  const window = useWindowDimensions();
   // The page is made once, for the song playing when it opens.
   const [source, load] = useState(() => ({
     html: html(video, target(), playing),
@@ -199,8 +200,11 @@ export function Player({
           ? { width: 200, height: 200, backgroundColor: "#000" }
           : {
               width: "100%",
-              aspectRatio: 16 / 9,
-              minHeight: 200,
+              // On its side the phone still needs room for the controls.
+              height: Math.max(
+                200,
+                Math.min((window.width * 9) / 16, window.height * 0.45),
+              ),
               minWidth: 200,
               backgroundColor: "#000",
             }

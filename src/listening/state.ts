@@ -24,8 +24,8 @@ export function useListening(
   request: Request,
   me: string,
   id: string,
-  // On screen it asks every 2 s. Minimised it asks just often enough to count
-  // as present, so a host who opens a chat keeps the room.
+  // Only matters for a server that answers at once: on screen it is asked every
+  // 2 s, and minimised just often enough to count as present.
   shown: boolean,
 ) {
   const cache = useQueryClient();
@@ -45,7 +45,8 @@ export function useListening(
       // "add" waits for the catalogue, and its slow reply loses to the others.
       samples.current = [
         ...samples.current,
-        { sent, received: Date.now(), now: room.Now },
+        // Time spent waiting at the server says nothing about the way there.
+        { sent: sent + (room.Held ?? 0), received: Date.now(), now: room.Now },
       ].slice(-10);
       return acceptRoom(cache.getQueryData<Room>(["room", id]), room);
     },
@@ -68,12 +69,40 @@ export function useListening(
   const query = useQuery({
     queryKey: key,
     enabled: !!id && front,
-    queryFn: () => timed(""),
-    refetchInterval: (q) =>
-      statusOf(q.state.error) === 404 ? false : shown ? 2000 : 8000,
+    queryFn: () => {
+      const seen = cache.getQueryData<Room>(key)?.Tag;
+      return timed(seen ? "?seen=" + encodeURIComponent(seen) : "");
+    },
     retry: false,
     staleTime: 0,
   });
+  // Ask again as soon as there is an answer. The server holds the question
+  // until the room changes, so a pause arrives at once.
+  const { isFetching, refetch, dataUpdatedAt, errorUpdatedAt } = query;
+  const over = statusOf(query.error) === 404;
+  const wait =
+    query.data?.Tag && !query.isError
+      ? 50
+      : shown || query.isError
+        ? 2000
+        : 8000;
+  useEffect(() => {
+    if (!id || !front || isFetching || over) return;
+    const timer = setTimeout(
+      () => void refetch({ cancelRefetch: false }),
+      wait,
+    );
+    return () => clearTimeout(timer);
+  }, [
+    id,
+    front,
+    isFetching,
+    over,
+    wait,
+    refetch,
+    dataUpdatedAt,
+    errorUpdatedAt,
+  ]);
   const confirmed = id ? query.data : undefined;
   const room = useMemo(() => {
     if (!confirmed) return;

@@ -793,7 +793,9 @@ export function Chat({
                           ))}
                         {e.Kind === "listen" &&
                           rooms.active &&
-                          (rooms.active.includes(e.Room) ? (
+                          (rooms.active.includes(e.Room) ||
+                          // The invitation can arrive before the list of rooms.
+                          Date.now() - Date.parse(e.Created) < 60000 ? (
                             <Btn on={() => rooms.open(e.Room)}>
                               {mine ? "Open room" : "Listen along"}
                             </Btn>

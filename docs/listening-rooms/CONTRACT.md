@@ -18,7 +18,9 @@ Python catalogue service, one on the app. Change it only through the lead.
   in Go so it can be replaced without touching rooms or the app.
 - The yt-dlp code elsewhere in the gateway repo must not be used for this.
 - Rooms work without the WebSocket, which does not open in production. The app
-  polls every 2 s while a room is open. `/live` only makes it faster.
+  asks `GET /rooms/{id}?seen={Tag}` again after every reply. It is answered when
+  the room is no longer as that Tag, or after 8 s. `Held` is how long the server
+  kept a reply and `Now` is when it left. Without `seen` the answer is immediate.
 
 ## Python service (internal only, port 8890, never published)
 

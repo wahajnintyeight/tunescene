@@ -230,6 +230,15 @@ function Home({ session, exit }: { session: Session; exit: () => void }) {
       stopped = false,
       attempt = 0,
       generation = 0;
+    function news() {
+      refreshChat(cache);
+      void cache.invalidateQueries({
+        predicate: (q) =>
+          !["me", "events", "chats", "music", "room", "rooms"].includes(
+            String(q.queryKey[0]),
+          ),
+      });
+    }
     async function connect() {
       const id = ++generation;
       try {
@@ -245,15 +254,7 @@ function Home({ session, exit }: { session: Session; exit: () => void }) {
           attempt = 0;
           void cache.invalidateQueries();
         };
-        ws.onmessage = () => {
-          refreshChat(cache);
-          void cache.invalidateQueries({
-            predicate: (q) =>
-              !["me", "events", "chats", "music", "room", "rooms"].includes(
-                String(q.queryKey[0]),
-              ),
-          });
-        };
+        ws.onmessage = news;
         ws.onclose = () => {
           if (!stopped && id === generation) later();
         };
@@ -272,9 +273,41 @@ function Home({ session, exit }: { session: Session; exit: () => void }) {
     }
     void connect();
     // Some networks and proxies refuse live connections. Until one opens, ask
-    // for messages and requests instead.
+    // what is new. The server answers when there is something.
+    let mark = "",
+      works = false,
+      waiting = false,
+      next: ReturnType<typeof setTimeout> | undefined;
+    async function ask() {
+      if (stopped || waiting) return;
+      let pause = 5000;
+      if (socket?.readyState !== 1 && AppState.currentState === "active") {
+        waiting = true;
+        try {
+          const got = await request<{ Mark?: string }>(
+            "/changes?seen=" + encodeURIComponent(mark),
+          );
+          if (typeof got?.Mark !== "string") throw Error("No mark");
+          if (mark && got.Mark !== mark && !stopped) news();
+          mark = got.Mark;
+          works = true;
+          pause = 50;
+        } catch {
+          works = false;
+        }
+        waiting = false;
+      }
+      clearTimeout(next);
+      if (!stopped) next = setTimeout(ask, pause);
+    }
+    next = setTimeout(ask, 1000);
+    // A server that cannot do that is asked for messages and requests.
     const poll = setInterval(() => {
-      if (socket?.readyState === 1 || AppState.currentState !== "active")
+      if (
+        works ||
+        socket?.readyState === 1 ||
+        AppState.currentState !== "active"
+      )
         return;
       void cache.invalidateQueries({ queryKey: ["events"] });
       void cache.invalidateQueries({ queryKey: ["chats"] });
@@ -283,10 +316,14 @@ function Home({ session, exit }: { session: Session; exit: () => void }) {
     }, 5000);
     const listener = AppState.addEventListener("change", (state) => {
       stop();
-      if (state === "active") void connect();
+      if (state === "active") {
+        void connect();
+        void ask();
+      }
     });
     return () => {
       stopped = true;
+      clearTimeout(next);
       clearInterval(poll);
       listener.remove();
       stop();
