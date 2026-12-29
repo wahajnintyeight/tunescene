@@ -13,9 +13,9 @@ Push goes from the gateway through Expo to Firebase. Four things must be in plac
 1. An Expo project. Put its ID in the repository variable EAS_PROJECT_ID.
 2. The app's google-services.json, base64 encoded, in the repository secret GOOGLE_SERVICES_BASE64. Locally, point GOOGLE_SERVICES_JSON at the file, which git ignores.
 3. A Google service account key with the Firebase Cloud Messaging API Admin role, uploaded in the Expo project under Credentials, Android, FCM V1. It is never committed.
-4. SOCIAL_PUSH=true on the gateway, with EXPO_ACCESS_TOKEN only if Expo push security is on.
+4. EXPO_ACCESS_TOKEN on the gateway, only if Expo push security is on. The gateway always sends.
 
-Then set the repository variable EXPO_PUBLIC_PUSH=true and make a new build. Setting EAS_PROJECT_ID also turns on EAS Update, which only checks when asked from Settings. The app offers alerts once for each account and Settings turns them on or off. The gateway names only the kind of activity, so a tap opens the activity list rather than one chat, and no banner shows while the app is open. Expo Go on Android cannot receive push. Never send real messages to test delivery.
+Then set the repository variable EXPO_PUBLIC_PUSH=true and make a new build. Setting EAS_PROJECT_ID also turns on EAS Update, which only checks when asked from Settings. The app offers alerts once for each account and Settings turns them on or off. Alerts name the sender and show message text. A tap opens the activity list rather than one chat, and no banner shows while the app is open. Expo Go on Android cannot receive push. Never send real messages to test delivery.
 
 Use EAS CLI with the development, preview or production profiles in eas.json. Build each platform with eas build --platform all --profile development after setting up signing. Use preview for internal releases. Test an EAS Update on the preview channel and verify the runtime fingerprint matches. The Settings screen checks and downloads on request and restarts only after confirmation. Rebuild after native changes. Republish the previous compatible update to roll back.
 

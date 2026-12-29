@@ -137,7 +137,7 @@ export function SettingsScreen({
               .catch(() =>
                 ask(
                   "Could not turn off notifications",
-                  "You may still receive generic activity alerts on this device.",
+                  "This device may still show alerts for this account, including names and message text.",
                 ),
               )
               .finally(exit)
