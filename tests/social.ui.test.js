@@ -62,6 +62,7 @@ jest.mock("../src/auth", () => {
   const auth = jest.requireActual("../src/auth");
   return {
     ...auth,
+    googleAvailable: true,
     base: process.env.SOCIAL_UI_URL,
     configured: true,
     restore: async () => null,

@@ -29,22 +29,18 @@ beforeEach(() => {
   mockMotion.repeat.mockClear();
 });
 
-test("sign-in buttons show without credentials and explain the missing setup", async () => {
+test("email is available when Google is not configured", () => {
   const enter = jest.fn();
   const screen = show({ enter });
-  fireEvent.press(screen.getByLabelText("Continue with Google"));
-  expect(enter).toHaveBeenLastCalledWith("google");
-  if (Platform.OS === "ios") {
-    fireEvent.press(screen.getByLabelText("Continue with Apple"));
-    expect(enter).toHaveBeenLastCalledWith("apple");
-  } else expect(screen.queryByLabelText("Continue with Apple")).toBeNull();
-  await expect(login(false)).rejects.toThrow(/isn’t set up/);
+  expect(screen.queryByLabelText("Continue with Google")).toBeNull();
+  fireEvent.press(screen.getByText("Continue with email"));
+  expect(enter).toHaveBeenCalledWith("email");
 });
 
-test("a pending sign-in blocks a second press", () => {
+test("a pending sign-in blocks email", () => {
   const enter = jest.fn();
   const screen = show({ enter, pending: "google" });
-  fireEvent.press(screen.getByLabelText("Continue with Google"));
+  fireEvent.press(screen.getByText("Continue with email"));
   expect(enter).not.toHaveBeenCalled();
 });
 

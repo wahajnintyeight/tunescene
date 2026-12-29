@@ -78,6 +78,8 @@ import { PhotoManager } from "./PhotoEditor";
 import { WidgetScreen } from "./Widgets";
 import { Me, type Screen } from "./Me";
 import { Landing } from "./Landing";
+import { EmailScreen } from "./EmailScreen";
+import { tokenClaims } from "./email";
 import { SettingsScreen } from "./Settings";
 import { RequestProvider } from "./images";
 import type { Draft } from "./media";
@@ -101,12 +103,17 @@ const icons = [Compass, Search, Users, MessageCircle, User];
 export default function App() {
   const c = useColors(),
     light = useColorScheme() === "light";
-  // A font that fails to load falls back to the system one.
   const [loaded, broken] = useFonts(faces);
   const [session, set] = useState<Session | null>(null),
     [busy, wait] = useState(true),
     [pending, sign] = useState(""),
-    [retry, again] = useState(false);
+    [retry, again] = useState(false),
+    [emailPage, showEmail] = useState(false),
+    [unconfirmed, setUnconfirmed] = useState<{
+      session: Session;
+      email: string;
+      sent: boolean;
+    }>();
   const cache = useMemo(
     () =>
       new QueryClient({
@@ -115,7 +122,10 @@ export default function App() {
     [session],
   );
   async function enter(mode = "restore") {
-    // Signing in keeps the landing page up; only restoring replaces it.
+    if (mode === "email") {
+      showEmail(true);
+      return;
+    }
     if (mode === "restore") wait(true);
     else sign(mode);
     again(false);
@@ -128,7 +138,25 @@ export default function App() {
         );
         return;
       }
-      set(await (mode === "restore" ? restore() : login(mode === "apple")));
+      const result = await (mode === "restore"
+        ? restore()
+        : login(mode === "apple"));
+      if (result && mode === "restore") {
+        const claims = tokenClaims(result);
+        if (
+          claims.firebase?.sign_in_provider === "password" &&
+          !claims.email_verified
+        ) {
+          setUnconfirmed({
+            session: result,
+            email: claims.email ?? "",
+            sent: false,
+          });
+          showEmail(true);
+          return;
+        }
+      }
+      set(result);
     } catch (e) {
       if (e === expired) await Secure.deleteItemAsync("social.refresh");
       else if (mode === "restore") again(true);
@@ -163,6 +191,19 @@ export default function App() {
             <QueryClientProvider client={cache}>
               <Home session={session} exit={exit} />
             </QueryClientProvider>
+          ) : emailPage ? (
+            <EmailScreen
+              initial={unconfirmed}
+              back={() => {
+                setUnconfirmed(undefined);
+                showEmail(false);
+              }}
+              done={(s) => {
+                setUnconfirmed(undefined);
+                showEmail(false);
+                set(s);
+              }}
+            />
           ) : (
             <Landing
               name={name}

@@ -2,7 +2,6 @@ import React, { useEffect } from "react";
 import {
   ActivityIndicator,
   Linking,
-  Platform,
   Pressable,
   View,
   useColorScheme,
@@ -29,7 +28,7 @@ import {
   Tv,
   type LucideIcon,
 } from "lucide-react-native";
-import { configured, deviceQA } from "./auth";
+import { configured, deviceQA, googleAvailable, appleAvailable } from "./auth";
 import { legal } from "./Settings";
 import { Btn, Note, PageView, Row, T, failure, useColors } from "./ui";
 
@@ -383,17 +382,19 @@ export function Landing({
           </>
         ) : (
           <>
-            <ProviderBtn
-              title="Continue with Google"
-              mark={<GoogleMark />}
-              bg="#FFFFFF"
-              ink="#1F1F1F"
-              line={light ? "#747775" : "#FFFFFF"}
-              busy={pending === "google"}
-              disabled={!!pending}
-              on={() => enter("google")}
-            />
-            {Platform.OS === "ios" && (
+            {googleAvailable && (
+              <ProviderBtn
+                title="Continue with Google"
+                mark={<GoogleMark />}
+                bg="#FFFFFF"
+                ink="#1F1F1F"
+                line={light ? "#747775" : "#FFFFFF"}
+                busy={pending === "google"}
+                disabled={!!pending}
+                on={() => enter("google")}
+              />
+            )}
+            {appleAvailable && (
               <ProviderBtn
                 title="Continue with Apple"
                 mark={<AppleMark color={light ? "#FFFFFF" : "#000000"} />}
@@ -405,9 +406,16 @@ export function Landing({
                 on={() => enter("apple")}
               />
             )}
+            <Btn
+              primary={!googleAvailable && !appleAvailable}
+              disabled={!!pending}
+              on={() => enter("email")}
+            >
+              Continue with email
+            </Btn>
             {__DEV__ && !configured && (
               <T size={13} tone="muted">
-                Development build: add the Firebase and Google keys to .env to
+                Development build: add the Firebase key and gateway to .env to
                 sign in.
               </T>
             )}

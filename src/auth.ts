@@ -4,6 +4,7 @@ import * as Crypto from "expo-crypto";
 const signInModule = () =>
   require("@react-native-google-signin/google-signin") as typeof import("@react-native-google-signin/google-signin");
 import { Platform } from "react-native";
+import Constants from "expo-constants";
 const key = process.env.EXPO_PUBLIC_FIREBASE_KEY;
 const webClientId = process.env.EXPO_PUBLIC_GOOGLE_WEB_ID;
 const iosClientId = process.env.EXPO_PUBLIC_GOOGLE_IOS_ID;
@@ -12,12 +13,12 @@ export const deviceQA =
   __DEV__ &&
   process.env.EXPO_PUBLIC_DEVICE_QA === "1" &&
   base === "http://127.0.0.1:56975";
-export const configured = Boolean(
-  key &&
-  webClientId &&
-  base.startsWith("https://") &&
-  (Platform.OS !== "ios" || iosClientId),
+export const configured = Boolean(key && base.startsWith("https://"));
+export const expoGo = String(Constants?.executionEnvironment) === "storeClient";
+export const googleAvailable = Boolean(
+  !expoGo && webClientId && (Platform.OS !== "ios" || iosClientId),
 );
+export const appleAvailable = Platform.OS === "ios" && !expoGo;
 const storage = "social.refresh";
 export const expired = new Error("Session expired. Please sign in again.");
 async function exchange(url: string, body: string, json = false) {
@@ -68,14 +69,16 @@ export class Session {
     if (deviceQA) return;
     await Secure.deleteItemAsync(storage);
     await Secure.deleteItemAsync("social.device");
-    if (webClientId && !deviceQA) {
-      const { GoogleSignin } = signInModule();
-      GoogleSignin.configure({ webClientId, iosClientId });
-      await GoogleSignin.signOut().catch(() => {});
+    if (googleAvailable) {
+      try {
+        const { GoogleSignin } = signInModule();
+        GoogleSignin.configure({ webClientId, iosClientId });
+        await GoogleSignin.signOut().catch(() => {});
+      } catch {}
     }
   }
 }
-async function persist(data: any, owner?: Session) {
+export async function persist(data: any, owner?: Session) {
   const s = new Session(data);
   if (
     owner?.closed ||
@@ -130,7 +133,8 @@ export async function identity(s: Session): Promise<Identity> {
   };
 }
 export async function login(apple: boolean) {
-  if (!configured) throw Error("Sign-in isn’t set up in this build yet.");
+  if (!configured || (!apple && !googleAvailable) || (apple && !appleAvailable))
+    throw Error("Sign-in isn’t set up in this build yet.");
   let idToken,
     nonce = "";
   if (apple) {
