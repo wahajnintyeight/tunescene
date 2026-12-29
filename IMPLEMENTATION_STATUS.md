@@ -61,3 +61,5 @@ Listening rooms: friends hear the same song together, with a shared queue, searc
 Listening controls, queue additions and reactions update locally on tap and reconcile with the gateway. Tests exercise successful replies, refusals and version conflicts. Android animation cadence has been reduced in code. The resulting frame rate and feel on a phone are unmeasured.
 
 Email sign-up and sign-in use the API's own accounts and work in Expo Go, where Google and Apple cannot. Addresses are not confirmed and there is no password reset, because the API cannot send email yet.
+
+In a room, songs tapped in a row are all queued, invited friends keep their place on the invite page, the host can set a song to play next, and the app stays upright. Tried on one phone with four scripted guests on the live server. The fixes from that run are covered by tests and not yet repeated on a phone.

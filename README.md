@@ -15,17 +15,17 @@
 Tunescene is an Android and iOS app for meeting people through shared taste in music, films and TV. It is built with Expo and React Native and uses the social gateway in [project-phoenix-v2](https://github.com/wahajnintyeight/project-phoenix-v2).
 
 > [!NOTE]
-> This is an early release. Sign-in needs your own Firebase and Google configuration, and there is no iOS build yet. See [implementation status](IMPLEMENTATION_STATUS.md).
+> This is a pre-release. There is no iOS build yet, and no password reset. See [implementation status](IMPLEMENTATION_STATUS.md).
 
 ## Features
 
-- **Profiles:** up to six ordered photos, with an in-app camera and a cropper that supports drag, pinch, rotate and flip.
-- **Music taste:** search artists, songs and albums while editing the “On repeat” profile section. Add picks directly to your profile and open them in Apple Music.
-- **Movie taste:** search the Apple movie catalog in the “On screen” profile section and add films to your profile.
-- **Spotify:** optionally connect an account from Settings to show top artists and songs. See [PROVIDERS.md](PROVIDERS.md) for Spotify's limits.
-- **Widgets:** up to four cards for a song, film, show, playlist, quote or question.
-- **Discovery:** swipe or tap through people, ranked by the interests you share.
-- **Chat and sessions:** message mutual connections and swap recommendations in music or movie sessions.
+- **Sign-in:** email and password, Google, or Apple on iOS.
+- **Profiles:** up to six photos with captions, an in-app camera and cropper, and up to four cards for a song, film, show, playlist, quote or question.
+- **Music and film taste:** search Apple's catalog and add picks to your profile. You can also connect Spotify to show your top artists and songs ([limits](PROVIDERS.md)).
+- **Discovery:** swipe through people ranked by the interests you share, or search everyone by name and taste.
+- **Listening rooms:** up to ten friends hear the same song in YouTube's player, with a shared queue of songs and albums. The host controls playback, and anyone can pin a remark to a second of a song.
+- **Chat and sessions:** message mutual connections, send a photo or PDF, reply and react. Sessions swap music or movie picks, including a blind swap where both picks are revealed together.
+- **Notifications:** messages and connection requests reach you on Android when the app is closed.
 - **Privacy:** hide sections or your whole profile, block and report people, export your data and delete your account.
 
 ## Install
@@ -39,12 +39,12 @@ You need Node 24 and npm 11.
 ```sh
 cp .env.example .env
 npm ci --legacy-peer-deps
-npx expo start --dev-client
+npx expo start
 ```
 
-The camera, photo picker and Google sign-in need a development build. They do not run in Expo Go.
+Expo Go is enough for most work, and email sign-in works there. Google and Apple sign-in and push notifications need a development build (`npx expo start --dev-client`).
 
-Music and movie search call the public [iTunes Search API](https://performance-partners.apple.com/search-api) from the app. It needs no account or key. Apple limits it to about 20 calls a minute.
+Profile search for music and films calls the public [iTunes Search API](https://performance-partners.apple.com/search-api) from the app. It needs no account or key. Apple limits it to about 20 calls a minute.
 
 | Command                | What it checks                              |
 | ---------------------- | ------------------------------------------- |
@@ -53,9 +53,11 @@ Music and movie search call the public [iTunes Search API](https://performance-p
 | `npm run typecheck`    | Types                                       |
 | `npm run format:check` | Formatting                                  |
 
-The full app flow in `tests/social.ui.test.js` runs against the Go gateway. See [deployment](DEPLOYMENT.md) for how to start it.
+The full app flows in `tests/social.ui.test.js` and `tests/listening-journey.ui.test.js` run against the Go gateway. See [deployment](DEPLOYMENT.md) for how to start it.
 
 To try the app with company, `tests/people.json` holds 20 invented members. With the QA gateway from `tests/device_test.go` running, draw their pictures with `python tests/draw-people.py FOLDER` and add them with `node tests/seed-people.mjs FOLDER`. Start Expo with `EXPO_PUBLIC_DEVICE_QA=1` and `EXPO_PUBLIC_GATEWAY=http://127.0.0.1:56975` to sign in as any of them.
+
+Listening rooms get song details from the gateway, which asks a small [ytmusicapi](https://pypi.org/project/ytmusicapi/) service in project-phoenix-v2. ytmusicapi is unofficial, so room search can break when YouTube changes. Audio only ever plays in YouTube's own player.
 
 ### Configuration
 
