@@ -1,5 +1,12 @@
 import React, { useState, useEffect, useMemo } from "react";
-import { AppState, Pressable, View, ActivityIndicator } from "react-native";
+import {
+  AppState,
+  Pressable,
+  StatusBar,
+  View,
+  ActivityIndicator,
+  useColorScheme,
+} from "react-native";
 import { useFonts } from "expo-font";
 import { ask } from "./ask";
 import { faces } from "./text";
@@ -89,7 +96,8 @@ const notes = [
 ];
 const icons = [Compass, Search, Users, MessageCircle, User];
 export default function App() {
-  const c = useColors();
+  const c = useColors(),
+    light = useColorScheme() === "light";
   // A font that fails to load falls back to the system one.
   const [loaded, broken] = useFonts(faces);
   const [session, set] = useState<Session | null>(null),
@@ -163,6 +171,7 @@ export default function App() {
         </SafeAreaView>
         <Prompts />
         <Rest />
+        <StatusBar barStyle={light ? "dark-content" : "light-content"} />
       </SafeAreaProvider>
     </GestureHandlerRootView>
   );
