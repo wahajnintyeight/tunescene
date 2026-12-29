@@ -22,9 +22,9 @@ export const ease = Easing.out(Easing.cubic);
 export const settle = { damping: 20, stiffness: 220, mass: 0.8 };
 export const arrive = {
   // A screen opened from another one.
-  push: FadeInRight.duration(260).easing(ease),
+  push: FadeInRight.duration(180).easing(ease),
   // A tab, or the first screen.
-  fade: FadeIn.duration(220).easing(ease),
+  fade: FadeIn.duration(160).easing(ease),
   // A card or message landing in place.
   rise: FadeInDown.duration(260).easing(ease),
 };

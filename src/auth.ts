@@ -184,10 +184,14 @@ export function client(s: Session, onExpired: () => void) {
     path: string,
     method = "GET",
     body?: unknown,
+    signal?: AbortSignal,
   ): Promise<T> {
     try {
       const token = await s.get();
       const ctrl = new AbortController();
+      const abort = () => ctrl.abort();
+      if (signal?.aborted) abort();
+      else signal?.addEventListener("abort", abort, { once: true });
       const photo = path.startsWith("/photos");
       const spotify = path.startsWith("/spotify");
       const timer = setTimeout(
@@ -202,7 +206,10 @@ export function client(s: Session, onExpired: () => void) {
         },
         body: body ? JSON.stringify(body) : undefined,
         signal: ctrl.signal,
-      }).finally(() => clearTimeout(timer));
+      }).finally(() => {
+        clearTimeout(timer);
+        signal?.removeEventListener("abort", abort);
+      });
       if (res.headers.get("x-social-api") !== "1")
         throw Error(
           "The social gateway is unavailable. Please try again later.",

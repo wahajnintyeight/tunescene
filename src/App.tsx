@@ -1,4 +1,5 @@
 import { refreshChat } from "./room";
+import { chatHistory } from "./chatHistory";
 import React, { useState, useEffect, useMemo } from "react";
 import {
   AppState,
@@ -446,7 +447,13 @@ function Tabs({
     queryKey: ["chats"],
     queryFn: () => request<Talk[]>("/chats"),
   });
-  const talks = chats.data ?? [];
+  const talks = useMemo(() => chats.data ?? [], [chats.data]);
+  const talkByPerson = useMemo(
+    () => new Map(talks.map((t) => [t.Person.ID, t])),
+    [talks],
+  );
+  const warmChat = (id: string) =>
+    void cache.prefetchInfiniteQuery(chatHistory(request, id));
   const back = () => {
     rest();
     protect(false);
@@ -552,8 +559,7 @@ function Tabs({
   useEffect(() => {
     if (!target) return;
     const { kind, peer } = target;
-    const who =
-      kind !== "request" && talks.find((t) => t.Person.ID === peer)?.Person;
+    const who = kind !== "request" && peer && talkByPerson.get(peer)?.Person;
     // A new friend may not be in the list this device last loaded.
     if (peer && kind !== "request" && !who && chats.isFetching) return;
     protect(false);
@@ -663,7 +669,7 @@ function Tabs({
   ));
   // Messages have their own tab, so this is everything else friends did.
   const happened = (inbox.data ?? []).flatMap((e) => {
-    const who = talks.find((t) => t.Person.ID === e.Sender)?.Person;
+    const who = talkByPerson.get(e.Sender)?.Person;
     return who && !["read", "message"].includes(e.Kind) ? [{ e, who }] : [];
   });
   const tasted = Object.entries(me.Tags ?? {}).some(
@@ -690,9 +696,7 @@ function Tabs({
           <PersonRow
             p={p}
             tab={tab}
-            talk={
-              tab === 3 ? talks.find((t) => t.Person.ID === p.ID) : undefined
-            }
+            talk={tab === 3 ? talkByPerson.get(p.ID) : undefined}
             unsent={
               tab === 3
                 ? outbox.items.findLast(
@@ -708,6 +712,7 @@ function Tabs({
                   : undefined
             }
             on={() => (tab === 3 ? talk(p) : open(p))}
+            onPressIn={tab === 3 ? () => warmChat(p.ID) : undefined}
           />
         )}
         refresh={() =>

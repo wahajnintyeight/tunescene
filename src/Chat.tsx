@@ -5,6 +5,7 @@ import {
   openAttachment,
 } from "./AttachmentView";
 import { useRoom } from "./room";
+import { chatHistory } from "./chatHistory";
 import { TypingBubble } from "./TypingBubble";
 import type { Session } from "./auth";
 import { useRooms } from "./listening/Listening";
@@ -179,13 +180,7 @@ export function Chat({
     outbox.drafts[peer.ID] = text;
     write(text);
   };
-  const q = useInfiniteQuery({
-    queryKey: ["events", peer.ID],
-    initialPageParam: "",
-    queryFn: ({ pageParam }) =>
-      request<Event[]>("/events?peer=" + peer.ID + "&before=" + pageParam),
-    getNextPageParam: (p) => (p.length === 100 ? String(p[99].Seq) : undefined),
-  });
+  const q = useInfiniteQuery(chatHistory(request, peer.ID));
   const events = q.data?.pages.flat() ?? [];
   const typing = useRoom(session, peer.ID, events);
   function updateEvent(seq: number, change: (e: Event) => Event) {

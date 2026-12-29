@@ -216,6 +216,7 @@ export function PersonRow({
   quick,
   decline,
   on,
+  onPressIn,
 }: {
   p: Profile;
   tab: number;
@@ -227,6 +228,7 @@ export function PersonRow({
   // Turns down a request.
   decline?: () => void;
   on: () => void;
+  onPressIn?: () => void;
 }) {
   const c = useColors();
   const status =
@@ -288,6 +290,7 @@ export function PersonRow({
           (unread ? ` · ${unread} unread` : "")
         }
         onPress={on}
+        onPressIn={onPressIn}
         style={{
           flex: 1,
           paddingVertical: 12,
