@@ -4,7 +4,7 @@ import * as Crypto from "expo-crypto";
 const signInModule = () =>
   require("@react-native-google-signin/google-signin") as typeof import("@react-native-google-signin/google-signin");
 import { Platform } from "react-native";
-import Constants from "expo-constants";
+import { isRunningInExpoGo } from "expo";
 const key = process.env.EXPO_PUBLIC_FIREBASE_KEY;
 const webClientId = process.env.EXPO_PUBLIC_GOOGLE_WEB_ID;
 const iosClientId = process.env.EXPO_PUBLIC_GOOGLE_IOS_ID;
@@ -14,7 +14,7 @@ export const deviceQA =
   process.env.EXPO_PUBLIC_DEVICE_QA === "1" &&
   base === "http://127.0.0.1:56975";
 export const configured = base.startsWith("https://");
-export const expoGo = String(Constants?.executionEnvironment) === "storeClient";
+export const expoGo = isRunningInExpoGo();
 export const googleAvailable = Boolean(
   !expoGo && key && webClientId && (Platform.OS !== "ios" || iosClientId),
 );

@@ -3,6 +3,7 @@ process.env.EXPO_PUBLIC_FIREBASE_KEY = "key";
 process.env.EXPO_PUBLIC_GOOGLE_WEB_ID = "web";
 process.env.EXPO_PUBLIC_GOOGLE_IOS_ID = "ios";
 process.env.EXPO_PUBLIC_GATEWAY = "https://gateway.test";
+jest.mock("expo", () => ({ isRunningInExpoGo: () => false }));
 const mockSignIn = jest.fn();
 jest.mock("@react-native-google-signin/google-signin", () => ({
   GoogleSignin: {

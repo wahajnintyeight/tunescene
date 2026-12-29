@@ -1,16 +1,12 @@
-const mockEnv = { executionEnvironment: "standalone" };
-jest.mock("expo-constants", () => ({
-  __esModule: true,
-  default: mockEnv,
-  ExecutionEnvironment: { StoreClient: "storeClient" },
-}));
+let mockGo = false;
+jest.mock("expo", () => ({ isRunningInExpoGo: () => mockGo }));
 jest.mock("expo-secure-store", () => ({}));
 jest.mock("expo-crypto", () => ({}));
 jest.mock("expo-apple-authentication", () => ({}));
 const { Platform } = require("react-native");
 // Which providers each build may offer.
 function offered(where, ids) {
-  mockEnv.executionEnvironment = where;
+  mockGo = where === "expo go";
   process.env.EXPO_PUBLIC_FIREBASE_KEY = "key";
   process.env.EXPO_PUBLIC_GATEWAY = "https://gateway.test";
   process.env.EXPO_PUBLIC_GOOGLE_WEB_ID = ids.web ?? "";
@@ -21,7 +17,7 @@ function offered(where, ids) {
 }
 const ios = Platform.OS === "ios";
 test("each build offers only what works in it", () => {
-  expect(offered("storeClient", { web: "w", ios: "i" })).toEqual([
+  expect(offered("expo go", { web: "w", ios: "i" })).toEqual([
     true,
     false,
     false,
