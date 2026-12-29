@@ -276,6 +276,22 @@ test("a friend sees the story beside the photo", async () => {
     screen.getByLabelText("Photo story: Taken the morning I moved"),
   ).toBeTruthy();
 });
+test("tapping a photo opens the whole of it, with its story", async () => {
+  const { Gallery } = require("../src/images");
+  show(
+    h(Gallery, {
+      name: "Ari",
+      items: [{ id: "a" }, { id: "b", caption: "By the sea" }],
+    }),
+  );
+  await tile("Photo 2 of 2, Ari");
+  const photo = await screen.findByLabelText("Full photo 2 of 2, Ari");
+  expect(photo.props.resizeMode).toBe("contain");
+  screen.getByText("2 of 2");
+  screen.getByText("By the sea");
+  await tile("Close photo");
+  expect(screen.queryByLabelText("Full photo 2 of 2, Ari")).toBeNull();
+});
 test("library picks respect remaining space, are cropped, and upload in order", async () => {
   mockPicker.launchImageLibraryAsync.mockResolvedValue(
     chosen("1", "2", "3", "4"),

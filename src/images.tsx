@@ -1,11 +1,15 @@
 import React, { createContext, useContext, useState } from "react";
 import {
   Image,
+  Modal,
+  Pressable,
   ScrollView,
   StyleSheet,
   View,
   useWindowDimensions,
 } from "react-native";
+import { X } from "lucide-react-native";
+import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { Text } from "./text";
 import { useQuery, type QueryClient } from "@tanstack/react-query";
 import type { Request } from "./auth";
@@ -75,14 +79,23 @@ export function usePhoto(id?: string) {
 }
 export type Picture = { id?: string; uri?: string; caption?: string };
 // Fills its parent. Renders nothing until loaded so the parent's fallback shows.
-export function Photo({ id, uri, label }: Picture & { label?: string }) {
+export function Photo({
+  id,
+  uri,
+  label,
+  whole,
+}: Picture & {
+  label?: string;
+  // Shows all of it, rather than cropping to fill.
+  whole?: boolean;
+}) {
   const loaded = usePhoto(uri ? undefined : id);
   const source = uri ?? loaded;
   if (!source) return null;
   return (
     <Image
       source={{ uri: source }}
-      resizeMode="cover"
+      resizeMode={whole ? "contain" : "cover"}
       // Decode at display size rather than full size on Android.
       resizeMethod="resize"
       accessible={!!label}
@@ -91,10 +104,120 @@ export function Photo({ id, uri, label }: Picture & { label?: string }) {
     />
   );
 }
+// Whole photos on black, one swipe apart.
+function Viewer({
+  items,
+  name,
+  start,
+  close,
+}: {
+  items: Picture[];
+  name: string;
+  start: number;
+  close: () => void;
+}) {
+  const { width } = useWindowDimensions(),
+    inset = useSafeAreaInsets();
+  const [page, turn] = useState(start);
+  const caption = items[page]?.caption;
+  return (
+    <Modal
+      visible
+      statusBarTranslucent
+      navigationBarTranslucent
+      animationType="fade"
+      onRequestClose={close}
+    >
+      <View
+        accessibilityViewIsModal
+        style={{ flex: 1, backgroundColor: "#000000" }}
+      >
+        <ScrollView
+          horizontal
+          pagingEnabled
+          showsHorizontalScrollIndicator={false}
+          contentOffset={{ x: start * width, y: 0 }}
+          scrollEventThrottle={64}
+          onScroll={(e) =>
+            turn(
+              Math.min(
+                items.length - 1,
+                Math.max(0, Math.round(e.nativeEvent.contentOffset.x / width)),
+              ),
+            )
+          }
+        >
+          {items.map((item, i) => (
+            <View key={item.id ?? item.uri} style={{ width, height: "100%" }}>
+              {Math.abs(i - page) < 2 && (
+                <Photo
+                  {...item}
+                  whole
+                  label={`Full photo ${i + 1} of ${items.length}, ${name}`}
+                />
+              )}
+            </View>
+          ))}
+        </ScrollView>
+        <Pressable
+          accessibilityRole="button"
+          accessibilityLabel="Close photo"
+          onPress={close}
+          style={{
+            position: "absolute",
+            top: inset.top + 8,
+            left: 12,
+            width: 48,
+            height: 48,
+            borderRadius: 24,
+            alignItems: "center",
+            justifyContent: "center",
+            backgroundColor: "#0B0D12B3",
+          }}
+        >
+          <X size={22} color="#FFFFFF" />
+        </Pressable>
+        {items.length > 1 && (
+          <Text
+            style={{
+              position: "absolute",
+              top: inset.top + 22,
+              right: 20,
+              color: "#FFFFFF",
+              fontSize: 15,
+              fontWeight: "600",
+            }}
+          >
+            {page + 1} of {items.length}
+          </Text>
+        )}
+        {!!caption && (
+          <View
+            pointerEvents="none"
+            style={{
+              position: "absolute",
+              left: 0,
+              right: 0,
+              bottom: 0,
+              padding: 20,
+              paddingBottom: inset.bottom + 24,
+              backgroundColor: "#0B0D12B3",
+            }}
+          >
+            <Text style={{ color: "#FFFFFF", fontSize: 16, lineHeight: 23 }}>
+              {caption}
+            </Text>
+          </View>
+        )}
+      </View>
+    </Modal>
+  );
+}
 export function Gallery({ items, name }: { items: Picture[]; name: string }) {
   const window = useWindowDimensions().width;
   const [width, measure] = useState(window - 40),
-    [page, turn] = useState(0);
+    [page, turn] = useState(0),
+    [full, open] = useState<number>();
   const current = Math.min(page, items.length - 1);
   return (
     <View
@@ -119,10 +242,15 @@ export function Gallery({ items, name }: { items: Picture[]; name: string }) {
         {items.map((item, i) => (
           <View key={item.id ?? item.uri} style={{ width, height: "100%" }}>
             {Math.abs(i - current) < 2 && (
-              <Photo
-                {...item}
-                label={`Photo ${i + 1} of ${items.length}, ${name}`}
-              />
+              <Pressable
+                accessibilityRole="imagebutton"
+                accessibilityLabel={`Photo ${i + 1} of ${items.length}, ${name}`}
+                accessibilityHint="Opens the whole photo"
+                onPress={() => open(i)}
+                style={StyleSheet.absoluteFill}
+              >
+                <Photo {...item} />
+              </Pressable>
             )}
           </View>
         ))}
@@ -164,6 +292,14 @@ export function Gallery({ items, name }: { items: Picture[]; name: string }) {
             {current + 1} / {items.length}
           </Text>
         </View>
+      )}
+      {full !== undefined && (
+        <Viewer
+          items={items}
+          name={name}
+          start={full}
+          close={() => open(undefined)}
+        />
       )}
     </View>
   );

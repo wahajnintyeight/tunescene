@@ -20,7 +20,8 @@
 - Push in the app: one-time opt-in, registration kept current, a Settings switch, and a tap opens the chat it is about, or the activity list for a request.
 - Messages appear at once and send in the background, in order, with a retry that cannot send twice. Unsent messages and drafts survive leaving a chat but not closing the app.
 - Inbox sorted by newest message with times, unread counts and a tab badge. Chats show day headings, one Sent or Read mark and a box that grows. Starting a session takes a deliberate choice.
-- Profiles open with what both people like. Report and block sit in a menu that says what each does. There is no unblock, mute or remove friend yet.
+- Profiles open with what both people like. Report and block sit in a menu that says what each does. Blocks can be lifted in Settings. There is no mute or remove friend yet.
+- Explore searches everyone’s names, usernames and shared taste on the gateway. A tab badge counts connection requests, which sit above friends. Profile photos open whole, without pinch zoom.
 
 ## Verified locally
 - Expo SDK 58 dependency check, TypeScript, Android and iOS JS/Hermes exports and Node tests for naming, dates, selections, search and session isolation.

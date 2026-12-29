@@ -201,14 +201,6 @@ export function swapState(events: Event[], room: string, me: string) {
   const theirs = picks.find((e) => e.Sender !== me);
   return { mine, theirs, revealed: !!mine && !!theirs };
 }
-export function filterPeople(people: Profile[], query: string) {
-  return people.filter((p) =>
-    [p.Name, p.Handle, ...Object.values(p.Tags ?? {}).flat()]
-      .join(" ")
-      .toLowerCase()
-      .includes(query.trim().toLowerCase()),
-  );
-}
 export function shift<T>(list: T[], from: number, to: number) {
   if (from < 0 || from >= list.length || to < 0 || to >= list.length)
     return list;

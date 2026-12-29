@@ -81,7 +81,7 @@ jest.mock("../src/auth", () => {
                   Unread: 0,
                 },
               ]
-            : path.startsWith("/events")
+            : path.startsWith("/events") || path === "/requests"
               ? []
               : { People: [], Next: "" },
   };

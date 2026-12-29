@@ -247,8 +247,8 @@ export function TabBar({
   at,
   on,
 }: {
-  // A count draws a badge.
-  tabs: { title: string; Icon: LucideIcon; count?: number }[];
+  // A count draws a badge. Unit names what it counts to screen readers.
+  tabs: { title: string; Icon: LucideIcon; count?: number; unit?: string }[];
   at: number;
   on: (i: number) => void;
 }) {
@@ -265,11 +265,11 @@ export function TabBar({
         boxShadow: "0 4 16 0 rgba(20, 14, 40, 0.12)",
       }}
     >
-      {tabs.map(({ title, Icon, count }, i) => (
+      {tabs.map(({ title, Icon, count, unit = "unread" }, i) => (
         <Press
           key={title}
           accessibilityRole="tab"
-          accessibilityLabel={count ? `${title}, ${count} unread` : title}
+          accessibilityLabel={count ? `${title}, ${count} ${unit}` : title}
           accessibilityState={{ selected: at === i }}
           onPress={() => on(i)}
           style={{
@@ -871,8 +871,8 @@ export function failure(e: any) {
         : "Please check your connection and try again.",
     );
 }
-export function confirm(title: string, fn: () => void) {
-  ask(title, undefined, [
+export function confirm(title: string, fn: () => void, detail?: string) {
+  ask(title, detail, [
     { text: "Cancel", style: "cancel" },
     { text: "Confirm", style: "destructive", onPress: fn },
   ]);

@@ -5,6 +5,7 @@ import Constants from "expo-constants";
 import * as Secure from "expo-secure-store";
 import * as Updates from "expo-updates";
 import {
+  Ban,
   Download,
   Eye,
   FileText,
@@ -17,6 +18,7 @@ import type { Request } from "./auth";
 import type { Event, Profile } from "./model";
 import { Push, unregister } from "./Push";
 import { SpotifyConnect } from "./Spotify";
+import { Blocked } from "./Safety";
 import { Bar, Group, Item, PageView, T, confirm, failure, useBack } from "./ui";
 
 export const legal = [
@@ -38,7 +40,8 @@ export function SettingsScreen({
   exit: () => void;
 }) {
   const [ready, set] = useState(Updates.useUpdates().isUpdatePending),
-    [busy, wait] = useState(false);
+    [busy, wait] = useState(false),
+    [blocked, list] = useState(false);
   useBack(() => {
     back();
     return true;
@@ -71,6 +74,7 @@ export function SettingsScreen({
     } while (before);
     await Share.share({ message: JSON.stringify({ me, events }) });
   }
+  if (blocked) return <Blocked request={request} back={() => list(false)} />;
   return (
     <PageView bar={<Bar title="Settings" note={"@" + me.Handle} back={back} />}>
       <Group title="Privacy">
@@ -91,6 +95,7 @@ export function SettingsScreen({
             )
           }
         />
+        <Item Icon={Ban} title="Blocked people" on={() => list(true)} />
       </Group>
       <SpotifyConnect me={me} request={request} update={update} />
       <Push request={request} />

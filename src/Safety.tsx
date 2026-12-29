@@ -1,7 +1,25 @@
 import React, { useState } from "react";
-import { View } from "react-native";
+import { ActivityIndicator, View } from "react-native";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { Ban, Flag } from "lucide-react-native";
-import { Btn, Dialog, Field, Group, Item, Row, T, actions } from "./ui";
+import {
+  Bar,
+  Btn,
+  Dialog,
+  Empty,
+  Field,
+  Group,
+  Item,
+  PageView,
+  Row,
+  T,
+  actions,
+  confirm,
+  failure,
+  useBack,
+  useColors,
+} from "./ui";
+import type { Request } from "./auth";
 import type { Profile } from "./model";
 
 const reasons = [
@@ -59,8 +77,8 @@ export function Safety({
         <T size={20}>{`Block ${p.Name}?`}</T>
         <T tone="muted">
           You won’t see each other or be able to message, and your chat
-          disappears for both of you. We don’t tell them. You can’t undo this in
-          the app yet.
+          disappears for both of you. We don’t tell them. You can unblock them
+          in Settings, but you’d have to connect again.
         </T>
         <View style={actions}>
           <Btn small on={close}>
@@ -104,5 +122,93 @@ export function Safety({
         </Btn>
       </View>
     </Dialog>
+  );
+}
+// Everyone this member has blocked, each with a way back.
+export function Blocked({
+  request,
+  back,
+}: {
+  request: Request;
+  back: () => void;
+}) {
+  const c = useColors(),
+    cache = useQueryClient();
+  const [busy, wait] = useState(false);
+  const list = useQuery({
+    queryKey: ["blocked"],
+    queryFn: () => request<Profile[]>("/blocked"),
+  });
+  useBack(() => {
+    back();
+    return true;
+  });
+  async function unblock(p: Profile) {
+    if (busy) return;
+    wait(true);
+    try {
+      await request("/action", "POST", { Peer: p.ID, Kind: "unblock" });
+      await cache.invalidateQueries({
+        predicate: (q) => q.queryKey[0] !== "me",
+      });
+    } catch (e) {
+      failure(e);
+    } finally {
+      wait(false);
+    }
+  }
+  return (
+    <PageView
+      bar={<Bar title="Blocked people" back={back} />}
+      refresh={() => list.refetch()}
+    >
+      {list.data?.map((p) => (
+        <View
+          key={p.ID}
+          style={{
+            flexDirection: "row",
+            alignItems: "center",
+            gap: 12,
+            padding: 16,
+            borderRadius: 20,
+            backgroundColor: c.panel,
+          }}
+        >
+          <View style={{ flex: 1, gap: 2 }}>
+            <T bold>{p.Name}</T>
+            <T size={14} tone="muted">
+              {"@" + p.Handle}
+            </T>
+          </View>
+          <Btn
+            small
+            disabled={busy}
+            label={"Unblock " + p.Name}
+            on={() =>
+              confirm(
+                `Unblock ${p.Name}?`,
+                () => void unblock(p),
+                "You can find each other again. To message, one of you has to ask to connect.",
+              )
+            }
+          >
+            Unblock
+          </Btn>
+        </View>
+      ))}
+      {list.isLoading ? (
+        <ActivityIndicator color={c.accent} />
+      ) : list.isError && !list.data ? (
+        <Btn on={() => void list.refetch()}>Retry loading</Btn>
+      ) : (
+        !list.data?.length && (
+          <Empty
+            Icon={Ban}
+            title="No one is blocked"
+            detail="Block someone from the menu on their profile."
+          />
+        )
+      )}
+    </PageView>
   );
 }

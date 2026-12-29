@@ -140,7 +140,8 @@ const dated = async (year, month, day) => {
   await tap(`Use ${day} ${month} ${year}`);
 };
 const shown = async (name) => screen.findByText(name, {}, { timeout: 5000 });
-const tab = async (name) => fireEvent.press(screen.getByRole("tab", { name }));
+const tab = async (name) =>
+  fireEvent.press(await screen.findByRole("tab", { name }));
 test("adult onboarding, pass, undo, incoming request, live session, report, block, sign out", async () => {
   const asked = jest
     .spyOn(require("../src/ask"), "ask")
@@ -198,8 +199,8 @@ test("adult onboarding, pass, undo, incoming request, live session, report, bloc
   await shown("Tala");
   await tab("Explore");
   fill("Search people and interests", "missing term");
-  await shown("No people here yet");
-  fill("Search people and interests", "West");
+  await shown("No one matches “missing term”");
+  fill("Search people and interests", "west");
   await screen.findByLabelText(/Tala · @qa01/);
   await tab("Discover");
   await shown("Tala");
@@ -219,7 +220,8 @@ test("adult onboarding, pass, undo, incoming request, live session, report, bloc
   await act(async () => {
     await send("connect");
   });
-  await tab("Connections");
+  // The request is marked on the tab before it is opened.
+  await tab("Connections, 1 new");
   fireEvent.press(await screen.findByLabelText(/Tala · Wants to connect/));
   await tap("Accept");
   await screen.findByLabelText(/Tala · Friends/);
@@ -303,6 +305,12 @@ test("adult onboarding, pass, undo, incoming request, live session, report, bloc
   expect(profiles.length).toBe(36);
   await tab("Profile");
   await icon("Settings");
+  await icon("Blocked people");
+  await icon("Unblock Tala");
+  await act(async () => asked.mock.calls.at(-1)[2][1].onPress());
+  await shown("No one is blocked");
+  expect(await account(mockPrimary)("/blocked")).toHaveLength(0);
+  await icon("Back");
   await icon("Show in discovery");
   await waitFor(
     async () => expect((await account(mockPrimary)("/me")).Visible).toBe(false),

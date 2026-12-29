@@ -14,6 +14,7 @@ import {
   QueryClientProvider,
   useQuery,
   useInfiniteQuery,
+  keepPreviousData,
   useQueryClient,
 } from "@tanstack/react-query";
 import * as Crypto from "expo-crypto";
@@ -54,13 +55,7 @@ import {
   useColors,
   failure,
 } from "./ui";
-import {
-  type Page,
-  type Profile,
-  type Event,
-  type Talk,
-  filterPeople,
-} from "./model";
+import type { Page, Profile, Event, Talk } from "./model";
 import { Editor } from "./Profile";
 import { PhotoManager } from "./PhotoEditor";
 import { WidgetScreen } from "./Widgets";
@@ -241,6 +236,7 @@ function Home({ session, exit }: { session: Session; exit: () => void }) {
       void cache.invalidateQueries({ queryKey: ["events"] });
       void cache.invalidateQueries({ queryKey: ["chats"] });
       void cache.invalidateQueries({ queryKey: ["people", "/connections?"] });
+      void cache.invalidateQueries({ queryKey: ["people", "/requests"] });
     }, 5000);
     const listener = AppState.addEventListener("change", (state) => {
       stop();
@@ -324,9 +320,16 @@ function Preview({ me, back }: { me: Profile; back: () => void }) {
     </PageView>
   );
 }
-function usePeople(request: Request, path: string, enabled: boolean) {
+function usePeople(
+  request: Request,
+  path: string,
+  enabled: boolean,
+  // Leaves the last results up while the next search loads.
+  keep = false,
+) {
   return useInfiniteQuery({
     enabled,
+    placeholderData: keep ? keepPreviousData : undefined,
     queryKey: ["people", path],
     initialPageParam: "",
     queryFn: ({ pageParam }) => request<Page>(path + "&after=" + pageParam),
@@ -355,6 +358,7 @@ function Tabs({
   const cache = useQueryClient(),
     c = useColors();
   const [query, search] = useState(""),
+    [term, look] = useState(""),
     [region, local] = useState(false),
     [undo, remember] = useState<Profile>(),
     // Profiles and chats opened over the tabs. Back closes the top one.
@@ -365,16 +369,29 @@ function Tabs({
   // Each screen only loads what it shows. The gateway allows 150 requests a
   // minute, and every message received asks for all of these again.
   const top = stack[stack.length - 1];
+  // Searches once typing pauses.
+  useEffect(() => {
+    const later = setTimeout(() => look(query.trim()), 350);
+    return () => clearTimeout(later);
+  }, [query]);
   const people = usePeople(
     request,
-    "/people?country=" + encodeURIComponent(region ? me.Country : ""),
+    "/people?country=" +
+      encodeURIComponent(region ? me.Country : "") +
+      (tab === 1 && term ? "&q=" + encodeURIComponent(term) : ""),
     !top && !alerts && tab < 2,
+    tab === 1,
   );
   const contacts = usePeople(
     request,
     "/connections?",
-    !top && (alerts || tab === 2),
+    !top && !alerts && tab === 2,
   );
+  const asking = useQuery({
+    enabled: !top,
+    queryKey: ["people", "/requests"],
+    queryFn: () => request<Profile[]>("/requests"),
+  });
   const inbox = useQuery({
     enabled: !top && alerts,
     queryKey: ["events"],
@@ -514,13 +531,30 @@ function Tabs({
       </PageView>
     );
   }
+  const requests =
+    asking.data ?? friends.filter((p) => p.Relation === "incoming");
+  // Requests sit above this list, so they are left out of it.
   const rows =
     tab === 1
-      ? filterPeople(users, query)
+      ? users
       : tab === 3
         ? talks.map((t) => t.Person)
-        : friends;
-  const requests = friends.filter((p) => p.Relation === "incoming");
+        : friends.filter((p) => p.Relation !== "incoming");
+  const searching =
+    tab === 1 && (query.trim() !== term || people.isPlaceholderData);
+  const asks = requests.map((p) => (
+    <PersonRow
+      key={p.ID}
+      p={p}
+      tab={2}
+      quick={{
+        text: "Accept",
+        disabled: busy,
+        on: () => choose(p, "connect"),
+      }}
+      on={() => open(p)}
+    />
+  ));
   // Messages have their own tab, so this is everything else friends did.
   const happened = (inbox.data ?? []).flatMap((e) => {
     const who = talks.find((t) => t.Person.ID === e.Sender)?.Person;
@@ -563,29 +597,21 @@ function Tabs({
             quick={
               tab !== 2
                 ? undefined
-                : p.Relation === "incoming"
-                  ? {
-                      text: "Accept",
-                      disabled: busy,
-                      on: () => choose(p, "connect"),
-                    }
-                  : p.Relation === "friends"
-                    ? { text: "Message", on: () => talk(p) }
-                    : undefined
+                : p.Relation === "friends"
+                  ? { text: "Message", on: () => talk(p) }
+                  : undefined
             }
             on={() => (tab === 3 ? talk(p) : open(p))}
           />
         )}
         refresh={() =>
           alerts
-            ? Promise.all([
-                inbox.refetch(),
-                contacts.refetch(),
-                chats.refetch(),
-              ])
+            ? Promise.all([inbox.refetch(), asking.refetch(), chats.refetch()])
             : tab === 4
               ? cache.refetchQueries({ queryKey: ["me"] })
-              : loading.refetch()
+              : tab === 2
+                ? Promise.all([contacts.refetch(), asking.refetch()])
+                : loading.refetch()
         }
         more={
           tab !== 3 && list.hasNextPage && !list.isFetching
@@ -595,9 +621,6 @@ function Tabs({
         footer={
           !listing || tab === 3 ? undefined : list.isFetchingNextPage ? (
             <ActivityIndicator color={c.accent} />
-          ) : tab === 1 && query && list.hasNextPage ? (
-            // A search that matches little never reaches the end by scrolling.
-            <Btn on={() => list.fetchNextPage()}>Search more people</Btn>
           ) : undefined
         }
       >
@@ -629,22 +652,10 @@ function Tabs({
         )}
         {alerts ? (
           <>
-            {requests.map((p) => (
-              <PersonRow
-                key={p.ID}
-                p={p}
-                tab={2}
-                quick={{
-                  text: "Accept",
-                  disabled: busy,
-                  on: () => choose(p, "connect"),
-                }}
-                on={() => open(p)}
-              />
-            ))}
+            {asks}
             {inbox.isError && !inbox.data ? (
               <Btn on={() => inbox.refetch()}>Retry activity</Btn>
-            ) : inbox.isLoading || contacts.isLoading ? (
+            ) : inbox.isLoading || asking.isLoading ? (
               <ActivityIndicator />
             ) : (
               !requests.length &&
@@ -684,7 +695,23 @@ function Tabs({
                 placeholder="Search people and interests"
                 value={query}
                 onChangeText={search}
+                maxLength={80}
               />
+            )}
+            {tab === 2 && !!asks.length && (
+              <View style={{ gap: 8 }}>
+                <T size={14} tone="muted" bold>
+                  Wants to connect
+                </T>
+                {asks}
+                {!!rows.length && (
+                  <View style={{ marginTop: 8 }}>
+                    <T size={14} tone="muted" bold>
+                      Everyone else
+                    </T>
+                  </View>
+                )}
+              </View>
             )}
             {loading.isLoading ? (
               <ActivityIndicator />
@@ -725,17 +752,23 @@ function Tabs({
               </>
             ) : (
               !rows.length &&
-              (tab === 1 ? (
+              (searching ? (
+                <ActivityIndicator color={c.accent} />
+              ) : tab === 1 ? (
                 <Empty
                   Icon={Search}
-                  title="No people here yet"
+                  title={
+                    term ? `No one matches “${term}”` : "No people here yet"
+                  }
                   detail={
-                    query
-                      ? "Try another artist, movie or name."
+                    term
+                      ? region
+                        ? "Try Worldwide, or another artist, movie or name."
+                        : "Try another artist, movie or name."
                       : "New people show up here as they join."
                   }
                 />
-              ) : (
+              ) : tab === 2 && requests.length ? null : (
                 <Empty
                   Icon={tab === 3 ? MessageCircle : Users}
                   title={tab === 3 ? "No chats yet" : "No people here yet"}
@@ -751,7 +784,8 @@ function Tabs({
         tabs={tabs.map((title, i) => ({
           title,
           Icon: icons[i],
-          count: i === 3 ? talks.reduce((n, t) => n + t.Unread, 0) : undefined,
+          ...(i === 2 && { count: requests.length, unit: "new" }),
+          ...(i === 3 && { count: talks.reduce((n, t) => n + t.Unread, 0) }),
         }))}
         at={tab}
         on={(i) => {

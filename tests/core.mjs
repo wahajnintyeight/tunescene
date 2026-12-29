@@ -5,7 +5,6 @@ import {
   adult,
   tags,
   roomState,
-  filterPeople,
   shift,
   cleanWidgets,
   suggestHandle,
@@ -66,12 +65,7 @@ test("age gate rejects invalid dates and underage profiles", () => {
     assert.equal(adult(d, now), false);
 });
 test("manual selection and search", () => {
-  const artists = tags(" A, B, A,, ");
-  assert.deepEqual(artists, ["A", "B"]);
-  assert.equal(
-    filterPeople([{ Name: "C", Handle: "ccc", Tags: { artists } }], "b").length,
-    1,
-  );
+  assert.deepEqual(tags(" A, B, A,, "), ["A", "B"]);
 });
 test("sessions only collect recommendations from the current room", () => {
   const v = roomState(
