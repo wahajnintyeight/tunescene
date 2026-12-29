@@ -415,8 +415,7 @@ export function Landing({
             </Btn>
             {__DEV__ && !configured && (
               <T size={13} tone="muted">
-                Development build: add the Firebase key and gateway to .env to
-                sign in.
+                Development build: add the gateway to .env to sign in.
               </T>
             )}
           </>

@@ -79,7 +79,6 @@ import { WidgetScreen } from "./Widgets";
 import { Me, type Screen } from "./Me";
 import { Landing } from "./Landing";
 import { EmailScreen } from "./EmailScreen";
-import { tokenClaims } from "./email";
 import { SettingsScreen } from "./Settings";
 import { RequestProvider } from "./images";
 import type { Draft } from "./media";
@@ -108,12 +107,7 @@ export default function App() {
     [busy, wait] = useState(true),
     [pending, sign] = useState(""),
     [retry, again] = useState(false),
-    [emailPage, showEmail] = useState(false),
-    [unconfirmed, setUnconfirmed] = useState<{
-      session: Session;
-      email: string;
-      sent: boolean;
-    }>();
+    [emailPage, showEmail] = useState(false);
   const cache = useMemo(
     () =>
       new QueryClient({
@@ -138,25 +132,7 @@ export default function App() {
         );
         return;
       }
-      const result = await (mode === "restore"
-        ? restore()
-        : login(mode === "apple"));
-      if (result && mode === "restore") {
-        const claims = tokenClaims(result);
-        if (
-          claims.firebase?.sign_in_provider === "password" &&
-          !claims.email_verified
-        ) {
-          setUnconfirmed({
-            session: result,
-            email: claims.email ?? "",
-            sent: false,
-          });
-          showEmail(true);
-          return;
-        }
-      }
-      set(result);
+      set(await (mode === "restore" ? restore() : login(mode === "apple")));
     } catch (e) {
       if (e === expired) await Secure.deleteItemAsync("social.refresh");
       else if (mode === "restore") again(true);
@@ -193,13 +169,8 @@ export default function App() {
             </QueryClientProvider>
           ) : emailPage ? (
             <EmailScreen
-              initial={unconfirmed}
-              back={() => {
-                setUnconfirmed(undefined);
-                showEmail(false);
-              }}
+              back={() => showEmail(false)}
               done={(s) => {
-                setUnconfirmed(undefined);
                 showEmail(false);
                 set(s);
               }}

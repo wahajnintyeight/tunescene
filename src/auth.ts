@@ -13,13 +13,15 @@ export const deviceQA =
   __DEV__ &&
   process.env.EXPO_PUBLIC_DEVICE_QA === "1" &&
   base === "http://127.0.0.1:56975";
-export const configured = Boolean(key && base.startsWith("https://"));
+export const configured = base.startsWith("https://");
 export const expoGo = String(Constants?.executionEnvironment) === "storeClient";
 export const googleAvailable = Boolean(
-  !expoGo && webClientId && (Platform.OS !== "ios" || iosClientId),
+  !expoGo && key && webClientId && (Platform.OS !== "ios" || iosClientId),
 );
-export const appleAvailable = Platform.OS === "ios" && !expoGo;
+export const appleAvailable = Boolean(key && Platform.OS === "ios" && !expoGo);
 const storage = "social.refresh";
+// A login from the API itself. It has no refresh token: using it renews it.
+const own = "social.login";
 export const expired = new Error("Session expired. Please sign in again.");
 async function exchange(url: string, body: string, json = false) {
   const res = await fetch(url + "?key=" + key, {
@@ -44,6 +46,7 @@ export class Session {
   until: number;
   pending?: Promise<string>;
   closed = false;
+  own = false;
   constructor(data: any) {
     this.token = data.idToken ?? data.id_token;
     this.uid = data.localId ?? data.user_id;
@@ -51,7 +54,7 @@ export class Session {
   }
   async get() {
     if (this.closed) throw expired;
-    if (Date.now() < this.until) return this.token;
+    if (this.own || Date.now() < this.until) return this.token;
     return (this.pending ??= restore(this)
       .then((s) => {
         if (!s || s.uid !== this.uid) throw expired;
@@ -67,8 +70,17 @@ export class Session {
     this.closed = true;
     await this.pending?.catch(() => {});
     if (deviceQA) return;
+    await Secure.deleteItemAsync(own);
     await Secure.deleteItemAsync(storage);
     await Secure.deleteItemAsync("social.device");
+    if (this.own) {
+      // Signed out here already. Telling the server can happen behind it.
+      void fetch(base + "/logout", {
+        method: "POST",
+        headers: { Authorization: "Bearer " + this.token },
+      }).catch(() => {});
+      return;
+    }
     if (googleAvailable) {
       try {
         const { GoogleSignin } = signInModule();
@@ -78,7 +90,7 @@ export class Session {
     }
   }
 }
-export async function persist(data: any, owner?: Session) {
+async function persist(data: any, owner?: Session) {
   const s = new Session(data);
   if (
     owner?.closed ||
@@ -91,7 +103,21 @@ export async function persist(data: any, owner?: Session) {
   await Secure.setItemAsync(storage, data.refreshToken ?? data.refresh_token);
   return s;
 }
+function ownSession(token: string, id: string) {
+  const s = new Session({ idToken: token, localId: "phoenix-" + id });
+  s.own = true;
+  return s;
+}
+export async function keep(token: string, id: string) {
+  await Secure.setItemAsync(own, JSON.stringify({ token, id }));
+  return ownSession(token, id);
+}
 export async function restore(owner?: Session) {
+  const saved = await Secure.getItemAsync(own);
+  if (saved) {
+    const { token, id } = JSON.parse(saved);
+    return ownSession(token, id);
+  }
   const token = await Secure.getItemAsync(storage);
   if (!token) return null;
   if (!configured)
@@ -117,7 +143,7 @@ export type Identity = { name?: string; photo?: string };
 // Asks Firebase for the name and Google photo of the signed-in account. Nothing
 // is stored, and a failure only means the setup form starts blank.
 export async function identity(s: Session): Promise<Identity> {
-  if (!configured || deviceQA) return {};
+  if (s.own || !configured || deviceQA) return {};
   const { users } = await exchange(
     "https://identitytoolkit.googleapis.com/v1/accounts:lookup",
     JSON.stringify({ idToken: await s.get() }),

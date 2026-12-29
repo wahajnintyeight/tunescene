@@ -1,138 +1,116 @@
-import { configured, expired, persist, restore, Session } from "./auth";
+import { base, keep, type Session } from "./auth";
 
-const key = process.env.EXPO_PUBLIC_FIREBASE_KEY;
-const endpoint = "https://identitytoolkit.googleapis.com/v1/accounts:";
-export function emailError(code: string) {
-  const c = code.split(" : ")[0];
-  if (c === "EMAIL_EXISTS")
-    return "That email is already in use. Try signing in or continue with Google.";
-  if (
-    [
-      "INVALID_LOGIN_CREDENTIALS",
-      "EMAIL_NOT_FOUND",
-      "INVALID_PASSWORD",
-    ].includes(c)
-  )
-    return "Email or password is incorrect.";
-  if (c === "INVALID_EMAIL") return "Enter a valid email address.";
-  if (c === "WEAK_PASSWORD")
-    return "Use a password with at least 8 characters.";
-  if (c === "TOO_MANY_ATTEMPTS_TRY_LATER")
-    return "Too many attempts. Please try again later.";
-  if (c === "USER_DISABLED") return "This account is disabled.";
-  if (["OPERATION_NOT_ALLOWED", "PASSWORD_LOGIN_DISABLED"].includes(c))
-    return "Email sign-in isn’t available yet.";
-  if (c === "NETWORK") return "Check your connection and try again.";
-  return "Something went wrong. Please try again.";
-}
+// The API's own accounts: create a session, register, then log in.
+const root = base.replace(/\/social$/, "");
+const patience = 18000;
+const codes = {
+  1001: "in",
+  1007: "session",
+  1013: "wrong",
+  1014: "weak",
+  1015: "registered",
+  1016: "taken",
+  1019: "wrong",
+  1096: "wait",
+  1097: "address",
+} as const;
+export type Refusal = (typeof codes)[keyof typeof codes] | "offline" | "other";
+const words: Partial<Record<Refusal, string>> = {
+  // The same words whether or not the account exists.
+  wrong: "Email or password is incorrect.",
+  weak: "Use 8 to 72 characters.",
+  taken: "That email already has an account. Try signing in.",
+  wait: "Too many attempts. Wait a minute and try again.",
+  address: "Enter a valid email address.",
+  offline: "Check your connection and try again.",
+};
 export class EmailError extends Error {
-  code: string;
-  constructor(code: string) {
-    super(emailError(code));
-    this.code = code.split(" : ")[0];
+  why: Refusal;
+  constructor(why: Refusal) {
+    super(words[why] ?? "Something went wrong. Please try again.");
+    this.why = why;
   }
 }
-// A slow network must end in an answer, not an endless spinner.
-const patience = 18000;
-async function call(action: string, body: object) {
-  if (!configured) throw Error("Email sign-in isn’t available yet.");
+async function call(
+  method: string,
+  path: string,
+  body?: object,
+  session?: string,
+): Promise<{ why: Refusal; result: any }> {
   const ctrl = new AbortController(),
     timer = setTimeout(() => ctrl.abort(), patience);
-  let res: Response, data: any;
   try {
-    res = await fetch(endpoint + action + "?key=" + key, {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify(body),
+    const res = await fetch(root + path, {
+      method,
+      headers: {
+        "Content-Type": "application/json",
+        "project-type": "tunescene",
+        ...(session && { sessionId: session }),
+      },
+      body: body && JSON.stringify(body),
       signal: ctrl.signal,
     });
-    data = await res.json();
+    if (!res.ok) return { why: "other", result: null };
+    const reply = await res.json();
+    return {
+      why: codes[reply.code as keyof typeof codes] ?? "other",
+      result: reply.result,
+    };
   } catch {
-    throw new EmailError("NETWORK");
+    throw new EmailError("offline");
   } finally {
     clearTimeout(timer);
   }
-  if (!res.ok) throw new EmailError(String(data?.error?.message ?? ""));
-  return data;
+}
+// Opened while the member types, so the press has less to wait for.
+let ready: { at: number; id: Promise<string> } | undefined;
+const fresh = 30 * 60000;
+export function openSession() {
+  if (ready && Date.now() - ready.at < fresh) return ready.id;
+  const mine = {
+    at: Date.now(),
+    id: call("PUT", "/createSession").then(({ why, result }) => {
+      if (why !== "session" || !result) throw new EmailError("other");
+      return result as string;
+    }),
+  };
+  ready = mine;
+  mine.id.catch(() => {
+    if (ready === mine) ready = undefined;
+  });
+  return mine.id;
 }
 export async function emailLogin(
-  email: string,
+  typed: string,
   password: string,
   create: boolean,
-) {
-  const data = await call(create ? "signUp" : "signInWithPassword", {
-    email: email.trim(),
-    password,
-    returnSecureToken: true,
-  });
-  const session = await persist(data);
+): Promise<Session> {
+  const email = typed.trim().toLowerCase();
+  const session = await openSession();
+  let taken = false;
   if (create) {
-    let sent = true;
-    try {
-      await resend(session);
-    } catch {
-      sent = false;
-    }
-    return { session, email: email.trim(), verified: false, sent };
+    const { why } = await call(
+      "POST",
+      "/register",
+      { email, name: "", password, confirmPassword: password },
+      session,
+    );
+    taken = why === "taken";
+    if (why !== "registered" && !taken) throw new EmailError(why);
   }
-  const user = await lookup(session);
-  // Confirmed a moment ago: the gateway only trusts a token that says so.
-  if (user.emailVerified && !tokenClaims(session).email_verified)
-    await refreshConfirmed(session);
-  return {
+  // An address that is taken may be this member's own, when the first reply got
+  // lost. The right password settles it.
+  const { why, result } = await call(
+    "POST",
+    "/login",
+    { email, password },
     session,
-    email: user.email || email.trim(),
-    verified: !!user.emailVerified,
-    sent: false,
-  };
-}
-export async function lookup(session: Session) {
-  const data = await call("lookup", { idToken: await session.get() }).catch(
-    (e) => {
-      if (
-        ["INVALID_ID_TOKEN", "USER_NOT_FOUND", "TOKEN_EXPIRED"].includes(e.code)
-      )
-        throw expired;
-      throw e;
-    },
   );
-  if (!data.users?.[0]) throw Error("Something went wrong. Please try again.");
-  return data.users[0];
-}
-export async function refreshConfirmed(session: Session) {
-  const next = await restore(session);
-  if (!next) throw expired;
-  session.token = next.token;
-  session.until = next.until;
-}
-export async function resend(session: Session) {
-  await call("sendOobCode", {
-    requestType: "VERIFY_EMAIL",
-    idToken: await session.get(),
-  });
-}
-export async function resetPassword(email: string) {
-  try {
-    await call("sendOobCode", {
-      requestType: "PASSWORD_RESET",
-      email: email.trim(),
-    });
-  } catch (e) {
-    if (!(e instanceof EmailError) || e.code !== "EMAIL_NOT_FOUND") throw e;
-  }
-}
-export function tokenClaims(session: Session): {
-  firebase?: { sign_in_provider?: string };
-  email_verified?: boolean;
-  email?: string;
-} {
-  try {
-    const part = session.token
-      .split(".")[1]
-      .replace(/-/g, "+")
-      .replace(/_/g, "/");
-    return JSON.parse(globalThis.atob(part));
-  } catch {
-    return {};
-  }
+  if (why !== "in" || !result?.token || !result.id)
+    throw new EmailError(
+      taken && why === "wrong" ? "taken" : why === "in" ? "other" : why,
+    );
+  // The next member to sign in here gets a session of their own.
+  ready = undefined;
+  return keep(result.token, result.id);
 }

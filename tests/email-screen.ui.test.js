@@ -1,14 +1,7 @@
-// The email pages against a stand-in Firebase that behaves like the real one.
-process.env.EXPO_PUBLIC_FIREBASE_KEY = "key";
-process.env.EXPO_PUBLIC_GATEWAY = "https://gateway.test";
+// The email page against a stand-in for the API's own accounts.
+process.env.EXPO_PUBLIC_GATEWAY = "https://api.test/v2/api/social";
 const React = require("react");
-const {
-  render,
-  fireEvent,
-  act,
-  waitFor,
-} = require("@testing-library/react-native");
-const { AppState, BackHandler } = require("react-native");
+const { render, fireEvent, act } = require("@testing-library/react-native");
 const mockStore = {};
 jest.mock("react-native-reanimated", () => require("./motion"));
 jest.mock(
@@ -22,53 +15,42 @@ jest.mock("expo-secure-store", () => ({
 }));
 jest.mock("expo-crypto", () => ({}));
 jest.mock("expo-apple-authentication", () => ({}));
-const { EmailScreen } = require("../src/EmailScreen");
-const { Session } = require("../src/auth");
+let EmailScreen, restore;
 const secret = " my secret pass ";
-let server, calls, listeners, backs;
-const count = (what) => calls.filter((x) => x.url.includes(what)).length;
+let codes, calls;
+const paths = () => calls.map((x) => x.path);
 beforeEach(() => {
   for (const k of Object.keys(mockStore)) delete mockStore[k];
   calls = [];
-  listeners = [];
-  backs = [];
-  server = { verified: false, fail: {} };
-  jest.spyOn(AppState, "addEventListener").mockImplementation((_, fn) => {
-    listeners.push(fn);
-    return { remove: () => listeners.splice(listeners.indexOf(fn), 1) };
+  // The session outlives the page, so each test starts the app afresh.
+  jest.isolateModules(() => {
+    jest.doMock("react", () => React);
+    ({ EmailScreen } = require("../src/EmailScreen"));
+    ({ restore } = require("../src/auth"));
   });
-  jest.spyOn(BackHandler, "addEventListener").mockImplementation((_, fn) => {
-    backs.unshift(fn);
-    return { remove: () => backs.splice(backs.indexOf(fn), 1) };
-  });
-  global.fetch = jest.fn(async (url, options) => {
-    calls.push({ url, body: options.body });
-    const hit = Object.keys(server.fail).find((k) => url.includes(k));
-    if (hit)
-      return {
-        ok: false,
-        status: 400,
-        json: async () => ({ error: { message: server.fail[hit] } }),
-      };
-    const body = url.includes("lookup")
-      ? { users: [{ email: "a@b.com", emailVerified: server.verified }] }
-      : url.includes("securetoken")
-        ? { user_id: "u", id_token: "fresh", refresh_token: "r2" }
-        : { localId: "u", idToken: "old", refreshToken: "r1" };
-    return { ok: true, status: 200, json: async () => body };
+  codes = { "/createSession": 1007, "/register": 1015, "/login": 1001 };
+  global.fetch = jest.fn(async (url, o) => {
+    const path = url.replace("https://api.test/v2/api", "");
+    calls.push({ path, ...o, body: o.body && JSON.parse(o.body) });
+    if (codes[path] === "down") throw TypeError("Network request failed");
+    const result =
+      path === "/createSession"
+        ? "s1"
+        : codes[path] === 1001
+          ? { token: "t1", id: "abc", user: {} }
+          : null;
+    return {
+      ok: true,
+      status: 200,
+      json: async () => ({ code: codes[path], message: "", result }),
+    };
   });
 });
-afterEach(() => {
-  jest.useRealTimers();
-  jest.restoreAllMocks();
-});
-function open(props) {
-  const done = jest.fn(),
-    back = jest.fn();
+function open() {
+  const done = jest.fn();
   return {
     done,
-    back,
-    ...render(React.createElement(EmailScreen, { done, back, ...props })),
+    ...render(React.createElement(EmailScreen, { done, back: () => {} })),
   };
 }
 const fill = (s, email = "a@b.com", password = secret) => {
@@ -76,37 +58,68 @@ const fill = (s, email = "a@b.com", password = secret) => {
   fireEvent.changeText(s.getByLabelText("Password"), password);
 };
 const enter = (s) => fireEvent(s.getByLabelText("Password"), "submitEditing");
-function waiting(sent = false) {
-  mockStore["social.refresh"] = "r1";
-  return {
-    initial: {
-      session: new Session({ localId: "u", idToken: "old" }),
-      email: "a@b.com",
-      sent,
-    },
-  };
-}
-const pass = (ms) => act(async () => jest.advanceTimersByTimeAsync(ms));
+const send = (s) => act(async () => enter(s));
 
-test("a new member confirms their email before anything reaches the gateway", async () => {
-  jest.useFakeTimers();
+test("joining opens a session, registers, then signs in", async () => {
   const s = open();
-  fill(s, " a@b.com ");
-  await act(async () => enter(s));
-  expect(s.getByText("Confirm your email")).toBeTruthy();
-  expect(s.getByText("Resend in 60s")).toBeTruthy();
-  expect(JSON.parse(calls[0].body)).toMatchObject({
+  fill(s, " A@b.com ");
+  await send(s);
+  expect(paths()).toEqual(["/createSession", "/register", "/login"]);
+  expect(calls[0].method).toBe("PUT");
+  expect(calls[1].headers).toMatchObject({
+    sessionId: "s1",
+    "project-type": "tunescene",
+  });
+  expect(calls[1].body).toMatchObject({
     email: "a@b.com",
     password: secret,
+    confirmPassword: secret,
   });
-  await pass(9000);
-  expect(s.done).not.toHaveBeenCalled();
-  server.verified = true;
-  await pass(4000);
-  expect(s.done).toHaveBeenCalledTimes(1);
-  expect(s.done.mock.calls[0][0].token).toBe("fresh");
-  expect(count("gateway.test")).toBe(0);
+  const session = s.done.mock.calls[0][0];
+  expect(await session.get()).toBe("t1");
   expect(JSON.stringify(mockStore)).not.toContain("secret");
+});
+test("a member stays signed in after a restart, until they sign out", async () => {
+  const s = open();
+  fill(s);
+  await send(s);
+  calls = [];
+  const again = await restore();
+  expect(await again.get()).toBe("t1");
+  expect(again.uid).toBe(s.done.mock.calls[0][0].uid);
+  // A phone with no connection still opens signed in.
+  expect(calls).toEqual([]);
+  await again.logout();
+  expect(paths()).toEqual(["/social/logout"]);
+  expect(calls[0].headers.Authorization).toBe("Bearer t1");
+  expect(mockStore).toEqual({});
+  expect(await restore()).toBeNull();
+});
+test("signing in skips registering and keeps the typed email", async () => {
+  const s = open();
+  fill(s);
+  fireEvent.press(s.getByLabelText("Sign in"));
+  expect(s.getByLabelText("Email").props.value).toBe("a@b.com");
+  await send(s);
+  expect(paths()).toEqual(["/createSession", "/login"]);
+  expect(s.done).toHaveBeenCalled();
+});
+test("the session opens while the member types, once", async () => {
+  const s = open();
+  await act(async () => {});
+  expect(paths()).toEqual(["/createSession"]);
+  fill(s);
+  await send(s);
+  expect(paths()).toEqual(["/createSession", "/register", "/login"]);
+});
+test("a session that failed to open is tried again", async () => {
+  codes["/createSession"] = "down";
+  const s = open();
+  await act(async () => {});
+  codes["/createSession"] = 1007;
+  fill(s);
+  await send(s);
+  expect(s.done).toHaveBeenCalled();
 });
 test("pressing twice sends once", async () => {
   const s = open();
@@ -115,9 +128,9 @@ test("pressing twice sends once", async () => {
     enter(s);
     enter(s);
   });
-  expect(count(":signUp")).toBe(1);
+  expect(paths().filter((x) => x === "/register")).toHaveLength(1);
 });
-test("problems wait for the press, then show and clear", async () => {
+test("problems wait for the press, then show and clear", () => {
   const s = open();
   fill(s, "nope", "short");
   expect(s.queryByText("Enter a valid email address.")).toBeNull();
@@ -127,113 +140,47 @@ test("problems wait for the press, then show and clear", async () => {
   expect(s.queryByText("Enter a valid email address.")).toBeNull();
   enter(s);
   expect(s.getByText("Use at least 8 characters.")).toBeTruthy();
-  expect(calls).toHaveLength(0);
+  expect(paths()).toEqual(["/createSession"]);
 });
-test("signing in keeps the typed email and enters a confirmed account", async () => {
-  server.verified = true;
+test("trying again after a lost reply signs in", async () => {
+  codes["/login"] = "down";
   const s = open();
   fill(s);
-  fireEvent.press(s.getByLabelText("Sign in"));
-  expect(s.getByLabelText("Email").props.value).toBe("a@b.com");
-  await act(async () => enter(s));
-  await waitFor(() => expect(s.done).toHaveBeenCalled());
-  expect(count(":signUp")).toBe(0);
-});
-test("a wrong password never says whether the account exists", async () => {
-  const shown = [];
-  for (const code of ["INVALID_PASSWORD", "EMAIL_NOT_FOUND"]) {
-    server.fail = { signInWithPassword: code };
-    const s = open();
-    fireEvent.press(s.getByLabelText("Sign in"));
-    fill(s);
-    await act(async () => enter(s));
-    shown.push(!!s.getByText("Email or password is incorrect."));
-    expect(s.queryByText(/my secret/)).toBeNull();
-    s.unmount();
-  }
-  expect(shown).toEqual([true, true]);
-});
-test("resetting a password answers the same for every address", async () => {
-  for (const fail of [{}, { sendOobCode: "EMAIL_NOT_FOUND" }]) {
-    server.fail = fail;
-    const s = open();
-    fireEvent.press(s.getByLabelText("Sign in"));
-    fill(s);
-    fireEvent.press(s.getByText("Forgot password?"));
-    expect(s.getByLabelText("Email").props.value).toBe("a@b.com");
-    await act(async () => fireEvent.press(s.getByText("Send link")));
-    expect(s.getByText(/If that address has an account/)).toBeTruthy();
-    act(() => void backs[0]());
-    expect(s.getByText("Welcome back")).toBeTruthy();
-    expect(s.back).not.toHaveBeenCalled();
-    s.unmount();
-  }
-});
-test("checks stop out of sight and resume on return", async () => {
-  jest.useFakeTimers();
-  const s = open(waiting());
-  await pass(4000);
-  expect(count("lookup")).toBe(1);
-  act(() => listeners.forEach((f) => f("background")));
-  await pass(60000);
-  expect(count("lookup")).toBe(1);
-  server.verified = true;
-  await act(async () => listeners.forEach((f) => f("active")));
-  await pass(500);
+  await send(s);
+  expect(s.getByText(/Check your connection/)).toBeTruthy();
+  codes = { ...codes, "/register": 1016, "/login": 1001 };
+  await send(s);
   expect(s.done).toHaveBeenCalledTimes(1);
 });
-test("a slow check is never doubled", async () => {
-  jest.useFakeTimers();
-  open(waiting());
-  let answer;
-  fetch.mockImplementation((url) => {
-    calls.push({ url });
-    return new Promise((r) => (answer = r));
-  });
-  await pass(16000);
-  expect(count("lookup")).toBe(1);
-  await act(async () =>
-    answer({ ok: true, json: async () => ({ users: [{}] }) }),
-  );
-  await pass(4000);
-  expect(count("lookup")).toBe(2);
-});
-test("says so when it is not confirmed yet, and stays quiet about failed checks", async () => {
-  jest.useFakeTimers();
-  const s = open(waiting());
-  server.fail = { lookup: "SOMETHING" };
-  await pass(4000);
-  expect(s.queryByText(/went wrong/)).toBeNull();
-  server.fail = {};
-  await act(async () => fireEvent.press(s.getByText("I’ve confirmed")));
-  expect(s.getByText(/Not confirmed yet/)).toBeTruthy();
-});
-test("resending waits a minute", async () => {
-  jest.useFakeTimers();
-  const s = open(waiting());
-  await act(async () => fireEvent.press(s.getByText("Resend")));
-  expect(count("sendOobCode")).toBe(1);
-  fireEvent.press(s.getByText("Resend in 60s"));
-  expect(count("sendOobCode")).toBe(1);
-  await pass(1000);
-  expect(s.getByText("Resend in 59s")).toBeTruthy();
-  for (let i = 0; i < 60; i++) await pass(1000);
-  expect(s.getByText("Resend")).toBeTruthy();
-});
-test("a different email signs out and stops asking", async () => {
-  jest.useFakeTimers();
-  const s = open(waiting());
-  await act(async () => fireEvent.press(s.getByText("Use a different email")));
-  expect(s.getByText("Create your account")).toBeTruthy();
-  expect(mockStore["social.refresh"]).toBeUndefined();
-  await pass(20000);
-  expect(count("lookup")).toBe(0);
+test.each([
+  [
+    "/register",
+    { "/register": 1016, "/login": 1013 },
+    /already has an account/,
+  ],
+  ["/register", { "/register": 1014 }, /8 to 72/],
+  ["/register", { "/register": 1097 }, /valid email/],
+  ["/register", { "/register": 1096 }, /Too many attempts/],
+  ["/register", { "/register": 1002 }, /Something went wrong/],
+  ["/login", { "/login": 1002 }, /Something went wrong/],
+  ["session", { "/createSession": 1008 }, /Something went wrong/],
+])("explains a refusal from %s (%j)", async (_, change, words) => {
+  codes = { ...codes, ...change };
+  const s = open();
+  fill(s);
+  await send(s);
+  expect(s.getByText(words)).toBeTruthy();
   expect(s.done).not.toHaveBeenCalled();
+  expect(mockStore).toEqual({});
 });
-test("an account that has gone returns to the form", async () => {
-  jest.useFakeTimers();
-  const s = open(waiting());
-  server.fail = { lookup: "USER_NOT_FOUND" };
-  await pass(4000);
-  expect(s.getByText("Create your account")).toBeTruthy();
+test("a wrong password never says whether the account exists", async () => {
+  for (const code of [1013, 1019]) {
+    codes["/login"] = code;
+    const s = open();
+    fireEvent.press(s.getByLabelText("Sign in"));
+    fill(s);
+    await send(s);
+    expect(s.getByText("Email or password is incorrect.")).toBeTruthy();
+    s.unmount();
+  }
 });
