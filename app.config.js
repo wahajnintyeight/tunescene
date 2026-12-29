@@ -54,15 +54,6 @@ module.exports = {
         microphonePermission: false,
       },
     ],
-    // Playback only. The app never records.
-    [
-      "expo-audio",
-      {
-        microphonePermission: false,
-        recordAudioAndroid: false,
-        enableBackgroundPlayback: true,
-      },
-    ],
     [
       "expo-camera",
       {

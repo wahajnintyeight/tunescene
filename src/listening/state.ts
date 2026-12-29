@@ -130,16 +130,6 @@ export function useListening(
       }),
     )!;
   };
-  // Called while there is sound. In the background timers stop, so this keeps
-  // the room informed and brings the next song.
-  const asked = useRef(0);
-  const beat = useCallback(() => {
-    if (AppState.currentState === "active" || Date.now() - asked.current < 5000)
-      return;
-    asked.current = Date.now();
-    void query.refetch();
-  }, [query.refetch]);
-
   const current = room?.Queue.find((e) => e.ID === room.Current);
   const latest = useRef({ room, current });
   latest.current = { room, current };
@@ -165,7 +155,6 @@ export function useListening(
     leave,
     invite,
     mark,
-    beat,
     busy: pending > 0,
     hosting: room?.Host === me,
     joined: !!mine && mine.State !== "invited",

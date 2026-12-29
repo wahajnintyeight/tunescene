@@ -5,12 +5,10 @@ import { Headphones } from "lucide-react-native";
 import { Press } from "../motion";
 import { Text } from "../text";
 import { useColors } from "../ui";
-import { credits, soundOnly } from "./api";
-import { Art } from "./Browse";
+import { credits } from "./api";
 import type { Groove } from "./groove";
 import { Cheer } from "./Moments";
 import { Player, type Trouble } from "./Player";
-import { Sound } from "./Sound";
 import type { Listening } from "./state";
 import { Bars, warm } from "./Vibe";
 
@@ -22,14 +20,12 @@ function Awake() {
 
 // Where the music lives. It stays mounted while the member moves around the
 // app, so nothing they open stops the song. YouTube's video has to stay in
-// sight, so away from the room it becomes a small one at the top. Songs from
-// Audius need no picture and get a slim bar.
+// sight, so away from the room it becomes a small one at the top.
 export function Stage({
   live,
   full,
   groove,
   passing,
-  nudge,
   open,
   say,
   onTrouble,
@@ -41,16 +37,14 @@ export function Stage({
   groove: Groove;
   // What the song is passing, if anything.
   passing: string;
-  nudge: number;
   open: () => void;
   say: (Entry: string, Position: number, Body: string) => Promise<boolean>;
   onTrouble: (trouble: Trouble | undefined) => void;
   onHeld: (held: "" | "paused" | "tap") => void;
 }) {
   const c = useColors();
-  const { room, current, target, command, beat } = live;
+  const { room, current, target, command } = live;
   const track = current?.Track;
-  const video = !!track && !soundOnly(track);
   const shared = room &&
     current && {
       entry: current.ID,
@@ -79,25 +73,16 @@ export function Stage({
             }
       }
     >
-      {video && shared && (
+      {track && shared && (
         <>
           <Awake />
           <Player key="video" {...shared} video={track.ID} small={!full} />
         </>
       )}
-      {track && !video && shared && (
-        <Sound
-          key="sound"
-          {...shared}
-          track={track}
-          nudge={nudge}
-          onBeat={beat}
-        />
-      )}
       {!full && (
         <View
           style={
-            video
+            track
               ? { flex: 1, padding: 12, justifyContent: "space-between" }
               : {
                   flex: 1,
@@ -113,28 +98,23 @@ export function Stage({
             accessibilityLabel="Return to the listening room"
             onPress={open}
             style={{
-              flex: video ? undefined : 1,
+              flex: track ? undefined : 1,
               minHeight: 48,
               flexDirection: "row",
               alignItems: "center",
               gap: 10,
             }}
           >
-            {!video &&
-              (track ? (
-                <Art uri={track.Artwork} size={42} />
-              ) : (
-                <Headphones size={20} color={c.accent} />
-              ))}
+            {!track && <Headphones size={20} color={c.accent} />}
             <View style={{ flex: 1, gap: 2 }}>
               <Text
-                numberOfLines={video ? 2 : 1}
+                numberOfLines={track ? 2 : 1}
                 style={{ fontSize: 15, fontWeight: "700", color: c.ink }}
               >
                 {track?.Title ?? "Listening room"}
               </Text>
               <Text
-                numberOfLines={video ? 2 : 1}
+                numberOfLines={track ? 2 : 1}
                 style={{
                   fontSize: 13,
                   color: passing ? c.accent : c.muted,
@@ -144,11 +124,8 @@ export function Stage({
                   (track ? credits(track) : "Tap to choose some music")}
               </Text>
             </View>
-            {!video && track && (
-              <Bars groove={groove} count={5} height={20} width={3} gap={3} />
-            )}
           </Press>
-          {video && <Bars groove={groove} count={14} height={26} />}
+          {track && <Bars groove={groove} count={14} height={26} />}
           {track && (
             <View
               style={{
@@ -157,12 +134,8 @@ export function Stage({
               }}
             >
               <Cheer e="🔥" on={() => cheer("🔥")} />
-              {video && (
-                <>
-                  <Cheer e="❤️" on={() => cheer("❤️")} />
-                  <Cheer e="😮" on={() => cheer("😮")} />
-                </>
-              )}
+              <Cheer e="❤️" on={() => cheer("❤️")} />
+              <Cheer e="😮" on={() => cheer("😮")} />
             </View>
           )}
         </View>

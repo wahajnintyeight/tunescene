@@ -4,7 +4,7 @@ import type { RoomClock } from "./sync";
 
 export type Credit = { ID: string; Name: string };
 export type Music = {
-  // A song's ID is its YouTube video ID, or its Audius ID after "audius:".
+  // A song's ID is its YouTube video ID.
   ID: string;
   Type: "song" | "album" | "artist";
   Title: string;
@@ -19,12 +19,6 @@ export type Music = {
   Number: number;
   Playable: boolean;
   Version: string;
-  // Not sent by older gateways. "audius", or empty for YouTube.
-  Source?: string;
-  // Its page at the source.
-  Link?: string;
-  // Beats a minute, 0 when unknown.
-  BPM?: number;
 };
 export type Found = { Items: Music[]; More: boolean };
 export type Album = {
@@ -71,7 +65,7 @@ export type Order =
   | { Command: "move"; Entry: string; To: number }
   | { Command: "add"; Track: string }
   | { Command: "add"; Album: string };
-export const kinds = ["songs", "albums", "artists", "indie"] as const;
+export const kinds = ["songs", "albums", "artists"] as const;
 export type Kind = (typeof kinds)[number];
 
 export const search = (request: Request, q: string, kind: Kind, limit = 20) =>
@@ -92,16 +86,6 @@ export function length(seconds: number) {
   return h
     ? `${h}:${two(Math.floor(s / 60) % 60)}:${two(s % 60)}`
     : `${Math.floor(s / 60)}:${two(s % 60)}`;
-}
-
-const audius = /^audius:([A-Za-z0-9]{1,20})$/;
-// Songs the app plays itself, without a video.
-export const soundOnly = (m: Music) => audius.test(m.ID);
-// Straight from Audius, whose licence lets music players stream it.
-export function stream(id: string) {
-  const [, own] = audius.exec(id) ?? [];
-  if (!own) throw Error("Not an Audius ID");
-  return `https://api.audius.co/v1/tracks/${own}/stream?app_name=Tunescene`;
 }
 
 export const statusOf = (e: unknown) =>

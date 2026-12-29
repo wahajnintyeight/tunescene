@@ -4,8 +4,7 @@ import Animated, { useAnimatedStyle } from "react-native-reanimated";
 import Svg, { Circle, Defs, RadialGradient, Stop } from "react-native-svg";
 import type { Profile } from "../model";
 import { Avatar } from "../People";
-import { Art } from "./Browse";
-import { barAt, type Groove } from "./groove";
+import { barAt, bpm, type Groove } from "./groove";
 
 // The lamp-lit colours of a room with music on.
 export const warm = ["#FFB067", "#FF7A6B", "#E86BA0", "#B46CFF"];
@@ -108,9 +107,9 @@ function BarLine({
   // Grows from the bottom only, not from the middle.
   up?: boolean;
 }) {
-  const { at, live, bpm } = groove;
+  const { at, live } = groove;
   const moved = useAnimatedStyle(() => ({
-    transform: [{ scaleY: 0.12 + 0.88 * live.value * barAt(at.value, bpm, i) }],
+    transform: [{ scaleY: 0.12 + 0.88 * live.value * barAt(at.value, i) }],
   }));
   return (
     <Animated.View
@@ -175,103 +174,6 @@ export function Bars({
   );
 }
 
-const spokes = 40;
-// A record with the cover in the middle and the beat all round it.
-export function Deck({
-  uri,
-  size,
-  groove,
-}: {
-  uri: string;
-  size: number;
-  groove: Groove;
-}) {
-  const { at, kick } = groove;
-  const spin = useAnimatedStyle(() => ({
-    transform: [{ rotate: `${(at.value * 24) % 360}deg` }],
-  }));
-  const pulse = useAnimatedStyle(() => ({
-    transform: [{ scale: 1 + 0.035 * kick.value }],
-  }));
-  const disc = size * 0.74;
-  const reach = size * 0.11;
-  return (
-    <View
-      pointerEvents="none"
-      importantForAccessibility="no-hide-descendants"
-      accessibilityElementsHidden
-      style={{
-        width: size,
-        height: size,
-        alignItems: "center",
-        justifyContent: "center",
-      }}
-    >
-      {Array.from({ length: spokes }, (_, i) => (
-        <View
-          key={i}
-          style={{
-            position: "absolute",
-            width: 4,
-            height: size,
-            transform: [{ rotate: `${(i * 360) / spokes}deg` }],
-          }}
-        >
-          <BarLine
-            up
-            i={i}
-            groove={groove}
-            width={4}
-            height={reach}
-            color={warm[Math.floor((i / spokes) * warm.length)]}
-          />
-        </View>
-      ))}
-      <Animated.View style={pulse}>
-        <Animated.View
-          style={[
-            {
-              width: disc,
-              height: disc,
-              borderRadius: disc / 2,
-              backgroundColor: "#15110F",
-              alignItems: "center",
-              justifyContent: "center",
-            },
-            spin,
-          ]}
-        >
-          {[0.94, 0.84, 0.74].map((r) => (
-            <View
-              key={r}
-              style={{
-                position: "absolute",
-                width: disc * r,
-                height: disc * r,
-                borderRadius: disc,
-                borderWidth: 1,
-                borderColor: "#3A2E28",
-              }}
-            />
-          ))}
-          <Art uri={uri} size={disc * 0.62} round />
-          <View
-            style={{
-              position: "absolute",
-              width: 12,
-              height: 12,
-              borderRadius: 6,
-              backgroundColor: "#15110F",
-              borderWidth: 2,
-              borderColor: warm[0],
-            }}
-          />
-        </Animated.View>
-      </Animated.View>
-    </View>
-  );
-}
-
 // Someone in the room, nodding along while they are here.
 export function Nod({
   p,
@@ -284,7 +186,7 @@ export function Nod({
   i: number;
   groove: Groove;
 }) {
-  const { at, live, bpm } = groove;
+  const { at, live } = groove;
   const moved = useAnimatedStyle(() => {
     // Half a beat apart, as people are.
     const beat = (at.value * bpm) / 60 + i * 0.5;

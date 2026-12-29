@@ -14,12 +14,6 @@ Python catalogue service, one on the app. Change it only through the lead.
   no lock-screen playback: YouTube's rules forbid them. The room stops playing
   on a phone whose app is hidden and catches up when it returns. Away from the
   room, but inside the app, the video stays at the top at 200x200.
-- **Audius** is the second source. Its Open Music License lets music players
-  stream full songs, so these use the app's own player (`expo-audio`), with no
-  video, and carry on in other apps and with the screen off. Credit the artist,
-  link the song, name the licence, offer Audius's terms and privacy policy, and
-  never store the audio. Songs that are gated, limited to certain apps, or
-  marked all rights reserved or non-commercial are left out.
 - `ytmusicapi` is unofficial. It sits behind a provider interface in Python and
   in Go so it can be replaced without touching rooms or the app.
 - The yt-dlp code elsewhere in the gateway repo must not be used for this.
@@ -38,7 +32,6 @@ rest of the gateway.
 
 - `GET /music/search?q=&type=songs|albums|artists&limit=20` (max 40)
   -> `{Items: Music[], More: bool}`. Ask again with a larger limit for more.
-  `type=indie` searches Audius, or lists what is popular there when `q` is empty.
 - `GET /music/albums/{id}` -> `{ID, Title, Artists, Artwork, Year, Tracks: Music[]}`
 - `GET /music/artists/{id}` -> `{ID, Name, Artwork, About, Songs: Music[],
 Albums: Music[], Singles: Music[], Partial: bool}`. Partial is true when the
@@ -46,10 +39,9 @@ Albums: Music[], Singles: Music[], Partial: bool}`. Partial is true when the
 
 `Music = {ID, Type: "song"|"album"|"artist", Title, Artists: [{ID, Name}],
 Album: {ID, Name}|null, Artwork, Duration (seconds, 0 if unknown), Year,
-Explicit, Disc, Number, Playable: bool, Version: ""|"live"|"remix"|"cover"|...,
-Source: ""|"audius", Link, BPM: beats a minute, 0 if unknown}`
+Explicit, Disc, Number, Playable: bool, Version: ""|"live"|"remix"|"cover"|...}`
 
-A song's ID is its YouTube video ID, or `audius:` and its Audius ID.
+A song's ID is its YouTube video ID.
 `Playable: false` items are shown but cannot be queued. 502 means the provider failed, 429 means slow down.
 
 ## Gateway: rooms

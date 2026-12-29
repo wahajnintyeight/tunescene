@@ -50,7 +50,6 @@ export function ListeningProvider({
   const [view, turn] = useState<RoomView>("room");
   const [trouble, onTrouble] = useState<Trouble>();
   const [held, onHeld] = useState<"" | "paused" | "tap">("");
-  const [nudge, push] = useState(0);
   const [problem, complain] = useState("");
   const [leaving, wait] = useState(false);
   // Where the page below the player begins, for the keyboard.
@@ -148,7 +147,6 @@ export function ListeningProvider({
   const groove = useGroove(
     live.target,
     inside && live.room?.Status === "playing",
-    live.current?.Track.BPM,
   );
   const passing = usePassing(
     live.room?.Moments ?? none,
@@ -205,7 +203,6 @@ export function ListeningProvider({
             full={full}
             groove={groove}
             passing={passing[passing.length - 1]?.Body ?? ""}
-            nudge={nudge}
             open={() => {
               ask(undefined);
               show(true);
@@ -275,7 +272,6 @@ export function ListeningProvider({
                     say={say}
                     trouble={trouble}
                     held={held}
-                    rejoin={() => push((n) => n + 1)}
                     failed={problem}
                     fail={complain}
                     leaving={leaving}

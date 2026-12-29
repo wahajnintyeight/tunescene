@@ -3,10 +3,7 @@ import {
   ActivityIndicator,
   FlatList,
   KeyboardAvoidingView,
-  Linking,
-  Pressable,
   View,
-  useWindowDimensions,
 } from "react-native";
 import { useQuery } from "@tanstack/react-query";
 import {
@@ -24,14 +21,14 @@ import { arrive } from "../motion";
 import { Avatar } from "../People";
 import { Text } from "../text";
 import { Bar, Btn, Empty, T, useBack, useColors } from "../ui";
-import { credits, explain, soundOnly, type Moment, type Order } from "./api";
+import { credits, explain, type Moment, type Order } from "./api";
 import { Browse } from "./Browse";
 import type { Groove } from "./groove";
 import { Passing, Said, Say } from "./Moments";
 import type { Trouble } from "./Player";
 import { Progress, Queued, Round } from "./RoomParts";
 import type { Listening } from "./state";
-import { Bars, Deck, Nod } from "./Vibe";
+import { Bars, Nod } from "./Vibe";
 
 const most = 10;
 export type RoomView = "room" | "add" | "invite";
@@ -50,7 +47,6 @@ export function RoomScreen({
   say,
   trouble,
   held,
-  rejoin,
   failed,
   fail,
   leaving,
@@ -66,15 +62,12 @@ export function RoomScreen({
   say: (Entry: string, Position: number, Body: string) => Promise<boolean>;
   trouble?: Trouble;
   held: "" | "paused" | "tap";
-  // Back to where the room is, after pausing on this phone only.
-  rejoin: () => void;
   failed: string;
   fail: (text: string) => void;
   leaving: boolean;
 }) {
   const c = useColors();
   const lift = useContext(Lift);
-  const { width } = useWindowDimensions();
   const { room, current, hosting, target, command } = live;
   const [open, expand] = useState("");
   const alive = useRef(true);
@@ -129,7 +122,6 @@ export function RoomScreen({
         : "Nobody else is here";
   const playing = room.Status === "playing";
   const track = current?.Track;
-  const sound = !!track && soundOnly(track);
   const moments = room.Moments ?? [];
   const note = live.offline
     ? "Reconnecting… The room may have moved on."
@@ -138,9 +130,7 @@ export function RoomScreen({
       : playing && held === "tap"
         ? "Press play in the video to join in."
         : playing && held === "paused"
-          ? sound
-            ? "Paused on your phone only."
-            : "Paused on your phone only. Press play in the video to catch up."
+          ? "Paused on your phone only. Press play in the video to catch up."
           : "";
   return (
     <Animated.View entering={arrive.push} style={{ flex: 1 }}>
@@ -172,20 +162,12 @@ export function RoomScreen({
             ) : (
               !failed &&
               !trouble &&
+              hosting &&
               playing &&
               held === "paused" && (
-                <>
-                  {sound && (
-                    <Btn small primary on={rejoin}>
-                      Catch up
-                    </Btn>
-                  )}
-                  {hosting && (
-                    <Btn small on={() => order({ Command: "pause" })}>
-                      Pause for everyone
-                    </Btn>
-                  )}
-                </>
+                <Btn small on={() => order({ Command: "pause" })}>
+                  Pause for everyone
+                </Btn>
               )
             )}
           </View>
@@ -253,21 +235,13 @@ export function RoomScreen({
                 {track && (
                   <View style={{ gap: 6 }}>
                     <View style={{ alignItems: "center" }}>
-                      {sound ? (
-                        <Deck
-                          uri={track.Artwork}
-                          size={Math.min(270, width * 0.68)}
-                          groove={groove}
-                        />
-                      ) : (
-                        <Bars
-                          groove={groove}
-                          count={26}
-                          height={44}
-                          width={5}
-                          gap={6}
-                        />
-                      )}
+                      <Bars
+                        groove={groove}
+                        count={26}
+                        height={44}
+                        width={5}
+                        gap={6}
+                      />
                     </View>
                     {/* Room for one is kept, so the page stays still. */}
                     <View style={{ minHeight: 38, justifyContent: "center" }}>
@@ -294,26 +268,6 @@ export function RoomScreen({
                     >
                       {credits(track)}
                     </Text>
-                    {sound &&
-                      !!track.Link?.startsWith("https://audius.co/") && (
-                        <Pressable
-                          accessibilityRole="link"
-                          hitSlop={12}
-                          onPress={() =>
-                            void Linking.openURL(track.Link!).catch(() => {})
-                          }
-                        >
-                          <Text
-                            style={{
-                              fontSize: 12,
-                              color: c.accent,
-                              textAlign: "center",
-                            }}
-                          >
-                            On Audius · Open Music License
-                          </Text>
-                        </Pressable>
-                      )}
                     <Progress
                       target={target}
                       total={track.Duration}

@@ -4,7 +4,7 @@ import { MoreHorizontal, type LucideIcon } from "lucide-react-native";
 import { Press } from "../motion";
 import { Text } from "../text";
 import { Btn, Row, T, useColors } from "../ui";
-import { credits, length, soundOnly, type Entry, type Order } from "./api";
+import { credits, length, type Entry, type Order } from "./api";
 import { Art } from "./Browse";
 import { warm } from "./Vibe";
 
@@ -175,12 +175,7 @@ export function Queued({
 }) {
   const c = useColors();
   const { Track: m, ID: id } = entry;
-  const about = [
-    credits(m),
-    m.Duration ? length(m.Duration) : "",
-    soundOnly(m) && "Audius",
-    by,
-  ]
+  const about = [credits(m), m.Duration ? length(m.Duration) : "", by]
     .filter(Boolean)
     .join(" · ");
   return (

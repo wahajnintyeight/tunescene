@@ -7,19 +7,19 @@ import {
   type SharedValue,
 } from "react-native-reanimated";
 
-// Songs whose tempo nobody told us get a calm one.
-export const calm = 92;
+// Nobody tells us a song's tempo, so all get a calm one.
+export const bpm = 92;
 
 // How hard the beat hits at this point of the song: 1 on it, fading after.
-export function kickAt(seconds: number, bpm: number) {
+export function kickAt(seconds: number) {
   "worklet";
   const beat = (Math.max(0, seconds) * bpm) / 60;
   return Math.exp(-4 * (beat - Math.floor(beat)));
 }
 // The height of one bar, between 0 and 1. It rises with the beat and drifts in
-// between. It follows the room's clock, not the sound itself, which neither
-// player lets an app listen to.
-export function barAt(seconds: number, bpm: number, i: number) {
+// between. It follows the room's clock, not the sound itself, which the
+// player does not let an app listen to.
+export function barAt(seconds: number, i: number) {
   "worklet";
   const beat = (Math.max(0, seconds) * bpm) / 60;
   const drift =
@@ -28,7 +28,7 @@ export function barAt(seconds: number, bpm: number, i: number) {
   const lean = 0.35 + 0.3 * Math.abs(Math.sin(i * 1.3));
   return Math.min(
     1,
-    0.18 + 0.27 * (drift + 1) * 0.8 + lean * kickAt(seconds, bpm) * 0.6,
+    0.18 + 0.27 * (drift + 1) * 0.8 + lean * kickAt(seconds) * 0.6,
   );
 }
 
@@ -38,15 +38,9 @@ export type Groove = {
   kick: SharedValue<number>;
   // 0 at rest, 1 while playing.
   live: SharedValue<number>;
-  bpm: number;
 };
 // Everything on screen moves by this, so two phones in a room move together.
-export function useGroove(
-  target: () => number,
-  playing: boolean,
-  tempo: number | undefined,
-): Groove {
-  const bpm = tempo || calm;
+export function useGroove(target: () => number, playing: boolean): Groove {
   const still = useReducedMotion();
   const at = useSharedValue(target()),
     kick = useSharedValue(0),
@@ -56,7 +50,7 @@ export function useGroove(
   const moving = playing && !still;
   const frame = useFrameCallback(() => {
     at.value = (Date.now() - start.value) / 1000;
-    kick.value = kickAt(at.value, bpm) * live.value;
+    kick.value = kickAt(at.value) * live.value;
   }, false);
   useEffect(() => {
     live.value = withTiming(moving ? 1 : 0, { duration: 500 });
@@ -72,6 +66,6 @@ export function useGroove(
     frame.setActive(true);
     const timer = setInterval(line, 1000);
     return () => clearInterval(timer);
-  }, [moving, target, bpm]);
-  return { at, kick, live, bpm };
+  }, [moving, target]);
+  return { at, kick, live };
 }
