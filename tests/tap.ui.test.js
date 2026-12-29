@@ -43,6 +43,7 @@ jest.mock("expo-secure-store", () => ({
 let mockTap;
 jest.mock("expo-notifications", () => ({
   AndroidImportance: { DEFAULT: 3 },
+  setNotificationHandler: () => {},
   setNotificationChannelAsync: async () => {},
   addNotificationResponseReceivedListener: (fn) => {
     mockTap = fn;

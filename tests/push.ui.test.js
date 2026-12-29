@@ -24,6 +24,7 @@ jest.mock("expo-secure-store", () => ({
 }));
 const mockNotifications = {
   AndroidImportance: { DEFAULT: 3 },
+  setNotificationHandler: jest.fn(),
   setNotificationChannelAsync: jest.fn(async () => {}),
   requestPermissionsAsync: jest.fn(),
   getPermissionsAsync: jest.fn(),
@@ -118,6 +119,12 @@ test("reports the tap that started the app and later ones, once each", async () 
   act(() => onTap({ notification: { request: { content: { data } } } }));
   expect(tapped).toHaveBeenCalledTimes(2);
   expect(tapped).toHaveBeenLastCalledWith(data);
+});
+test("shows no alerts while the app is open", async () => {
+  await start();
+  expect(mockNotifications.setNotificationHandler).toHaveBeenLastCalledWith(
+    null,
+  );
 });
 test("does nothing before there is a profile", async () => {
   await start({ ready: false });

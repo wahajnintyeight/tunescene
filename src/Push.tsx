@@ -19,6 +19,9 @@ export const pushBuilt = () =>
 // Loaded only when used, because Expo Go on Android cannot import it.
 async function load() {
   const Notifications: typeof import("expo-notifications") = require("expo-notifications");
+  // Importing it turns alerts on inside the open app, where screens update by
+  // themselves.
+  Notifications.setNotificationHandler(null);
   // Android 13 only asks for permission once a channel exists.
   if (Platform.OS === "android")
     await Notifications.setNotificationChannelAsync("activity", {
