@@ -17,7 +17,10 @@
 - Profile tab with photo strip, taste chips, widgets, a link to edit each part and a preview. Settings is a separate screen with privacy, music, notifications, data and account groups. Existing members can open any part of the editor and save from it.
 - Mutual requests, persisted messaging, read events, discovery invitations, reactions, shared recommendations and live refresh on a single gateway.
 - Reports, blocking, social profile deletion, export of profile and sent events, activity view, optional push queue and manual update UI.
-- Push in the app: one-time opt-in, registration kept current, a Settings switch, and a tap opens the activity list. Delivery to a phone is not yet verified.
+- Push in the app: one-time opt-in, registration kept current, a Settings switch, and a tap opens the chat it is about, or the activity list for a request.
+- Messages appear at once and send in the background, in order, with a retry that cannot send twice. Unsent messages and drafts survive leaving a chat but not closing the app.
+- Inbox sorted by newest message with times, unread counts and a tab badge. Chats show day headings, one Sent or Read mark and a box that grows. Starting a session takes a deliberate choice.
+- Profiles open with what both people like. Report and block sit in a menu that says what each does. There is no unblock, mute or remove friend yet.
 
 ## Verified locally
 - Expo SDK 58 dependency check, TypeScript, Android and iOS JS/Hermes exports and Node tests for naming, dates, selections, search and session isolation.

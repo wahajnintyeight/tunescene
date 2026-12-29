@@ -219,13 +219,35 @@ function Mark({ on }: { on: boolean }) {
     />
   );
 }
+// How many are unread.
+export function Count({ n }: { n: number }) {
+  const c = useColors();
+  return (
+    <View
+      style={{
+        minWidth: 18,
+        height: 18,
+        paddingHorizontal: 5,
+        borderRadius: 9,
+        alignItems: "center",
+        justifyContent: "center",
+        backgroundColor: c.accent,
+      }}
+    >
+      <Text style={{ fontSize: 11, fontWeight: "700", color: c.on }}>
+        {n > 99 ? "99+" : n}
+      </Text>
+    </View>
+  );
+}
 // The floating bar at the bottom. Icons only, named for screen readers.
 export function TabBar({
   tabs,
   at,
   on,
 }: {
-  tabs: { title: string; Icon: LucideIcon }[];
+  // A count draws a badge.
+  tabs: { title: string; Icon: LucideIcon; count?: number }[];
   at: number;
   on: (i: number) => void;
 }) {
@@ -242,11 +264,11 @@ export function TabBar({
         boxShadow: "0 4 16 0 rgba(20, 14, 40, 0.12)",
       }}
     >
-      {tabs.map(({ title, Icon }, i) => (
+      {tabs.map(({ title, Icon, count }, i) => (
         <Press
           key={title}
           accessibilityRole="tab"
-          accessibilityLabel={title}
+          accessibilityLabel={count ? `${title}, ${count} unread` : title}
           accessibilityState={{ selected: at === i }}
           onPress={() => on(i)}
           style={{
@@ -257,7 +279,14 @@ export function TabBar({
             justifyContent: "center",
           }}
         >
-          <Icon size={22} color={at === i ? c.accent : c.muted} />
+          <View>
+            <Icon size={22} color={at === i ? c.accent : c.muted} />
+            {!!count && (
+              <View style={{ position: "absolute", top: -7, left: 13 }}>
+                <Count n={count} />
+              </View>
+            )}
+          </View>
           <Mark on={at === i} />
         </Press>
       ))}
@@ -295,15 +324,43 @@ export function Bar({
   back,
   lead,
   action,
+  menu,
+  open,
 }: {
   title: string;
   // A quiet line under the title.
   note?: string;
   back?: () => void;
   lead?: React.ReactNode;
+  // Makes the title and what leads it a button.
+  open?: { label: string; on: () => void };
+  menu?: { Icon: LucideIcon; label: string; on: () => void };
   action?: { text: string; label?: string; disabled?: boolean; on: () => void };
 }) {
   const c = useColors();
+  const heading = {
+    flex: 1,
+    minHeight: 48,
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 8,
+  } as const;
+  const text = (
+    <View style={{ flex: 1 }}>
+      <Text
+        accessibilityRole="header"
+        numberOfLines={1}
+        style={{ fontSize: 20, fontWeight: "700", color: c.ink }}
+      >
+        {title}
+      </Text>
+      {!!note && (
+        <Text numberOfLines={1} style={{ fontSize: 13, color: c.muted }}>
+          {note}
+        </Text>
+      )}
+    </View>
+  );
   return (
     <View
       style={{
@@ -316,21 +373,22 @@ export function Bar({
       }}
     >
       {back && <IconBtn Icon={ArrowLeft} label="Back" on={back} />}
-      {lead}
-      <View style={{ flex: 1 }}>
-        <Text
-          accessibilityRole="header"
-          numberOfLines={1}
-          style={{ fontSize: 20, fontWeight: "700", color: c.ink }}
+      {open ? (
+        <Press
+          accessibilityRole="button"
+          accessibilityLabel={open.label}
+          onPress={open.on}
+          style={heading}
         >
-          {title}
-        </Text>
-        {!!note && (
-          <Text numberOfLines={1} style={{ fontSize: 13, color: c.muted }}>
-            {note}
-          </Text>
-        )}
-      </View>
+          {lead}
+          {text}
+        </Press>
+      ) : (
+        <View style={heading}>
+          {lead}
+          {text}
+        </View>
+      )}
       {action && (
         <Btn
           primary
@@ -342,6 +400,7 @@ export function Bar({
           {action.text}
         </Btn>
       )}
+      {menu && <IconBtn {...menu} />}
     </View>
   );
 }
@@ -717,11 +776,13 @@ export function confirm(title: string, fn: () => void) {
   ]);
 }
 export function useBack(callback: () => boolean) {
+  // Registered once, so the screen opened last is always asked first.
+  const latest = React.useRef(callback);
+  latest.current = callback;
   React.useEffect(() => {
-    const subscription = BackHandler.addEventListener(
-      "hardwareBackPress",
-      callback,
+    const subscription = BackHandler.addEventListener("hardwareBackPress", () =>
+      latest.current(),
     );
     return () => subscription.remove();
-  }, [callback]);
+  }, []);
 }

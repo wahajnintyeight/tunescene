@@ -11,6 +11,8 @@ import {
   suggestHandle,
   profileProblems,
   spelledDate,
+  byteSize,
+  dayName,
 } from "../src/model.ts";
 import {
   centred,
@@ -138,4 +140,16 @@ test("dragging moves the crop the opposite way and zoom holds its point", () => 
     after = zoomAt(before, 2, 50, -40);
   const under = (p) => [(50 - p.x) / p.zoom, (-40 - p.y) / p.zoom];
   assert.deepEqual(under(after), under(before));
+});
+test("message days are named the way people say them", () => {
+  const now = new Date(2026, 11, 29, 0, 30);
+  const at = (...d) => dayName(new Date(2026, ...d).toISOString(), now);
+  assert.equal(at(11, 29, 0, 5), "Today");
+  assert.equal(at(11, 28, 23, 59), "Yesterday");
+  assert.match(at(11, 24, 12), /^\p{L}+$/u);
+  assert.equal(at(11, 22, 12), "22 December 2026");
+});
+test("message size counts bytes as the gateway does", () => {
+  for (const s of ["abc", "é", "美咲", "🎧 ok"])
+    assert.equal(byteSize(s), Buffer.byteLength(s));
 });

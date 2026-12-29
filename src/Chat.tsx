@@ -1,42 +1,100 @@
 import React, { useState } from "react";
 import Animated from "react-native-reanimated";
 import { arrive } from "./motion";
-import { View, TextInput, FlatList, KeyboardAvoidingView } from "react-native";
+import { Text } from "./text";
+import {
+  View,
+  TextInput,
+  FlatList,
+  KeyboardAvoidingView,
+  Pressable,
+} from "react-native";
+import { Clapperboard, Music2, Shuffle } from "lucide-react-native";
 import { Avatar, eventTitle } from "./People";
 import { useInfiniteQuery } from "@tanstack/react-query";
 import {
+  byteSize,
+  clock,
+  dayName,
+  messageLimit,
   pickLimit,
   roomState,
+  sameDay,
   swapState,
   type Profile,
   type Event,
 } from "./model";
 import type { Request } from "./auth";
-import { Bar, Btn, Note, T, Row, useColors, failure, useBack } from "./ui";
+import type { Outbox, Pending } from "./outbox";
+import { ask } from "./ask";
+import {
+  Bar,
+  Btn,
+  Dialog,
+  Group,
+  Item,
+  Note,
+  T,
+  Row,
+  actions,
+  useColors,
+  failure,
+  useBack,
+} from "./ui";
 export type Send = (
   p: Profile,
   k: string,
   b?: string,
   room?: string,
 ) => Promise<void>;
+// The time under a message. Says who wrote it to screen readers, because the
+// side it sits on does not.
+function Meta({
+  children,
+  label,
+  tone,
+}: {
+  children: string;
+  label: string;
+  tone: "muted" | "rose";
+}) {
+  const c = useColors();
+  return (
+    <Text
+      accessibilityLabel={label + ", " + children}
+      style={{ fontSize: 12, lineHeight: 16, color: c[tone] }}
+    >
+      {children}
+    </Text>
+  );
+}
 export function Chat({
   peer,
   me,
   send,
   request,
   back,
+  profile,
+  outbox,
 }: {
   peer: Profile;
   me: Profile;
   send: Send;
   request: Request;
   back: () => void;
+  profile: () => void;
+  outbox: Outbox;
 }) {
-  const [body, set] = useState(""),
+  const [body, write] = useState(outbox.drafts[peer.ID] ?? ""),
+    [inviting, invite] = useState(false),
     [room, pick] = useState(""),
     [busy, wait] = useState(false),
     [secret, hide] = useState(false);
   const c = useColors();
+  const set = (text: string) => {
+    outbox.drafts[peer.ID] = text;
+    write(text);
+  };
   const q = useInfiniteQuery({
     queryKey: ["events", peer.ID],
     initialPageParam: "",
@@ -69,9 +127,43 @@ export function Chat({
     }
   }
   const last = events.find((e) => e.Kind !== "read");
-  const shown = events.filter(
-    (e) => e.Kind !== "read" && (!active || e.Room === room),
+  const known = new Set(events.map((e) => e.Nonce));
+  const mail = outbox.items.filter((m) => m.Peer === peer.ID);
+  // Newest first. What is still on its way stays below everything else.
+  const shown: (Event | Pending)[] = [
+    ...(active ? [] : mail.filter((m) => !known.has(m.Nonce)).reverse()),
+    ...events.filter((e) => e.Kind !== "read" && (!active || e.Room === room)),
+  ];
+  const landed = mail.filter((m) => known.has(m.Nonce)).map((m) => m.Nonce);
+  React.useEffect(() => {
+    if (landed.length) outbox.drop(landed);
+  }, [landed.join()]);
+  // Only the newest message says Sent, and only the newest one read says Read.
+  const readTo = Math.max(
+    0,
+    ...events
+      .filter((e) => e.Kind === "read" && e.Sender !== me.ID)
+      .map((e) => Number(e.Body)),
   );
+  const ours = events.filter((e) => e.Kind !== "read" && e.Sender === me.ID);
+  const readSeq = ours.find((e) => e.Seq <= readTo)?.Seq;
+  const text = body.trim();
+  const over = byteSize(text) > messageLimit;
+  function submit() {
+    if (active) return void post(secret ? "pick" : "recommend", body, room);
+    outbox.add(peer.ID, text);
+    set("");
+  }
+  const recover = (m: Pending) =>
+    ask("Message not sent", "Check your connection and try again.", [
+      { text: "Cancel", style: "cancel" },
+      {
+        text: "Delete",
+        style: "destructive",
+        onPress: () => outbox.drop([m.Nonce]),
+      },
+      { text: "Try again", onPress: () => outbox.retry(m) },
+    ]);
   React.useEffect(() => {
     if (
       last &&
@@ -90,6 +182,16 @@ export function Chat({
     pick("");
     return true;
   });
+  const bubble = (mine: boolean) =>
+    ({
+      backgroundColor: mine ? c.accent + "26" : c.panel,
+      paddingHorizontal: 16,
+      paddingVertical: 10,
+      borderRadius: 22,
+      alignSelf: mine ? "flex-end" : "flex-start",
+      maxWidth: "85%",
+      gap: 4,
+    }) as const;
   return (
     <KeyboardAvoidingView behavior="padding" style={{ flex: 1 }}>
       <Animated.View style={{ flex: 1 }} entering={arrive.push}>
@@ -100,19 +202,62 @@ export function Chat({
           }
           back={() => (active ? pick("") : back())}
           lead={<Avatar p={peer} size={36} />}
+          open={{ label: "View " + peer.Name + "’s profile", on: profile }}
+          action={
+            active
+              ? undefined
+              : {
+                  text: "Session",
+                  label: "Start a session",
+                  disabled: busy,
+                  on: () => invite(true),
+                }
+          }
         />
+        {inviting && (
+          <Dialog onClose={() => invite(false)}>
+            <T size={20}>Start a session</T>
+            <T tone="muted">
+              {"Answer a question and swap picks together. " +
+                peer.Name +
+                " gets an invitation when you choose one."}
+            </T>
+            <Group title="About">
+              {(
+                [
+                  ["Music", Music2],
+                  ["Movies", Clapperboard],
+                  ["Mixed", Shuffle],
+                ] as const
+              ).map(([k, Icon]) => (
+                <Item
+                  key={k}
+                  Icon={Icon}
+                  title={k}
+                  on={() => {
+                    invite(false);
+                    void post("invite", k);
+                  }}
+                />
+              ))}
+            </Group>
+            <View style={actions}>
+              <Btn small on={() => invite(false)}>
+                Cancel
+              </Btn>
+            </View>
+          </Dialog>
+        )}
         <View style={{ flex: 1, padding: 16, paddingTop: 4, gap: 10 }}>
-          {q.isError ? (
+          {q.isError && !q.data ? (
             <Btn on={() => q.refetch()}>Retry conversation</Btn>
           ) : q.isLoading ? (
             <T>Loading…</T>
           ) : (
             <>
-              <T tone="accent">
-                {active ? "Your question" : "Invite to a session"}
-              </T>
-              {active ? (
+              {active && (
                 <>
+                  <T tone="accent">Your question</T>
                   <T>
                     {category === "Music"
                       ? "Which song would you put on repeat?"
@@ -167,19 +312,6 @@ export function Chat({
                     )}
                   </View>
                 </>
-              ) : (
-                <Row>
-                  {["Music", "Movies", "Mixed"].map((k) => (
-                    <Btn
-                      small
-                      key={k}
-                      disabled={busy}
-                      on={() => post("invite", k)}
-                    >
-                      {k}
-                    </Btn>
-                  ))}
-                </Row>
               )}
               <FlatList
                 style={{ flex: 1 }}
@@ -195,7 +327,7 @@ export function Chat({
                   }),
                 }}
                 data={shown}
-                keyExtractor={(e) => String(e.Seq)}
+                keyExtractor={(e) => e.Nonce || String((e as Event).Seq)}
                 ListEmptyComponent={
                   <T tone="muted">Start with a favorite song or movie.</T>
                 }
@@ -204,79 +336,110 @@ export function Chat({
                     <Btn on={() => q.fetchNextPage()}>Older messages</Btn>
                   ) : undefined
                 }
-                renderItem={({ item: e }) => {
+                renderItem={({ item, index }) => {
+                  const older = shown[index + 1];
+                  // The oldest loaded message may not be the first of its day.
+                  const heads = older
+                    ? !sameDay(older.Created, item.Created)
+                    : !q.hasNextPage;
+                  const day = heads && (
+                    <View style={{ alignSelf: "center", paddingVertical: 6 }}>
+                      <T size={13} tone="muted" bold>
+                        {dayName(item.Created)}
+                      </T>
+                    </View>
+                  );
+                  // Only a message that has just been sent moves.
+                  const entering =
+                    Date.now() - +new Date(item.Created) < 5000
+                      ? arrive.rise
+                      : undefined;
+                  if ("state" in item)
+                    return (
+                      <View style={{ gap: 10 }}>
+                        {day}
+                        <Animated.View entering={entering}>
+                          <Pressable
+                            disabled={item.state !== "failed"}
+                            accessibilityRole={
+                              item.state === "failed" ? "button" : undefined
+                            }
+                            onPress={() => recover(item)}
+                            style={bubble(true)}
+                          >
+                            <T>{item.Body}</T>
+                            <Meta
+                              tone={item.state === "failed" ? "rose" : "muted"}
+                              label="You"
+                            >
+                              {item.state === "failed"
+                                ? "Not sent. Tap to fix"
+                                : item.state === "sending"
+                                  ? "Sending…"
+                                  : clock(item.Created) + " · Sent"}
+                            </Meta>
+                          </Pressable>
+                        </Animated.View>
+                      </View>
+                    );
+                  const e = item;
                   const mine = e.Sender === me.ID,
                     s = roomState(events, e.Room);
                   return (
-                    <Animated.View
-                      // Only a message that has just been sent moves.
-                      entering={
-                        Date.now() - +new Date(e.Created) < 5000
-                          ? arrive.rise
-                          : undefined
-                      }
-
-                      key={e.Seq}
-                      style={{
-                        backgroundColor: mine ? c.accent + "26" : c.panel,
-                        paddingHorizontal: 16,
-                        paddingVertical: 12,
-                        borderRadius: 22,
-                        alignSelf: mine ? "flex-end" : "flex-start",
-                        maxWidth: "90%",
-                        gap: 6,
-                      }}
-                    >
-                      <T tone={mine ? "accent" : "mint"} size={13}>
-                        {mine ? "You" : peer.Name}
-                        {e.Kind === "message"
-                          ? ""
-                          : " · " + eventTitle[e.Kind]}{" "}
-                        ·{" "}
-                        {new Date(e.Created).toLocaleTimeString([], {
-                          hour: "2-digit",
-                          minute: "2-digit",
-                        })}
-                      </T>
-                      {!!e.Body && <T>{e.Body}</T>}
-                      {e.Kind === "invite" &&
-                        !active &&
-                        !s.finished &&
-                        (s.joined ? (
-                          <Btn on={() => pick(e.Room)}>Open session</Btn>
-                        ) : !mine ? (
-                          <Btn
-                            disabled={busy}
-                            on={() => post("join", "", e.Room)}
-                          >
-                            Join
-                          </Btn>
-                        ) : (
-                          <T>Waiting for {peer.Name}</T>
-                        ))}
-                      {e.Kind === "finish" && (
-                        <T>
-                          Shared picks ·{" "}
-                          {s.collection.join(" • ") || "No picks"}
-                        </T>
-                      )}
-                      {mine &&
-                        events.some(
-                          (x) =>
-                            x.Kind === "read" &&
-                            x.Sender !== me.ID &&
-                            Number(x.Body) >= e.Seq,
-                        ) && (
-                          <T size={12} tone="muted">
-                            Read
+                    <View style={{ gap: 10 }}>
+                      {day}
+                      <Animated.View entering={entering} style={bubble(mine)}>
+                        {e.Kind !== "message" && (
+                          <T tone={mine ? "accent" : "mint"} size={13}>
+                            {eventTitle[e.Kind]}
                           </T>
                         )}
-                    </Animated.View>
+                        {!!e.Body && <T>{e.Body}</T>}
+                        {e.Kind === "invite" &&
+                          !active &&
+                          !s.finished &&
+                          (s.joined ? (
+                            <Btn on={() => pick(e.Room)}>Open session</Btn>
+                          ) : !mine ? (
+                            <Btn
+                              disabled={busy}
+                              on={() => post("join", "", e.Room)}
+                            >
+                              Join
+                            </Btn>
+                          ) : (
+                            <T>Waiting for {peer.Name}</T>
+                          ))}
+                        {e.Kind === "finish" && (
+                          <T>
+                            Shared picks ·{" "}
+                            {s.collection.join(" • ") || "No picks"}
+                          </T>
+                        )}
+                        <Meta tone="muted" label={mine ? "You" : peer.Name}>
+                          {clock(e.Created) +
+                            (e.Seq === readSeq
+                              ? " · Read"
+                              : e.Seq === ours[0]?.Seq
+                                ? " · Sent"
+                                : "")}
+                        </Meta>
+                      </Animated.View>
+                    </View>
                   );
                 }}
               />
+              {over && (
+                <T size={13} tone="rose">
+                  That’s too long to send. Shorten it a little.
+                </T>
+              )}
               <View
-                style={{ flexDirection: "row", gap: 10, alignItems: "center" }}
+                style={{
+                  flexDirection: "row",
+                  gap: 10,
+                  alignItems: "flex-end",
+                }}
               >
                 <TextInput
                   accessibilityLabel={
@@ -297,27 +460,26 @@ export function Chat({
                   style={{
                     flex: 1,
                     minHeight: 50,
+                    // About five lines, then it scrolls.
+                    maxHeight: 136,
                     paddingHorizontal: 18,
+                    paddingVertical: 14,
                     color: c.ink,
                     backgroundColor: c.panel,
                     borderRadius: 25,
                     fontFamily: "Figtree",
                     fontSize: 16,
                   }}
+                  // A pick or a recommendation is a single title.
+                  multiline={!active}
                   value={body}
                   onChangeText={set}
-                  maxLength={active && secret ? pickLimit : 500}
+                  maxLength={active ? (secret ? pickLimit : 500) : messageLimit}
                 />
                 <Btn
                   primary
-                  disabled={busy || !body.trim()}
-                  on={() =>
-                    post(
-                      active ? (secret ? "pick" : "recommend") : "message",
-                      body,
-                      active ? room : "",
-                    )
-                  }
+                  disabled={!text || over || (!!active && busy)}
+                  on={submit}
                 >
                   {active && secret ? "Lock in" : "Send"}
                 </Btn>

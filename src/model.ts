@@ -50,7 +50,10 @@ export type Event = {
   Room: string;
   Seq: number;
   Created: string;
+  Nonce?: string;
 };
+// A row of the inbox, newest first. Last is null until someone writes.
+export type Talk = { Person: Profile; Last: Event | null; Unread: number };
 export type Page = { People: Profile[]; Next: string };
 export const blank: Profile = {
   ID: "",
@@ -153,6 +156,33 @@ export function roomState(events: Event[], room: string) {
     finished: list.some((e) => e.Kind === "finish"),
     collection: list.filter((e) => e.Kind === "recommend").map((e) => e.Body),
   };
+}
+const dayStart = (d: Date) =>
+  new Date(d.getFullYear(), d.getMonth(), d.getDate()).getTime();
+const daysAgo = (d: Date, now: Date) =>
+  Math.round((dayStart(now) - dayStart(d)) / 86400000);
+export const sameDay = (a: string, b: string) =>
+  dayStart(new Date(a)) === dayStart(new Date(b));
+export const clock = (date: string) =>
+  new Date(date).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
+// "Today", "Yesterday", "Monday" within a week, then "4 March 2026".
+export function dayName(date: string, now = new Date()) {
+  const d = new Date(date),
+    ago = daysAgo(d, now);
+  if (ago <= 0) return "Today";
+  if (ago === 1) return "Yesterday";
+  if (ago < 7) return d.toLocaleDateString([], { weekday: "long" });
+  return `${d.getDate()} ${months[d.getMonth()]} ${d.getFullYear()}`;
+}
+// The gateway limits a message by its size in UTF-8, not its length.
+export const messageLimit = 2000;
+export function byteSize(s: string) {
+  let n = 0;
+  for (const x of s) {
+    const code = x.codePointAt(0)!;
+    n += code < 0x80 ? 1 : code < 0x800 ? 2 : code < 0x10000 ? 3 : 4;
+  }
+  return n;
 }
 export const captionLimit = 240;
 export const pickLimit = 100;

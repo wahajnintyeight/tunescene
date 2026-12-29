@@ -52,6 +52,7 @@ jest.mock("expo-notifications", () => ({
   getLastNotificationResponse: () => null,
   clearLastNotificationResponse: () => {},
 }));
+const mockSend = jest.fn();
 jest.mock("../src/auth", () => {
   const auth = jest.requireActual("../src/auth");
   const me = { ID: "me", Name: "Ari", Handle: "ari", Tags: {}, Visible: true };
@@ -60,12 +61,28 @@ jest.mock("../src/auth", () => {
     configured: true,
     restore: async () =>
       new auth.Session({ localId: "uid1", idToken: "token" }),
-    client: () => async (path) =>
+    client: () => async (path, method, body) =>
       path === "/me"
         ? me
-        : path.startsWith("/events")
-          ? []
-          : { People: [], Next: "" },
+        : path === "/action"
+          ? mockSend(body)
+          : path === "/chats"
+            ? [
+                {
+                  Person: {
+                    ID: "tala",
+                    Name: "Tala",
+                    Handle: "tala",
+                    Tags: {},
+                    Relation: "friends",
+                  },
+                  Last: null,
+                  Unread: 0,
+                },
+              ]
+            : path.startsWith("/events")
+              ? []
+              : { People: [], Next: "" },
   };
 });
 global.WebSocket = class {
@@ -95,4 +112,59 @@ test("a tapped notification opens the activity list over Settings", async () => 
   // Closing it leaves it closed.
   fireEvent.press(screen.getByLabelText("Back"));
   expect(screen.queryByText("No recent messages.")).toBeNull();
+});
+
+const about = (data) => ({
+  notification: { request: { content: { data } } },
+});
+test("a message notification opens its chat, an unknown sender the activity list", async () => {
+  jest.spyOn(require("../src/ask"), "ask").mockImplementation(() => {});
+  const screen = render(React.createElement(App));
+  await screen.findByRole("tab", { name: "Profile" });
+  await act(async () => mockTap(about({ kind: "message", peer: "tala" })));
+  await screen.findByLabelText("View Tala’s profile");
+  await act(async () => mockTap(about({ kind: "message", peer: "gone" })));
+  await screen.findByText("No recent messages.");
+  await act(async () => mockTap(about({ kind: "request", peer: "tala" })));
+  await screen.findByText("No recent messages.");
+});
+test("a message shows at once, survives leaving, and can be sent again", async () => {
+  const ask = jest
+    .spyOn(require("../src/ask"), "ask")
+    .mockImplementation(() => {});
+  let settle;
+  mockSend.mockImplementation(
+    () => new Promise((resolve, reject) => (settle = { resolve, reject })),
+  );
+  const screen = render(React.createElement(App));
+  await screen.findByRole("tab", { name: "Profile" });
+  await act(async () => mockTap(about({ kind: "message", peer: "tala" })));
+  await screen.findByLabelText("View Tala’s profile");
+  fireEvent.changeText(await screen.findByLabelText("Message"), "  Hi there ");
+  await act(async () => void fireEvent.press(screen.getByText("Send")));
+  screen.getByText("Hi there");
+  screen.getByText("Sending…");
+  expect(screen.getByLabelText("Message").props.value).toBe("");
+  await act(async () => settle.reject(Error("offline")));
+  fireEvent.press(screen.getByLabelText("Back"));
+  fireEvent.press(await screen.findByLabelText(/Not sent: Hi there/));
+  fireEvent.press(await screen.findByText("Not sent. Tap to fix"));
+  const again = ask.mock.calls.at(-1)[2].find((x) => x.text === "Try again");
+  await act(async () => again.onPress());
+  screen.getByText("Sending…");
+  await act(async () => settle.resolve(true));
+  await screen.findByText(/· Sent$/);
+  // The same nonce both times, so the gateway keeps only one.
+  const [first, second] = mockSend.mock.calls.map((c) => c[0]);
+  expect(second).toEqual(first);
+  // Text left unsent is still there after looking elsewhere.
+  fireEvent.changeText(screen.getByLabelText("Message"), "half a thou");
+  fireEvent.press(screen.getByLabelText("Back"));
+  fireEvent.press(await screen.findByLabelText(/^Tala · /));
+  expect((await screen.findByLabelText("Message")).props.value).toBe(
+    "half a thou",
+  );
+  // Too big for the gateway in bytes, though not in letters.
+  fireEvent.changeText(screen.getByLabelText("Message"), "é".repeat(1001));
+  screen.getByText(/too long to send/);
 });

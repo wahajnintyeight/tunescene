@@ -5,7 +5,9 @@ import { ask } from "./ask";
 import { faces } from "./text";
 import { Press } from "./motion";
 import { Prompts } from "./Prompt";
-import { usePush } from "./Push";
+import { usePush, type Tap } from "./Push";
+import { useOutbox, type Outbox } from "./outbox";
+import { Safety } from "./Safety";
 import { SafeAreaProvider, SafeAreaView } from "react-native-safe-area-context";
 import { GestureHandlerRootView } from "react-native-gesture-handler";
 import {
@@ -25,6 +27,7 @@ import {
   MessageCircle,
   User,
   Bell,
+  MoreHorizontal,
   Settings as Gear,
 } from "lucide-react-native";
 import {
@@ -50,9 +53,14 @@ import {
   PageView,
   useColors,
   failure,
-  confirm,
 } from "./ui";
-import { type Page, type Profile, type Event, filterPeople } from "./model";
+import {
+  type Page,
+  type Profile,
+  type Event,
+  type Talk,
+  filterPeople,
+} from "./model";
 import { Editor } from "./Profile";
 import { PhotoManager } from "./PhotoEditor";
 import { WidgetScreen } from "./Widgets";
@@ -164,18 +172,22 @@ function Home({ session, exit }: { session: Session; exit: () => void }) {
   const [editing, edit] = useState<Editing>("");
   const [uploads, queue] = useState<Draft[]>([]);
   const [tab, go] = useState(0);
-  // A tapped notification asks for the activity list.
-  const [activity, showActivity] = useState(false);
-  usePush(request, session.uid, !!q.data?.ID, () => {
-    showActivity(true);
+  const outbox = useOutbox(request, () => {
+    void cache.invalidateQueries({ queryKey: ["events"] });
+    void cache.invalidateQueries({ queryKey: ["chats"] });
+  });
+  // What a tapped notification is about, until its screen opens.
+  const [target, aim] = useState<Tap>();
+  usePush(request, session.uid, !!q.data?.ID, (about) => {
     void cache.invalidateQueries({
       predicate: (q) => q.queryKey[0] !== "me",
     });
+    aim(about);
   });
   // Screens with nothing to lose make way for it at once. Editors stay open.
   useEffect(() => {
-    if (activity && (editing === "settings" || editing === "preview")) edit("");
-  }, [activity, editing]);
+    if (target && (editing === "settings" || editing === "preview")) edit("");
+  }, [target, editing]);
   const draftKey = "onboarding." + session.uid;
   useEffect(() => {
     if (!q.data?.ID) return;
@@ -227,6 +239,7 @@ function Home({ session, exit }: { session: Session; exit: () => void }) {
       if (socket?.readyState === 1 || AppState.currentState !== "active")
         return;
       void cache.invalidateQueries({ queryKey: ["events"] });
+      void cache.invalidateQueries({ queryKey: ["chats"] });
       void cache.invalidateQueries({ queryKey: ["people", "/connections?"] });
     }, 5000);
     const listener = AppState.addEventListener("change", (state) => {
@@ -291,8 +304,9 @@ function Home({ session, exit }: { session: Session; exit: () => void }) {
           me={q.data}
           request={request}
           edit={edit}
-          activity={activity}
-          seen={() => showActivity(false)}
+          outbox={outbox}
+          target={target}
+          reached={() => aim(undefined)}
         />
       )}
     </RequestProvider>
@@ -310,8 +324,9 @@ function Preview({ me, back }: { me: Profile; back: () => void }) {
     </PageView>
   );
 }
-function usePeople(request: Request, path: string) {
+function usePeople(request: Request, path: string, enabled: boolean) {
   return useInfiniteQuery({
+    enabled,
     queryKey: ["people", path],
     initialPageParam: "",
     queryFn: ({ pageParam }) => request<Page>(path + "&after=" + pageParam),
@@ -324,39 +339,71 @@ function Tabs({
   me,
   request,
   edit,
-  activity,
-  seen,
+  outbox,
+  target,
+  reached,
 }: {
   tab: number;
   go: (n: number) => void;
   me: Profile;
   request: Request;
   edit: (screen: Editing) => void;
-  activity: boolean;
-  seen: () => void;
+  outbox: Outbox;
+  target?: Tap;
+  reached: () => void;
 }) {
   const cache = useQueryClient(),
     c = useColors();
   const [query, search] = useState(""),
     [region, local] = useState(false),
     [undo, remember] = useState<Profile>(),
-    [detail, open] = useState<Profile>(),
-    [chat, talk] = useState<Profile>(),
+    // Profiles and chats opened over the tabs. Back closes the top one.
+    [stack, show] = useState<{ at: "profile" | "chat"; p: Profile }[]>([]),
     [busy, wait] = useState(false),
-    [reason, report] = useState(""),
+    [safety, protect] = useState(false),
     [alerts, notify] = useState(false);
+  // Each screen only loads what it shows. The gateway allows 150 requests a
+  // minute, and every message received asks for all of these again.
+  const top = stack[stack.length - 1];
   const people = usePeople(
     request,
     "/people?country=" + encodeURIComponent(region ? me.Country : ""),
+    !top && !alerts && tab < 2,
   );
-  const contacts = usePeople(request, "/connections?");
+  const contacts = usePeople(
+    request,
+    "/connections?",
+    !top && (alerts || tab === 2),
+  );
   const inbox = useQuery({
+    enabled: !top && alerts,
     queryKey: ["events"],
     queryFn: () => request<Event[]>("/events"),
   });
+  const chats = useQuery({
+    queryKey: ["chats"],
+    queryFn: () => request<Talk[]>("/chats"),
+  });
+  const talks = chats.data ?? [];
+  const back = () => {
+    protect(false);
+    show((s) => s.slice(0, -1));
+  };
+  // A chat and its person's profile lead to each other. Going back to the one
+  // underneath beats piling up copies.
+  const over = (at: "profile" | "chat") => (p: Profile) =>
+    show((s) => {
+      const under = s[s.length - 2];
+      return under?.at === at && under.p.ID === p.ID
+        ? s.slice(0, -1)
+        : [...s, { at, p }];
+    });
+  const open = over("profile"),
+    talk = over("chat");
   const users = people.data?.pages.flatMap((p) => p.People) ?? [],
     friends = contacts.data?.pages.flatMap((p) => p.People) ?? [];
-  const list = tab < 2 ? people : contacts;
+  const list = tab < 2 ? people : contacts,
+    loading = tab === 3 ? chats : list;
   const send: Send = async (p, Kind, Body = "", Room = "") => {
     const Nonce = Crypto.randomUUID();
     await request("/action", "POST", {
@@ -366,21 +413,22 @@ function Tabs({
       Room: Kind === "invite" ? Nonce : Room,
       Nonce,
     });
+    void cache.invalidateQueries({ queryKey: ["chats"] });
     await cache.invalidateQueries({ queryKey: ["events"] });
   };
-  async function choose(p: Profile, k: string) {
+  async function choose(p: Profile, k: string, reason = "") {
     if (busy) return;
     wait(true);
     try {
-      await send(p, k, k === "report" ? reason : "");
+      await send(p, k, reason);
+      protect(false);
       if (k === "report") {
-        ask("Report submitted");
-        report("");
+        ask("Report submitted", "Thank you. You can also block them.");
         return;
       }
       if (k === "pass") remember(p);
       else if (k === "undo") remember(undefined);
-      open(undefined);
+      show([]);
       await cache.invalidateQueries({ queryKey: ["people"] });
     } catch (e) {
       failure(e);
@@ -389,42 +437,50 @@ function Tabs({
     }
   }
   useEffect(() => {
-    if (!activity) return;
-    talk(undefined);
-    open(undefined);
-    report("");
-    notify(true);
-    seen();
-  }, [activity]);
+    if (!target) return;
+    const { kind, peer } = target;
+    const who =
+      kind !== "request" && talks.find((t) => t.Person.ID === peer)?.Person;
+    // A new friend may not be in the list this device last loaded.
+    if (peer && kind !== "request" && !who && chats.isFetching) return;
+    protect(false);
+    show(who ? [{ at: "chat", p: who }] : []);
+    if (who) go(3);
+    notify(!who);
+    reached();
+  }, [target, chats.data, chats.isFetching]);
   useBack(() => {
-    if (chat) talk(undefined);
-    else if (detail) {
-      open(undefined);
-      report("");
-    } else if (alerts) notify(false);
+    if (top) back();
+    else if (alerts) notify(false);
     else if (tab !== 0) go(0);
     else return false;
     return true;
   });
-  if (chat)
+  if (top?.at === "chat")
     return (
       <Chat
-        peer={chat}
+        key={top.p.ID}
+        peer={top.p}
         me={me}
         request={request}
         send={send}
-        back={() => talk(undefined)}
+        back={back}
+        profile={() => open(top.p)}
+        outbox={outbox}
       />
     );
-  if (detail)
+  if (top) {
+    const detail = top.p;
     return (
       <PageView
         bar={
           <Bar
             title="Profile"
-            back={() => {
-              open(undefined);
-              report("");
+            back={back}
+            menu={{
+              Icon: MoreHorizontal,
+              label: "Report or block",
+              on: () => protect(true),
             }}
           />
         }
@@ -446,30 +502,23 @@ function Tabs({
             </Btn>
           </Row>
         )}
-        <Field label="Report a concern" value={reason} onChangeText={report} />
-        <Row>
-          <Btn
-            disabled={!reason.trim() || busy}
-            on={() => choose(detail, "report")}
-          >
-            Submit report
-          </Btn>
-          <Btn
-            danger
-            on={() =>
-              confirm("Block this person?", () => choose(detail, "block"))
-            }
-          >
-            Block
-          </Btn>
-        </Row>
+        {safety && (
+          <Safety
+            p={detail}
+            busy={busy}
+            close={() => protect(false)}
+            report={(reason) => choose(detail, "report", reason)}
+            block={() => choose(detail, "block")}
+          />
+        )}
       </PageView>
     );
+  }
   const rows =
     tab === 1
       ? filterPeople(users, query)
       : tab === 3
-        ? friends.filter((p) => p.Relation === "friends")
+        ? talks.map((t) => t.Person)
         : friends;
   const listing = !alerts && tab > 0 && tab < 4;
   return (
@@ -481,17 +530,24 @@ function Tabs({
             <Bar title="Activity" back={() => notify(false)} />
           ) : undefined
         }
-        rows={!listing ? undefined : list.isLoading || list.isError ? [] : rows}
+        rows={
+          !listing
+            ? undefined
+            : loading.isLoading || (loading.isError && !loading.data)
+              ? []
+              : rows
+        }
         row={(p) => (
           <PersonRow
             p={p}
             tab={tab}
-            last={
+            talk={
+              tab === 3 ? talks.find((t) => t.Person.ID === p.ID) : undefined
+            }
+            unsent={
               tab === 3
-                ? inbox.data?.find(
-                    (e) =>
-                      e.Kind !== "read" &&
-                      (e.Peer === p.ID || e.Sender === p.ID),
+                ? outbox.items.findLast(
+                    (m) => m.Peer === p.ID && m.state !== "sent",
                   )
                 : undefined
             }
@@ -514,11 +570,11 @@ function Tabs({
         footer={
           !alerts && tab !== 4 ? (
             <>
-              {listing && list.hasNextPage && (
+              {listing && tab !== 3 && list.hasNextPage && (
                 <Btn on={() => list.fetchNextPage()}>Load more</Btn>
               )}
               <Row>
-                <Btn small on={() => list.refetch()}>
+                <Btn small on={() => void loading.refetch()}>
                   Refresh
                 </Btn>
               </Row>
@@ -561,7 +617,7 @@ function Tabs({
                   {p.Name} wants to connect
                 </Btn>
               ))}
-            {inbox.isError ? (
+            {inbox.isError && !inbox.data ? (
               <Btn on={() => inbox.refetch()}>Retry activity</Btn>
             ) : inbox.isLoading ? (
               <ActivityIndicator />
@@ -573,7 +629,9 @@ function Tabs({
               inbox.data
                 ?.filter((e) => e.Sender !== me.ID && e.Kind !== "read")
                 .map((e) => {
-                  const who = friends.find((p) => p.ID === e.Sender);
+                  const who = talks.find(
+                    (t) => t.Person.ID === e.Sender,
+                  )?.Person;
                   const caption =
                     eventTitle[e.Kind] +
                     " · " +
@@ -621,10 +679,10 @@ function Tabs({
                 onChangeText={search}
               />
             )}
-            {list.isLoading ? (
+            {loading.isLoading ? (
               <ActivityIndicator />
-            ) : list.isError ? (
-              <Btn on={() => list.refetch()}>Retry loading</Btn>
+            ) : loading.isError && !loading.data ? (
+              <Btn on={() => void loading.refetch()}>Retry loading</Btn>
             ) : tab === 0 ? (
               <>
                 {users.length ? (
@@ -658,7 +716,11 @@ function Tabs({
         )}
       </PageView>
       <TabBar
-        tabs={tabs.map((title, i) => ({ title, Icon: icons[i] }))}
+        tabs={tabs.map((title, i) => ({
+          title,
+          Icon: icons[i],
+          count: i === 3 ? talks.reduce((n, t) => n + t.Unread, 0) : undefined,
+        }))}
         at={tab}
         on={(i) => {
           notify(false);

@@ -231,11 +231,35 @@ test("adult onboarding, pass, undo, incoming request, live session, report, bloc
   fill("Message", "Hello Tala");
   await tap("Send");
   await shown("Hello Tala");
+  await screen.findByText(/· Sent$/);
+  expect(screen.queryByText("Yesterday")).toBeNull();
+  await shown("Today");
   await act(async () => {
     await send("message", "Welcome Ari");
   });
   await shown("Welcome Ari");
-  await tap("Mixed");
+  // The person's name leads to their profile, and back to the chat.
+  await icon("View Tala’s profile");
+  await shown("You both like");
+  await icon("Back");
+  await shown("Welcome Ari");
+  // A message that arrives elsewhere in the app is marked until it is opened.
+  await icon("Back");
+  await act(async () => {
+    await send("message", "Still there?");
+  });
+  fireEvent.press(
+    await screen.findByLabelText(/Tala · Still there\? · 1 unread/),
+  );
+  await shown("Still there?");
+  await icon("Back");
+  await waitFor(() => expect(screen.queryByLabelText(/1 unread/)).toBeNull());
+  fireEvent.press(await screen.findByLabelText(/Tala · Still there/));
+  await icon("Start a session");
+  expect(
+    (await peer("/events")).filter((e) => e.Kind === "invite"),
+  ).toHaveLength(0);
+  await icon("Mixed");
   await shown(/Waiting for Tala/);
   const invite = (await peer("/events")).find((e) => e.Kind === "invite");
   await act(async () => {
@@ -264,11 +288,18 @@ test("adult onboarding, pass, undo, incoming request, live session, report, bloc
   await icon("Back");
   await tab("Connections");
   fireEvent.press(await screen.findByLabelText(/Tala · Friends/));
-  fill("Report a concern", "Test only");
+  await icon("Report or block");
+  await icon("Report");
+  await tap("Something else");
+  fill("Details (optional)", "Test only");
   await tap("Submit report");
-  await waitFor(() => expect(asked).toHaveBeenCalledWith("Report submitted"));
-  await tap("Block");
-  await act(async () => asked.mock.calls.at(-1)[2][1].onPress());
+  await waitFor(() =>
+    expect(asked.mock.calls.at(-1)[0]).toBe("Report submitted"),
+  );
+  await icon("Report or block");
+  await icon("Block");
+  await shown(/your chat\s+disappears for both/);
+  await icon("Confirm block");
   await shown("No people here yet.");
   expect((await peer("/connections")).People).toHaveLength(0);
   expect(profiles.length).toBe(36);

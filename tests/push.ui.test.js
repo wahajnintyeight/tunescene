@@ -114,8 +114,10 @@ test("reports the tap that started the app and later ones, once each", async () 
   expect(mockNotifications.clearLastNotificationResponse).toHaveBeenCalledTimes(
     1,
   );
-  act(() => onTap({}));
+  const data = { kind: "message", peer: "p1" };
+  act(() => onTap({ notification: { request: { content: { data } } } }));
   expect(tapped).toHaveBeenCalledTimes(2);
+  expect(tapped).toHaveBeenLastCalledWith(data);
 });
 test("does nothing before there is a profile", async () => {
   await start({ ready: false });

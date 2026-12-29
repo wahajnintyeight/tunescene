@@ -11,8 +11,9 @@ import {
   Languages,
   HeartHandshake,
 } from "lucide-react-native";
-import { Btn, T, useColors } from "./ui";
-import type { Profile, Event } from "./model";
+import { Btn, Count, T, useColors } from "./ui";
+import { clock, dayName, type Profile, type Talk } from "./model";
+import type { Pending } from "./outbox";
 import { Gallery, Photo, type Picture } from "./images";
 import { Widgets } from "./Widgets";
 import { SpotifyPicks } from "./Spotify";
@@ -160,13 +161,16 @@ export const eventTitle: Record<string, string> = {
 export function PersonRow({
   p,
   tab,
-  last,
+  talk,
+  unsent,
   quick,
   on,
 }: {
   p: Profile;
   tab: number;
-  last?: Event;
+  talk?: Talk;
+  // The newest message still on its way, or that failed.
+  unsent?: Pending;
   // The likeliest next step, without opening the profile.
   quick?: { text: string; disabled?: boolean; on: () => void };
   on: () => void;
@@ -180,13 +184,19 @@ export function PersonRow({
         friends: "Friends",
       } as Record<string, string>
     )[p.Relation || ""] || "";
+  const last = talk?.Last,
+    unread = talk?.Unread ?? 0;
+  const day = last && dayName(last.Created);
   const detail =
     tab === 3
-      ? last
-        ? last.Kind === "message"
-          ? last.Body
-          : eventTitle[last.Kind] + (last.Body ? " · " + last.Body : "")
-        : "Start chatting"
+      ? unsent
+        ? (unsent.state === "failed" ? "Not sent: " : "You: ") + unsent.Body
+        : last
+          ? (last.Sender === p.ID ? "" : "You: ") +
+            (last.Kind === "message"
+              ? last.Body
+              : eventTitle[last.Kind] + (last.Body ? " · " + last.Body : ""))
+          : "Start chatting"
       : tab === 2
         ? status
         : [p.Country, ...(p.Shared ?? []).slice(0, 2)]
@@ -206,7 +216,10 @@ export function PersonRow({
       <Press
         accessibilityRole="button"
         accessibilityLabel={
-          p.Name + " · " + (tab === 1 ? "@" + p.Handle : detail)
+          p.Name +
+          " · " +
+          (tab === 1 ? "@" + p.Handle : detail) +
+          (unread ? ` · ${unread} unread` : "")
         }
         onPress={on}
         style={{
@@ -233,11 +246,19 @@ export function PersonRow({
             )}
           </Text>
           <Text
-            numberOfLines={2}
+            numberOfLines={tab === 3 ? 1 : 2}
             style={{
               fontSize: 15,
               lineHeight: 21,
-              color: p.Relation === "incoming" ? c.mint : c.muted,
+              fontWeight: unread ? "600" : "400",
+              color:
+                unsent?.state === "failed"
+                  ? c.rose
+                  : unread
+                    ? c.ink
+                    : p.Relation === "incoming"
+                      ? c.mint
+                      : c.muted,
             }}
           >
             {detail || "View profile"}
@@ -248,7 +269,16 @@ export function PersonRow({
             {p.Score}%
           </T>
         )}
-        {!quick && <ChevronRight color={c.muted} size={18} />}
+        {last ? (
+          <View style={{ alignItems: "flex-end", gap: 6, minHeight: 42 }}>
+            <T size={13} tone={unread ? "accent" : "muted"}>
+              {day === "Today" ? clock(last.Created) : day}
+            </T>
+            {!!unread && <Count n={unread} />}
+          </View>
+        ) : (
+          !quick && <ChevronRight color={c.muted} size={18} />
+        )}
       </Press>
       {quick && (
         <Btn
@@ -294,7 +324,26 @@ export const tagSections = (p: Profile, own = false) =>
     .sort(
       ([a], [b]) => (order.indexOf(a) + 1 || 99) - (order.indexOf(b) + 1 || 99),
     );
-// Picks both people share are mint with a border, so color is not the only cue.
+// Picks both people share are mint and bold, so color is not the only cue.
+function Chip({ text, match }: { text: string; match: boolean }) {
+  const c = useColors();
+  return (
+    <View
+      style={{
+        paddingHorizontal: 12,
+        paddingVertical: 7,
+        borderRadius: 16,
+        borderWidth: 1,
+        borderColor: match ? c.mint : c.line,
+        backgroundColor: c.bg,
+      }}
+    >
+      <T size={15} bold={match} tone={match ? "mint" : "ink"}>
+        {text}
+      </T>
+    </View>
+  );
+}
 export function TagSection({
   name,
   items,
@@ -327,23 +376,7 @@ export function TagSection({
       <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 8 }}>
         {items.map((x) => {
           const match = common.has(x.trim().toLowerCase());
-          return (
-            <View
-              key={x}
-              style={{
-                paddingHorizontal: 12,
-                paddingVertical: 7,
-                borderRadius: 16,
-                borderWidth: 1,
-                borderColor: match ? c.mint : c.line,
-                backgroundColor: c.bg,
-              }}
-            >
-              <T size={15} bold={match} tone={match ? "mint" : "ink"}>
-                {x}
-              </T>
-            </View>
-          );
+          return <Chip key={x} text={x} match={match} />;
         })}
       </View>
     </View>
@@ -429,15 +462,27 @@ export function Card({
         </View>
       </LinearGradient>
       <View style={{ padding: 20, gap: 16 }}>
-        {!!p.Shared?.length && (
-          <View style={{ gap: 4 }}>
-            <T tone="mint" bold>
+        {p.Shared?.length ? (
+          <View style={{ gap: 8 }}>
+            <T size={20}>You both like</T>
+            <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 8 }}>
+              {p.Shared.map((x) => (
+                <Chip key={x} text={x} match />
+              ))}
+            </View>
+            <T tone="mint" size={14} bold>
               {p.Score}% taste overlap
             </T>
-            <Text style={{ fontSize: 15, color: c.muted, lineHeight: 21 }}>
-              In common · {p.Shared.join(" · ")}
-            </Text>
           </View>
+        ) : (
+          // Only on someone else's profile.
+          !!p.Relation && (
+            <T tone="muted" size={15}>
+              {p.Relation === "friends"
+                ? "No picks in common yet. A session is a good way to find one."
+                : "No picks in common yet."}
+            </T>
+          )
         )}
         {!!p.Bio && (
           <Text style={{ color: c.ink, fontSize: 17, lineHeight: 24 }}>

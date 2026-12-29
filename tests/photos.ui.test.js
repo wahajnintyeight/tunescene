@@ -546,7 +546,8 @@ test("an empty chat shows its prompt the right way up", async () => {
   const { FlatList } = require("react-native");
   let events = [];
   const ask = async () => events;
-  const props = { peer: { ID: "p", Name: "Zoya" }, me: { ID: "m" } };
+  const outbox = { items: [], drafts: {}, add() {}, retry() {}, drop() {} };
+  const props = { peer: { ID: "p", Name: "Zoya" }, me: { ID: "m" }, outbox };
   const chat = () =>
     h(Chat, { ...props, request: ask, send: async () => {}, back() {} });
   show(chat());

@@ -58,13 +58,15 @@ async function turnOn(request: Request) {
   await register(request);
   return true;
 }
+// What the gateway says a notification is about.
+export type Tap = { kind?: string; peer?: string };
 // Keeps a signed-in member's device registered, offers alerts once for each
 // account and reports taps on them. `tapped` must not change between renders.
 export function usePush(
   request: Request,
   uid: string,
   ready: boolean,
-  tapped: () => void,
+  tapped: (about: Tap) => void,
 ) {
   React.useEffect(() => {
     if (!ready || !pushBuilt()) return;
@@ -89,11 +91,13 @@ export function usePush(
     async function start() {
       const Notifications = await load();
       if (gone) return;
-      const opened = (response: unknown) => {
+      const opened = (
+        response: import("expo-notifications").NotificationResponse | null,
+      ) => {
         if (!response) return;
         // Otherwise the same tap is handled again on the next start.
         Notifications.clearLastNotificationResponse();
-        tapped();
+        tapped((response.notification?.request.content.data ?? {}) as Tap);
       };
       const taps =
         Notifications.addNotificationResponseReceivedListener(opened);
