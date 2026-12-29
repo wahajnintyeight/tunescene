@@ -176,8 +176,11 @@ export function RoomScreen({
           <Browse
             request={request}
             title="Add music"
+            previewAdd
             back={() => turn("room")}
-            choose={(what) => command({ Command: "add", ...what })}
+            choose={(what, tracks) =>
+              command({ Command: "add", ...what }, tracks)
+            }
           />
         ) : view === "invite" ? (
           <>

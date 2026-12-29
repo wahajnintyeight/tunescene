@@ -1,4 +1,5 @@
 import { useEffect } from "react";
+import { Platform } from "react-native";
 import {
   useFrameCallback,
   useReducedMotion,
@@ -46,9 +47,14 @@ export function useGroove(target: () => number, playing: boolean): Groove {
     kick = useSharedValue(0),
     live = useSharedValue(0),
     // The moment, by this phone's clock, when the song was at 0.
-    start = useSharedValue(Date.now() - target() * 1000);
+    start = useSharedValue(Date.now() - target() * 1000),
+    last = useSharedValue(0);
   const moving = playing && !still;
-  const frame = useFrameCallback(() => {
+  const slow = Platform.OS === "android";
+  const frame = useFrameCallback(({ timestamp }) => {
+    // Keep the same clock and beat with fewer view updates on Android.
+    if (slow && timestamp - last.value < 30) return;
+    last.value = timestamp;
     at.value = (Date.now() - start.value) / 1000;
     kick.value = kickAt(at.value) * live.value;
   }, false);

@@ -1,9 +1,16 @@
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { AppState } from "react-native";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import * as Crypto from "expo-crypto";
 import type { Request } from "../auth";
-import { statusOf, type Order, type Room } from "./api";
+import {
+  statusOf,
+  type Moment,
+  type Music,
+  type Order,
+  type Room,
+} from "./api";
+import { canRetry, previewRoom } from "./preview";
 import {
   acceptRoom,
   clockOffset,
@@ -25,6 +32,9 @@ export function useListening(
   const samples = useRef<ClockSample[]>([]);
   const [front, focus] = useState(AppState.currentState !== "background");
   const [pending, count] = useState(0);
+  const [preview, showPreview] = useState<Room>();
+  const [marks, showMarks] = useState<(Moment & { room: string })[]>([]);
+  const aliases = useRef(new Map<string, string>());
   const key = ["room", id];
   // Every reply carries the server's time, commands included.
   const timed = useCallback(
@@ -64,7 +74,38 @@ export function useListening(
     retry: false,
     staleTime: 0,
   });
-  const room = id ? query.data : undefined;
+  const confirmed = id ? query.data : undefined;
+  const room = useMemo(() => {
+    if (!confirmed) return;
+    let visible = confirmed;
+    if (
+      preview &&
+      confirmed.ID === preview.ID &&
+      confirmed.Version === preview.Version &&
+      confirmed.Host === me
+    ) {
+      const added = preview.Queue.slice(confirmed.Queue.length);
+      visible = {
+        ...confirmed,
+        Current: preview.Current,
+        Queue: added.length ? [...confirmed.Queue, ...added] : confirmed.Queue,
+        Status: preview.Status,
+        At: preview.At,
+        Position: preview.Position,
+      };
+    }
+    const local = marks.filter((m) => m.room === id);
+    if (!local.length && !aliases.current.size) return visible;
+    const saved = (visible.Moments ?? []).map((m) => {
+      const ID = aliases.current.get(m.ID);
+      return ID ? { ...m, ID } : m;
+    });
+    const posted = new Set(saved.map((m) => m.ID));
+    return {
+      ...visible,
+      Moments: [...saved, ...local.filter((m) => !posted.has(m.ID))],
+    };
+  }, [confirmed, id, marks, me, preview]);
   const keep = (next: Room) =>
     cache.setQueryData<Room>(["room", next.ID], (held) =>
       acceptRoom(held, next),
@@ -72,10 +113,25 @@ export function useListening(
 
   // One at a time, each against the newest version this phone has seen.
   const line = useRef<Promise<unknown>>(Promise.resolve());
-  function command(order: Order): Promise<Room> {
+  const commands = useRef(0);
+  function command(order: Order, tracks: Music[] = []): Promise<Room> {
+    const Nonce = Crypto.randomUUID();
+    const base = cache.getQueryData<Room>(key);
+    const predicting =
+      base?.Host === me && commands.current === 0 && order.Command !== "ended";
+    if (predicting)
+      showPreview(
+        previewRoom(
+          base,
+          order,
+          Date.now() + clockOffset(samples.current),
+          Nonce,
+          tracks,
+        ),
+      );
+    commands.current++;
     count((n) => n + 1);
     const send = async () => {
-      const Nonce = Crypto.randomUUID();
       const once = () =>
         timed("/commands", "POST", {
           ...order,
@@ -88,14 +144,7 @@ export function useListening(
         const status = statusOf(e);
         if (status === 409) {
           const now = keep(await timed(""))!;
-          // Skipping again could skip a song nobody has heard. The rest still
-          // mean the same thing, unless somebody else is host by now.
-          if (
-            order.Command === "next" ||
-            order.Command === "previous" ||
-            now.Host !== me
-          )
-            throw e;
+          if (!canRetry(order, now, me)) throw e;
           return keep(await once())!;
         }
         // It may have arrived although the reply did not. The same nonce makes
@@ -104,8 +153,12 @@ export function useListening(
         throw e;
       }
     };
-    const result = line.current.then(send);
-    line.current = result.catch(() => {}).finally(() => count((n) => n - 1));
+    const result = line.current.then(send).finally(() => {
+      if (predicting) showPreview(undefined);
+      commands.current--;
+      count((n) => n - 1);
+    });
+    line.current = result.catch(() => {});
     return result;
   }
   const enter = async () => keep(await timed("/join", "POST"))!;
@@ -121,14 +174,42 @@ export function useListening(
   // Pins a remark to a second of a song.
   const mark = async (Entry: string, Position: number, Body: string) => {
     const Nonce = Crypto.randomUUID();
+    const text = Body.trim().replace(/\s+/g, " ");
     const once = () =>
       timed("/moments", "POST", { Entry, Position, Body, Nonce });
-    return keep(
-      await once().catch((e) => {
-        if (statusOf(e) !== undefined) throw e;
-        return once();
-      }),
-    )!;
+    showMarks((all) => [
+      ...all,
+      { room: id, ID: Nonce, By: me, Entry, Body: text, At: Position },
+    ]);
+    const result = line.current
+      .then(async () => {
+        const before = new Set(
+          cache.getQueryData<Room>(key)?.Moments?.map((m) => m.ID),
+        );
+        const next = await once().catch((e) => {
+          if (statusOf(e) !== undefined) throw e;
+          return once();
+        });
+        await cache.cancelQueries({ queryKey: key, exact: true });
+        const saved = next.Moments?.find(
+          (m) =>
+            !before.has(m.ID) &&
+            m.By === me &&
+            m.Entry === Entry &&
+            m.Body === text,
+        );
+        if (saved) {
+          aliases.current.set(saved.ID, Nonce);
+          if (aliases.current.size > 200)
+            aliases.current.delete(aliases.current.keys().next().value!);
+        }
+        return keep(next)!;
+      })
+      .finally(() => {
+        showMarks((all) => all.filter((m) => m.ID !== Nonce));
+      });
+    line.current = result.catch(() => {});
+    return result;
   };
   const current = room?.Queue.find((e) => e.ID === room.Current);
   const latest = useRef({ room, current });

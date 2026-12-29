@@ -68,14 +68,33 @@ export type Order =
 export const kinds = ["songs", "albums", "artists"] as const;
 export type Kind = (typeof kinds)[number];
 
-export const search = (request: Request, q: string, kind: Kind, limit = 20) =>
+export const search = (
+  request: Request,
+  q: string,
+  kind: Kind,
+  limit = 20,
+  signal?: AbortSignal,
+) =>
   request<Found>(
     `/music/search?q=${encodeURIComponent(q)}&type=${kind}&limit=${limit}`,
+    "GET",
+    undefined,
+    signal,
   );
-export const album = (request: Request, id: string) =>
-  request<Album>("/music/albums/" + encodeURIComponent(id));
-export const artist = (request: Request, id: string) =>
-  request<Artist>("/music/artists/" + encodeURIComponent(id));
+export const album = (request: Request, id: string, signal?: AbortSignal) =>
+  request<Album>(
+    "/music/albums/" + encodeURIComponent(id),
+    "GET",
+    undefined,
+    signal,
+  );
+export const artist = (request: Request, id: string, signal?: AbortSignal) =>
+  request<Artist>(
+    "/music/artists/" + encodeURIComponent(id),
+    "GET",
+    undefined,
+    signal,
+  );
 
 export const credits = (m: { Artists: Credit[] | null }) =>
   (m.Artists ?? []).map((a) => a.Name).join(", ");

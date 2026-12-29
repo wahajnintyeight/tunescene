@@ -51,8 +51,10 @@ export function Stage({
       playing: room.Status === "playing",
       position: room.At + ":" + room.Position,
       target,
-      onEnded: (Entry: string) =>
-        void command({ Command: "ended", Entry }).catch(() => {}),
+      onEnded: (Entry: string) => {
+        if (!Entry.includes(":"))
+          void command({ Command: "ended", Entry }).catch(() => {});
+      },
       onTrouble,
       onHeld,
     };

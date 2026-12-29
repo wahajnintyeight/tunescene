@@ -22,15 +22,16 @@ export function usePassing(
 ): Moment[] {
   const [up, set] = useState<{ m: Moment; until: number }[]>([]);
   const shown = useRef(new Set<string>());
-  const latest = useRef(moments);
-  latest.current = moments;
   useEffect(() => {
     if (!entry) return set([]);
+    const present = new Set(moments.map((m) => m.ID));
     const look = () => {
-      const fresh = due(latest.current, entry, target(), shown.current);
+      const fresh = due(moments, entry, target(), shown.current);
       const now = Date.now();
       set((old) => {
-        const kept = old.filter((x) => x.until > now);
+        const kept = old.filter(
+          (x) => x.until > now && x.m.Entry === entry && present.has(x.m.ID),
+        );
         if (!fresh.length && kept.length === old.length) return old;
         return [...kept, ...fresh.map((m) => ({ m, until: now + 4500 }))].slice(
           -3,
@@ -40,7 +41,7 @@ export function usePassing(
     look();
     const timer = setInterval(look, 400);
     return () => clearInterval(timer);
-  }, [entry, target]);
+  }, [entry, moments, target]);
   return up.map((x) => x.m);
 }
 

@@ -7,7 +7,7 @@ import {
   TextInput,
   View,
 } from "react-native";
-import { useQuery } from "@tanstack/react-query";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { Check, ChevronRight, Disc3, Music2, Plus } from "lucide-react-native";
 import type { Request } from "../auth";
 import { Press } from "../motion";
@@ -73,6 +73,7 @@ function Line({
   added,
   busy,
   on,
+  warm,
 }: {
   item: Music;
   note: string;
@@ -80,6 +81,7 @@ function Line({
   added?: boolean;
   busy?: boolean;
   on: () => void;
+  warm?: () => void;
 }) {
   const c = useColors();
   const song = item.Type === "song";
@@ -100,6 +102,7 @@ function Line({
       disabled={off || busy}
       dim={off ? 0.45 : 1}
       onPress={on}
+      onPressIn={warm}
       style={{
         minHeight: 60,
         flexDirection: "row",
@@ -150,13 +153,16 @@ export function Browse({
   title,
   choose,
   back,
+  previewAdd,
 }: {
   request: Request;
   title: string;
-  choose: (what: Choice) => Promise<unknown>;
+  choose: (what: Choice, tracks: Music[]) => Promise<unknown>;
   back: () => void;
+  previewAdd?: boolean;
 }) {
   const c = useColors();
+  const cache = useQueryClient();
   const [stack, show] = useState<Place[]>([]);
   const [text, write] = useState(""),
     [term, look] = useState(""),
@@ -177,7 +183,7 @@ export function Browse({
     const later = setTimeout(() => {
       look(text.trim());
       widen(20);
-    }, 450);
+    }, 180);
     return () => clearTimeout(later);
   }, [text]);
   const top = stack[stack.length - 1];
@@ -186,22 +192,30 @@ export function Browse({
     ...settled,
     queryKey: ["music", kind, term, limit],
     enabled: !top && !!term,
-    queryFn: () => search(request, term, kind, limit),
+    queryFn: ({ signal }) => search(request, term, kind, limit, signal),
     // Leaves the last results up while the next ones load.
     placeholderData: (old: Found | undefined, before) =>
       before?.queryKey[1] === kind ? old : undefined,
   });
-  const record = useQuery({
+  const albumOptions = (id: string) => ({
     ...settled,
-    queryKey: ["music", "album", top?.id],
+    queryKey: ["music", "album", id],
+    queryFn: ({ signal }: { signal: AbortSignal }) =>
+      album(request, id, signal),
+  });
+  const artistOptions = (id: string) => ({
+    ...settled,
+    queryKey: ["music", "artist", id],
+    queryFn: ({ signal }: { signal: AbortSignal }) =>
+      artist(request, id, signal),
+  });
+  const record = useQuery({
+    ...albumOptions(top?.id ?? ""),
     enabled: top?.at === "album",
-    queryFn: () => album(request, top.id),
   });
   const person = useQuery({
-    ...settled,
-    queryKey: ["music", "artist", top?.id],
+    ...artistOptions(top?.id ?? ""),
     enabled: top?.at === "artist",
-    queryFn: () => artist(request, top.id),
   });
   const leave = () => {
     fail("");
@@ -212,12 +226,12 @@ export function Browse({
     leave();
     return true;
   });
-  async function pick(what: Choice, id: string) {
+  async function pick(what: Choice, id: string, tracks: Music[]) {
     if (busy) return;
     wait(id);
     fail("");
     try {
-      await choose(what);
+      await choose(what, tracks);
       if (alive.current) mark((a) => [...a, id]);
     } catch (e) {
       if (alive.current) fail(explain(e));
@@ -232,9 +246,13 @@ export function Browse({
       note={about(m)}
       number={number}
       busy={!!busy}
-      added={added.includes(m.ID)}
+      added={added.includes(m.ID) || (previewAdd && busy === m.ID)}
+      warm={() => {
+        if (m.Type === "album") void cache.prefetchQuery(albumOptions(m.ID));
+        if (m.Type === "artist") void cache.prefetchQuery(artistOptions(m.ID));
+      }}
       on={() => {
-        if (m.Type === "song") return void pick({ Track: m.ID }, m.ID);
+        if (m.Type === "song") return void pick({ Track: m.ID }, m.ID, [m]);
         const at = m.Type;
         fail("");
         show((s) => [...s, { at, id: m.ID, title: m.Title }]);
@@ -377,9 +395,9 @@ export function Browse({
                   small
                   primary
                   disabled={!playable || !!busy || added.includes(top.id)}
-                  on={() => void pick({ Album: top.id }, top.id)}
+                  on={() => void pick({ Album: top.id }, top.id, tracks)}
                 >
-                  {added.includes(top.id)
+                  {added.includes(top.id) || (previewAdd && busy === top.id)
                     ? "Added"
                     : busy === top.id
                       ? "Adding…"

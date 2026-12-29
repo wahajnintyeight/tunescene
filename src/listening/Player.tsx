@@ -78,6 +78,7 @@ export function Player({
     asked: Date.now(),
     held: "" as "" | "paused" | "tap",
     loaded: entry,
+    loadedVideo: video,
     away: false,
   }).current;
   function tell(name: string, id = "", at = 0) {
@@ -102,6 +103,7 @@ export function Player({
   function open() {
     const { video, entry, playing, target } = now.current;
     self.loaded = entry;
+    self.loadedVideo = video;
     self.asked = self.seeked = Date.now();
     self.state = -1;
     hold("");
@@ -110,7 +112,12 @@ export function Player({
   }
   useEffect(() => {
     if (!self.ready || self.away) return;
-    if (self.loaded !== entry) return open();
+    if (self.loaded !== entry) {
+      // The gateway has assigned a real ID to the song we already started.
+      if (!self.loaded.includes(":") || self.loadedVideo !== video)
+        return open();
+      self.loaded = entry;
+    }
     hold("");
     if (playing) return play();
     tell("pause");
@@ -229,6 +236,7 @@ export function Player({
   function reload() {
     self.ready = false;
     self.loaded = now.current.entry;
+    self.loadedVideo = now.current.video;
     load({
       html: html(now.current.video, now.current.target(), now.current.playing),
       baseUrl: page,
