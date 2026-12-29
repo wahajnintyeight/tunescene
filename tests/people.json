@@ -1,0 +1,469 @@
+[
+  {
+    "Name": "Maya Rahman",
+    "Handle": "mayaonvinyl",
+    "City": "Lahore",
+    "Country": "Pakistan",
+    "DOB": "1998-04-12",
+    "Bio": "Crate digger. I judge a city by its record shops and its chai.",
+    "Prompt": "Play me one song you'd defend in court.",
+    "look": ["#C68863", "#2A1B1E", "long", "#E4572E", "#F2B880"],
+    "Tags": {
+      "artists": ["Khruangbin", "Arooj Aftab", "Mitski", "Radiohead"],
+      "songs": ["Mohabbat", "Texas Sun"],
+      "genres": ["Psychedelic soul", "Ghazal", "Indie rock"],
+      "movies": ["In the Mood for Love", "Past Lives"],
+      "film genres": ["Romance", "Drama"],
+      "intentions": ["Music buddies", "New friends"],
+      "languages": ["Urdu", "English"]
+    },
+    "Widgets": [
+      {
+        "Kind": "song",
+        "Title": "Mohabbat · Arooj Aftab",
+        "Body": "The song I put on when the power goes out."
+      }
+    ]
+  },
+  {
+    "Name": "Diego Fuentes",
+    "Handle": "diego_encore",
+    "City": "Mexico City",
+    "Country": "Mexico",
+    "DOB": "1995-09-30",
+    "Bio": "Front row or nothing. 142 concerts and one very tolerant employer.",
+    "Prompt": "Best live show you've seen, no hesitation.",
+    "look": ["#B97850", "#1C1512", "short", "#2E86AB", "#F6C85F"],
+    "Tags": {
+      "artists": [
+        "Café Tacvba",
+        "Rage Against the Machine",
+        "Radiohead",
+        "Rosalía"
+      ],
+      "songs": ["Eres", "Killing in the Name"],
+      "genres": ["Rock en español", "Alternative rock"],
+      "movies": ["Roma", "Y tu mamá también"],
+      "intentions": ["Concerts", "Music buddies"],
+      "languages": ["Spanish", "English"]
+    },
+    "Widgets": [
+      {
+        "Kind": "prompt",
+        "Title": "What's your perfect concert night?",
+        "Body": "Doors at 7, tacos at 1am, no voice till Tuesday."
+      }
+    ]
+  },
+  {
+    "Name": "Ingrid Solheim",
+    "Handle": "quietnorth",
+    "City": "Tromsø",
+    "Country": "Norway",
+    "DOB": "1991-01-19",
+    "Bio": "I listen to one album at a time, in the dark, start to finish.",
+    "Prompt": "What do you listen to when it snows?",
+    "look": ["#F0CDB3", "#D9B45B", "bob", "#355070", "#B5D6E0"],
+    "Tags": {
+      "artists": ["Sigur Rós", "Nils Frahm", "Aurora", "Björk"],
+      "albums": ["Ágætis byrjun", "Spaces"],
+      "genres": ["Ambient", "Modern classical"],
+      "movies": ["The Seventh Seal", "Arrival"],
+      "directors": ["Ingmar Bergman"],
+      "intentions": ["Conversation"],
+      "languages": ["Norwegian", "English"]
+    },
+    "Widgets": [
+      {
+        "Kind": "quote",
+        "Title": "My grandmother",
+        "Body": "If it needs shuffle, it needs work."
+      }
+    ]
+  },
+  {
+    "Name": "Kofi Mensah",
+    "Handle": "kofi_lowend",
+    "City": "Accra",
+    "Country": "Ghana",
+    "DOB": "1996-07-07",
+    "Bio": "Bassist. I will ask what you think of the bassline before I ask your name.",
+    "Prompt": "Name a song carried entirely by its bass.",
+    "look": ["#6B4226", "#15100E", "afro", "#F4A300", "#1B998B"],
+    "Tags": {
+      "artists": ["Fela Kuti", "Thundercat", "Khruangbin", "Burna Boy"],
+      "songs": ["Them Changes", "Water No Get Enemy"],
+      "genres": ["Afrobeat", "Funk", "Psychedelic soul"],
+      "movies": ["Whiplash", "Black Panther"],
+      "intentions": ["Music buddies", "Other cultures"],
+      "languages": ["English", "Twi"]
+    },
+    "Widgets": [
+      {
+        "Kind": "playlist",
+        "Title": "Low end theory of me",
+        "Body": "Them Changes\nWater No Get Enemy\nWhite Gloves"
+      }
+    ]
+  },
+  {
+    "Name": "Yuki Tanabe",
+    "Handle": "yukifilm35",
+    "City": "Kyoto",
+    "Country": "Japan",
+    "DOB": "1993-11-02",
+    "Bio": "Projectionist. Films first, soundtracks a close second, small talk a distant ninth.",
+    "Prompt": "A film ending you still think about?",
+    "look": ["#EBC4A0", "#17131A", "fringe", "#6D597A", "#E56B6F"],
+    "Tags": {
+      "artists": ["Ryuichi Sakamoto", "Joe Hisaishi", "Nils Frahm"],
+      "genres": ["Film scores", "Modern classical"],
+      "movies": [
+        "In the Mood for Love",
+        "Tokyo Story",
+        "Perfect Days",
+        "Spirited Away"
+      ],
+      "directors": ["Yasujirō Ozu", "Wong Kar-wai"],
+      "film genres": ["Drama", "Slice of life"],
+      "intentions": ["Movie buddies"],
+      "languages": ["Japanese", "English"]
+    },
+    "Widgets": [
+      {
+        "Kind": "film",
+        "Title": "Perfect Days",
+        "Body": "A man cleans toilets and I cried twice."
+      }
+    ]
+  },
+  {
+    "Name": "Amara Okafor",
+    "Handle": "amara_afterdark",
+    "City": "Lagos",
+    "Country": "Nigeria",
+    "DOB": "1999-03-25",
+    "Bio": "DJ on weekends, accountant until Friday at 5. Both jobs are about balance.",
+    "Prompt": "What gets you on the floor in ten seconds?",
+    "look": ["#7A4A2B", "#0F0B0C", "braids", "#D81159", "#8F2D56"],
+    "Tags": {
+      "artists": ["Burna Boy", "Tems", "Beyoncé", "Kaytranada"],
+      "songs": ["Free Mind", "CUFF IT"],
+      "genres": ["Afrobeats", "House", "R&B"],
+      "shows": ["Insecure"],
+      "intentions": ["Concerts", "New friends"],
+      "languages": ["English", "Igbo"]
+    },
+    "Widgets": [
+      {
+        "Kind": "song",
+        "Title": "Free Mind · Tems",
+        "Body": "Closing track. Every time."
+      }
+    ]
+  },
+  {
+    "Name": "Tom Whitlock",
+    "Handle": "tomsbootlegs",
+    "City": "Leeds",
+    "Country": "United Kingdom",
+    "DOB": "1978-06-14",
+    "Bio": "Dad of two. Still has the ticket stubs. Yes, all of them.",
+    "Prompt": "What was your first gig? Be honest.",
+    "look": ["#E8B796", "#8B8B8B", "short", "#264653", "#A8DADC"],
+    "Tags": {
+      "artists": ["The Smiths", "Joy Division", "Radiohead", "Pulp"],
+      "albums": ["OK Computer", "Different Class"],
+      "genres": ["Post-punk", "Britpop", "Alternative rock"],
+      "shows": ["Peep Show"],
+      "intentions": ["Conversation", "Concerts"],
+      "languages": ["English"]
+    }
+  },
+  {
+    "Name": "Leïla Benali",
+    "Handle": "leila_raiwave",
+    "City": "Marseille",
+    "Country": "France",
+    "DOB": "1997-12-08",
+    "Bio": "Raï at breakfast, techno at dinner. I translate lyrics for strangers for free.",
+    "Prompt": "A lyric that doesn't survive translation?",
+    "look": ["#D9A27C", "#3B2219", "curly", "#E07A5F", "#3D405B"],
+    "Tags": {
+      "artists": ["Khaled", "Rachid Taha", "Stromae", "Rosalía"],
+      "songs": ["Ya Rayah", "Papaoutai"],
+      "genres": ["Raï", "Techno", "Electro pop"],
+      "movies": ["La Haine", "Amélie"],
+      "intentions": ["Other cultures", "New friends"],
+      "languages": ["French", "Arabic", "English"]
+    },
+    "Widgets": [
+      {
+        "Kind": "quote",
+        "Title": "Ya Rayah",
+        "Body": "Oh traveller, where are you going?"
+      }
+    ]
+  },
+  {
+    "Name": "Arjun Iyer",
+    "Handle": "arjun_ragas",
+    "City": "Chennai",
+    "Country": "India",
+    "DOB": "1994-08-21",
+    "Bio": "Trained in Carnatic violin, ruined by metal. My neighbours have opinions.",
+    "Prompt": "Two genres that should never meet, but should.",
+    "look": ["#A0683F", "#120D0B", "short", "#7B2CBF", "#FF9E00"],
+    "Tags": {
+      "artists": ["A. R. Rahman", "Opeth", "Tool", "L. Subramaniam"],
+      "albums": ["Lateralus", "Blackwater Park"],
+      "genres": ["Progressive metal", "Carnatic"],
+      "movies": ["Whiplash", "Interstellar"],
+      "intentions": ["Music buddies"],
+      "languages": ["Tamil", "English", "Hindi"]
+    }
+  },
+  {
+    "Name": "Sofia Marchetti",
+    "Handle": "sofia_vhs",
+    "City": "Bologna",
+    "Country": "Italy",
+    "DOB": "2000-02-17",
+    "Bio": "I collect horror VHS tapes and I am a delight at dinner parties.",
+    "Prompt": "What scared you as a kid that's silly now?",
+    "look": ["#F1C9A9", "#7B1E1E", "bob", "#2B2D42", "#EF233C"],
+    "Tags": {
+      "artists": ["Goblin", "Boy Harsher", "Joy Division"],
+      "genres": ["Darkwave", "Film scores", "Post-punk"],
+      "movies": ["Suspiria", "The Thing", "Halloween"],
+      "directors": ["Dario Argento", "John Carpenter"],
+      "film genres": ["Horror"],
+      "intentions": ["Movie buddies"],
+      "languages": ["Italian", "English"]
+    },
+    "Widgets": [
+      {
+        "Kind": "film",
+        "Title": "Suspiria",
+        "Body": "The colour red, for 98 minutes."
+      }
+    ]
+  },
+  {
+    "Name": "Min-jun Seo",
+    "Handle": "minjun_b_side",
+    "City": "Seoul",
+    "Country": "South Korea",
+    "DOB": "1998-10-05",
+    "Bio": "The B-side is always better. Ask me for proof, I have a spreadsheet.",
+    "Prompt": "Which deep cut deserved to be the single?",
+    "look": ["#F0CBA8", "#20181A", "fringe", "#118AB2", "#FFD166"],
+    "Tags": {
+      "artists": ["IU", "Hyukoh", "NewJeans", "Mitski"],
+      "songs": ["Tomboy", "Ditto"],
+      "genres": ["K-indie", "K-pop", "Indie rock"],
+      "shows": ["Reply 1988"],
+      "movies": ["Parasite", "Past Lives"],
+      "intentions": ["Music buddies", "New friends"],
+      "languages": ["Korean", "English"]
+    },
+    "Widgets": [
+      {
+        "Kind": "show",
+        "Title": "Reply 1988",
+        "Body": "Episode one is slow. Trust me."
+      }
+    ]
+  },
+  {
+    "Name": "Zainab Qureshi",
+    "Handle": "zainab_cokestudio",
+    "City": "Karachi",
+    "Country": "Pakistan",
+    "DOB": "1996-05-28",
+    "Bio": "Season 14 defender. Will send voice notes singing the chorus, unprompted.",
+    "Prompt": "Which Coke Studio song lives in your head?",
+    "look": ["#D09A72", "#241610", "scarf", "#00798C", "#EDAE49"],
+    "Tags": {
+      "artists": ["Ali Sethi", "Abida Parveen", "Arooj Aftab", "Hasan Raheem"],
+      "songs": ["Pasoori", "Mohabbat"],
+      "genres": ["Sufi", "Ghazal", "Urdu pop"],
+      "shows": ["Humsafar"],
+      "movies": ["The Lunchbox"],
+      "intentions": ["Conversation", "Music buddies"],
+      "languages": ["Urdu", "Punjabi", "English"]
+    }
+  },
+  {
+    "Name": "Marcus Bell",
+    "Handle": "marcusbreaks",
+    "City": "Atlanta",
+    "Country": "United States",
+    "DOB": "1989-04-03",
+    "Bio": "I hear a sample and lose the rest of the evening. Producer, father, sneaker realist.",
+    "Prompt": "Best sample flip ever made?",
+    "look": ["#5C3A24", "#0E0A09", "cap", "#9B2226", "#EE9B00"],
+    "Tags": {
+      "artists": ["J Dilla", "OutKast", "Kendrick Lamar", "Thundercat"],
+      "albums": ["Donuts", "Aquemini"],
+      "genres": ["Hip hop", "Jazz", "Funk"],
+      "shows": ["Atlanta"],
+      "intentions": ["Music buddies", "Conversation"],
+      "languages": ["English"]
+    },
+    "Widgets": [
+      {
+        "Kind": "playlist",
+        "Title": "Before the beat drops",
+        "Body": "Time: The Donut of the Heart\nSpottieOttieDopaliscious\nThem Changes"
+      }
+    ]
+  },
+  {
+    "Name": "Clara Nowak",
+    "Handle": "clara_ondemand",
+    "City": "Kraków",
+    "Country": "Poland",
+    "DOB": "2001-07-31",
+    "Bio": "I rewatch the same three shows and call it research.",
+    "Prompt": "Comfort show? No wrong answers. One wrong answer.",
+    "look": ["#F4D3BC", "#A7663A", "long", "#F28482", "#84A59D"],
+    "Tags": {
+      "artists": ["Taylor Swift", "Phoebe Bridgers", "Taco Hemingway"],
+      "songs": ["Motion Sickness"],
+      "genres": ["Indie pop"],
+      "shows": ["Fleabag", "Gilmore Girls", "The Office"],
+      "movies": ["Lady Bird"],
+      "intentions": ["New friends", "Movie buddies"],
+      "languages": ["Polish", "English"]
+    },
+    "Widgets": [
+      {
+        "Kind": "show",
+        "Title": "Fleabag",
+        "Body": "Season two, the bus stop. That's the bio."
+      }
+    ]
+  },
+  {
+    "Name": "Tariq Haddad",
+    "Handle": "tariq_oud",
+    "City": "Amman",
+    "Country": "Jordan",
+    "DOB": "1987-02-11",
+    "Bio": "Oud player. I keep a slow café and an even slower inbox.",
+    "Prompt": "What should be playing when someone walks in?",
+    "look": ["#C48A62", "#1A1310", "beard", "#606C38", "#DDA15E"],
+    "Tags": {
+      "artists": ["Fairuz", "Marcel Khalife", "Anouar Brahem", "Arooj Aftab"],
+      "genres": ["Arabic classical", "Jazz"],
+      "movies": ["Theeb"],
+      "intentions": ["Conversation", "Other cultures"],
+      "languages": ["Arabic", "English"]
+    }
+  },
+  {
+    "Name": "Nina Petrović",
+    "Handle": "nina_4x4",
+    "City": "Belgrade",
+    "Country": "Serbia",
+    "DOB": "1994-12-27",
+    "Bio": "Techno is a sport and I stretch first.",
+    "Prompt": "Where were you when the sun came up?",
+    "look": ["#EFC7A8", "#CFCFD6", "buzz", "#0B090A", "#7DF9C2"],
+    "Tags": {
+      "artists": ["Nina Kraviz", "Jeff Mills", "Boy Harsher"],
+      "genres": ["Techno", "Darkwave"],
+      "movies": ["Run Lola Run"],
+      "curious about": ["Modular synths"],
+      "intentions": ["Concerts"],
+      "languages": ["Serbian", "English", "German"]
+    }
+  },
+  {
+    "Name": "Beatriz Almeida",
+    "Handle": "bia_bossa",
+    "City": "Salvador",
+    "Country": "Brazil",
+    "DOB": "1992-09-09",
+    "Bio": "Beach before nine, bossa after. I teach percussion to very loud eight-year-olds.",
+    "Prompt": "Teach me one word in your language through a song.",
+    "look": ["#A66A43", "#1E1310", "curly", "#06A77D", "#F1D302"],
+    "Tags": {
+      "artists": ["Caetano Veloso", "Gal Costa", "Seu Jorge", "Rosalía"],
+      "genres": ["MPB", "Bossa nova", "Samba"],
+      "movies": ["City of God", "Central Station"],
+      "intentions": ["Other cultures", "New friends"],
+      "languages": ["Portuguese", "Spanish", "English"]
+    },
+    "Widgets": [
+      {
+        "Kind": "song",
+        "Title": "Baby · Gal Costa",
+        "Body": "Sung badly and daily."
+      }
+    ]
+  },
+  {
+    "Name": "Eli Rosenbaum",
+    "Handle": "eli_showtunes",
+    "City": "Montréal",
+    "Country": "Canada",
+    "DOB": "1990-03-16",
+    "Bio": "Musical theatre is just concept albums with better posture.",
+    "Prompt": "Act one closer or act two opener?",
+    "look": ["#EBBE9B", "#5A3825", "curly", "#5E548E", "#E0B1CB"],
+    "Tags": {
+      "artists": ["Stephen Sondheim", "Stromae", "Phoebe Bridgers"],
+      "albums": ["Company", "Hadestown"],
+      "genres": ["Musical theatre", "Indie pop"],
+      "movies": ["West Side Story", "La La Land"],
+      "film genres": ["Musical", "Romance"],
+      "intentions": ["Conversation", "Movie buddies"],
+      "languages": ["English", "French"]
+    },
+    "Hidden": ["movies"]
+  },
+  {
+    "Name": "Wren",
+    "Handle": "wren",
+    "City": "",
+    "Country": "New Zealand",
+    "DOB": "2003-06-01",
+    "Bio": "",
+    "Prompt": "",
+    "look": null,
+    "Tags": { "artists": ["Aldous Harding"], "languages": ["English"] }
+  },
+  {
+    "Name": "Maximiliana Esperanza von Hohenberg-Castellanos",
+    "Handle": "maximiliana_esperanza_vh",
+    "City": "Buenos Aires",
+    "Country": "Argentina",
+    "DOB": "1985-10-22",
+    "Bio": "Tango dancer, retired litigator, unretired gossip. I have three nights a week free and a great many records, most of them inherited from an aunt who claimed to have danced with Piazzolla himself. I doubt it. I tell the story anyway.",
+    "Prompt": "Tell me the story behind the oldest record you own.",
+    "look": ["#DDAE8C", "#2C1A17", "bun", "#780000", "#C1A15A"],
+    "Tags": {
+      "artists": [
+        "Astor Piazzolla",
+        "Mercedes Sosa",
+        "Soda Stereo",
+        "Gustavo Cerati",
+        "Julio Sosa",
+        "Adriana Varela"
+      ],
+      "genres": ["Tango", "Folklore", "Rock en español"],
+      "movies": ["The Secret in Their Eyes", "Wild Tales", "Roma"],
+      "intentions": ["Conversation", "Other cultures", "Concerts"],
+      "languages": ["Spanish", "English", "German", "French"]
+    },
+    "Widgets": [
+      {
+        "Kind": "prompt",
+        "Title": "What song takes you straight back to a place?",
+        "Body": "Oblivion. A ballroom in San Telmo, 2009, wrong shoes."
+      }
+    ]
+  }
+]

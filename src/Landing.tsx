@@ -370,7 +370,16 @@ export function Landing({
             <Btn primary on={() => enter("qa00")}>
               New member
             </Btn>
-            <Btn on={() => enter("qa01")}>Tala · returning member</Btn>
+            <Row>
+              {Array.from({ length: 20 }, (_, i) => {
+                const id = "qa" + String(i + 1).padStart(2, "0");
+                return (
+                  <Btn small key={id} on={() => enter(id)}>
+                    {id}
+                  </Btn>
+                );
+              })}
+            </Row>
           </>
         ) : (
           <>
