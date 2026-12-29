@@ -19,6 +19,8 @@ module.exports = {
   version: require("./package.json").version,
   // Spotify returns to tunescene://spotify after consent.
   scheme: "tunescene",
+  // Every screen is made for a phone held upright.
+  orientation: "portrait",
   userInterfaceStyle: "automatic",
   icon: "./assets/icon.png",
   android: {
