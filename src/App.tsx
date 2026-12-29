@@ -296,8 +296,8 @@ function Home({ session, exit }: { session: Session; exit: () => void }) {
     edit("");
     void cache.invalidateQueries();
   }
-  return (
-    <RequestProvider value={request}>
+  const page = (
+    <>
       {editing === "profile" || editing === "taste" || !q.data ? (
         <Editor
           start={editing === "taste" ? 1 : 0}
@@ -324,19 +324,29 @@ function Home({ session, exit }: { session: Session; exit: () => void }) {
       ) : editing === "preview" ? (
         <Preview me={q.data} back={() => edit("")} />
       ) : (
+        <Tabs
+          session={session}
+          tab={tab}
+          go={go}
+          me={q.data}
+          request={request}
+          edit={edit}
+          outbox={outbox}
+          target={target}
+          reached={() => aim(undefined)}
+        />
+      )}
+    </>
+  );
+  return (
+    <RequestProvider value={request}>
+      {/* Around every page, so the music outlasts whichever is open. */}
+      {q.data ? (
         <ListeningProvider request={request} me={q.data.ID}>
-          <Tabs
-            session={session}
-            tab={tab}
-            go={go}
-            me={q.data}
-            request={request}
-            edit={edit}
-            outbox={outbox}
-            target={target}
-            reached={() => aim(undefined)}
-          />
+          {page}
         </ListeningProvider>
+      ) : (
+        page
       )}
     </RequestProvider>
   );

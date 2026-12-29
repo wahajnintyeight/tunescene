@@ -1,14 +1,15 @@
-import React, { useEffect, useRef, useState } from "react";
+import React, { useContext, useEffect, useRef, useState } from "react";
 import {
   ActivityIndicator,
   FlatList,
   KeyboardAvoidingView,
+  Linking,
+  Pressable,
   View,
+  useWindowDimensions,
 } from "react-native";
-import { useKeepAwake } from "expo-keep-awake";
 import { useQuery } from "@tanstack/react-query";
 import {
-  LogOut,
   Music2,
   Pause,
   Play,
@@ -18,41 +19,64 @@ import {
 import Animated from "react-native-reanimated";
 import type { Request } from "../auth";
 import type { Talk } from "../model";
+import { Lift } from "../lift";
 import { arrive } from "../motion";
 import { Avatar } from "../People";
 import { Text } from "../text";
 import { Bar, Btn, Empty, T, useBack, useColors } from "../ui";
-import { credits, explain, type Order } from "./api";
+import { credits, explain, soundOnly, type Moment, type Order } from "./api";
 import { Browse } from "./Browse";
-import { Player, type Trouble } from "./Player";
+import type { Groove } from "./groove";
+import { Passing, Said, Say } from "./Moments";
+import type { Trouble } from "./Player";
 import { Progress, Queued, Round } from "./RoomParts";
 import type { Listening } from "./state";
+import { Bars, Deck, Nod } from "./Vibe";
 
 const most = 10;
+export type RoomView = "room" | "add" | "invite";
 
-// The player stays at the top. What is below it changes, so the music carries
-// on while someone looks for the next song.
+// Everything below the player. The player itself is in Stage, so the music
+// carries on whatever happens here.
 export function RoomScreen({
   live,
   me,
   request,
   minimise,
-  left,
+  view,
+  turn,
+  groove,
+  passing,
+  say,
+  trouble,
+  held,
+  rejoin,
+  failed,
+  fail,
+  leaving,
 }: {
   live: Listening;
   me: string;
   request: Request;
   minimise: () => void;
-  left: () => void;
+  view: RoomView;
+  turn: (to: RoomView) => void;
+  groove: Groove;
+  passing: Moment[];
+  say: (Entry: string, Position: number, Body: string) => Promise<boolean>;
+  trouble?: Trouble;
+  held: "" | "paused" | "tap";
+  // Back to where the room is, after pausing on this phone only.
+  rejoin: () => void;
+  failed: string;
+  fail: (text: string) => void;
+  leaving: boolean;
 }) {
   const c = useColors();
+  const lift = useContext(Lift);
+  const { width } = useWindowDimensions();
   const { room, current, hosting, target, command } = live;
-  const [view, show] = useState<"room" | "add" | "invite">("room");
-  const [trouble, onTrouble] = useState<Trouble>();
-  const [held, onHeld] = useState<"" | "paused" | "tap">("");
-  const [failed, fail] = useState("");
   const [open, expand] = useState("");
-  const [leaving, wait] = useState(false);
   const alive = useRef(true);
   useEffect(() => {
     alive.current = true;
@@ -60,16 +84,14 @@ export function RoomScreen({
       alive.current = false;
     };
   }, []);
-  // A dark screen would stop the music.
-  useKeepAwake();
   useBack(() => {
     if (view === "room") minimise();
-    else show("room");
+    else turn("room");
     return true;
   });
   // Hosting can pass on while the host is still choosing.
   useEffect(() => {
-    if (!hosting) show("room");
+    if (!hosting) turn("room");
   }, [hosting]);
   // What went wrong is no longer news once the room moves on.
   useEffect(() => fail(""), [room?.Version]);
@@ -89,12 +111,6 @@ export function RoomScreen({
     expand("");
     void attempt(command(o));
   };
-  const leave = () => {
-    wait(true);
-    void attempt(live.leave().then(left)).finally(() => {
-      if (alive.current) wait(false);
-    });
-  };
   const person = (id: string) =>
     room.Members.find((m) => m.Person.ID === id)?.Person;
   const host = person(room.Host)?.Name ?? "The host";
@@ -113,6 +129,8 @@ export function RoomScreen({
         : "Nobody else is here";
   const playing = room.Status === "playing";
   const track = current?.Track;
+  const sound = !!track && soundOnly(track);
+  const moments = room.Moments ?? [];
   const note = live.offline
     ? "Reconnecting… The room may have moved on."
     : trouble
@@ -120,37 +138,17 @@ export function RoomScreen({
       : playing && held === "tap"
         ? "Press play in the video to join in."
         : playing && held === "paused"
-          ? "Paused on your phone only. Press play in the video to catch up."
+          ? sound
+            ? "Paused on your phone only."
+            : "Paused on your phone only. Press play in the video to catch up."
           : "";
   return (
-    <Animated.View
-      entering={arrive.push}
-      style={{ flex: 1, backgroundColor: c.bg }}
-    >
-      <KeyboardAvoidingView style={{ flex: 1 }} behavior="padding">
-        {view === "room" && (
-          <Bar
-            title="Listening together"
-            note={hosting ? "You’re the host" : host + " is the host"}
-            back={minimise}
-            menu={{ Icon: LogOut, label: "Leave the room", on: leave }}
-          />
-        )}
-        {track && (
-          <Player
-            key="player"
-            video={track.ID}
-            entry={current.ID}
-            playing={playing}
-            position={room.At + ":" + room.Position}
-            target={target}
-            onEnded={(Entry) =>
-              void command({ Command: "ended", Entry }).catch(() => {})
-            }
-            onTrouble={onTrouble}
-            onHeld={onHeld}
-          />
-        )}
+    <Animated.View entering={arrive.push} style={{ flex: 1 }}>
+      <KeyboardAvoidingView
+        style={{ flex: 1 }}
+        behavior="padding"
+        keyboardVerticalOffset={lift}
+      >
         {!!(failed || (note && track)) && (
           <View
             accessibilityLiveRegion="polite"
@@ -174,12 +172,20 @@ export function RoomScreen({
             ) : (
               !failed &&
               !trouble &&
-              hosting &&
               playing &&
               held === "paused" && (
-                <Btn small on={() => order({ Command: "pause" })}>
-                  Pause for everyone
-                </Btn>
+                <>
+                  {sound && (
+                    <Btn small primary on={rejoin}>
+                      Catch up
+                    </Btn>
+                  )}
+                  {hosting && (
+                    <Btn small on={() => order({ Command: "pause" })}>
+                      Pause for everyone
+                    </Btn>
+                  )}
+                </>
               )
             )}
           </View>
@@ -188,12 +194,12 @@ export function RoomScreen({
           <Browse
             request={request}
             title="Add music"
-            back={() => show("room")}
+            back={() => turn("room")}
             choose={(what) => command({ Command: "add", ...what })}
           />
         ) : view === "invite" ? (
           <>
-            <Bar title="Invite a friend" back={() => show("room")} />
+            <Bar title="Invite a friend" back={() => turn("room")} />
             <FlatList
               data={(friends.data ?? [])
                 .map((t) => t.Person)
@@ -238,26 +244,82 @@ export function RoomScreen({
         ) : (
           <FlatList
             style={{ flex: 1 }}
+            keyboardShouldPersistTaps="handled"
             data={room.Queue}
             keyExtractor={(e) => e.ID}
             contentContainerStyle={{ padding: 20, paddingTop: 12, gap: 4 }}
             ListHeaderComponent={
               <View style={{ gap: 12, marginBottom: 8 }}>
                 {track && (
-                  <View>
+                  <View style={{ gap: 6 }}>
+                    <View style={{ alignItems: "center" }}>
+                      {sound ? (
+                        <Deck
+                          uri={track.Artwork}
+                          size={Math.min(270, width * 0.68)}
+                          groove={groove}
+                        />
+                      ) : (
+                        <Bars
+                          groove={groove}
+                          count={26}
+                          height={44}
+                          width={5}
+                          gap={6}
+                        />
+                      )}
+                    </View>
+                    {/* Room for one is kept, so the page stays still. */}
+                    <View style={{ minHeight: 38, justifyContent: "center" }}>
+                      <Passing list={passing} who={person} />
+                    </View>
                     <Text
                       accessibilityRole="header"
                       numberOfLines={2}
-                      style={{ fontSize: 20, fontWeight: "700", color: c.ink }}
+                      style={{
+                        fontSize: 22,
+                        fontWeight: "700",
+                        color: c.ink,
+                        textAlign: "center",
+                      }}
                     >
                       {track.Title}
                     </Text>
-                    <T size={15} tone="muted">
+                    <Text
+                      style={{
+                        fontSize: 15,
+                        color: c.muted,
+                        textAlign: "center",
+                      }}
+                    >
                       {credits(track)}
-                    </T>
+                    </Text>
+                    {sound &&
+                      !!track.Link?.startsWith("https://audius.co/") && (
+                        <Pressable
+                          accessibilityRole="link"
+                          hitSlop={12}
+                          onPress={() =>
+                            void Linking.openURL(track.Link!).catch(() => {})
+                          }
+                        >
+                          <Text
+                            style={{
+                              fontSize: 12,
+                              color: c.accent,
+                              textAlign: "center",
+                            }}
+                          >
+                            On Audius · Open Music License
+                          </Text>
+                        </Pressable>
+                      )}
                     <Progress
                       target={target}
                       total={track.Duration}
+                      marks={moments
+                        .filter((m) => m.Entry === current.ID)
+                        .map((m) => m.At)}
                       seek={
                         hosting
                           ? (Position) => order({ Command: "seek", Position })
@@ -315,18 +377,16 @@ export function RoomScreen({
                   <View
                     importantForAccessibility="no-hide-descendants"
                     accessibilityElementsHidden
-                    style={{ flexDirection: "row" }}
+                    style={{ flexDirection: "row", paddingTop: 6 }}
                   >
                     {room.Members.slice(0, 5).map((m, i) => (
-                      <View
+                      <Nod
                         key={m.Person.ID}
-                        style={{
-                          marginLeft: i ? -10 : 0,
-                          opacity: m.State === "here" ? 1 : 0.4,
-                        }}
-                      >
-                        <Avatar p={m.Person} size={36} />
-                      </View>
+                        p={m.Person}
+                        here={m.State === "here"}
+                        i={i}
+                        groove={groove}
+                      />
                     ))}
                   </View>
                   <View style={{ flex: 1 }}>
@@ -335,11 +395,23 @@ export function RoomScreen({
                     </T>
                   </View>
                   {hosting && room.Members.length < most && (
-                    <Btn small on={() => show("invite")}>
+                    <Btn small on={() => turn("invite")}>
                       Invite
                     </Btn>
                   )}
                 </View>
+                {current && (
+                  <Said
+                    moments={moments}
+                    entry={current.ID}
+                    who={person}
+                    jump={
+                      hosting
+                        ? (Position) => order({ Command: "seek", Position })
+                        : undefined
+                    }
+                  />
+                )}
                 <View
                   style={{
                     flexDirection: "row",
@@ -352,7 +424,7 @@ export function RoomScreen({
                       (room.Queue.length ? ` · ${room.Queue.length}` : "")}
                   </T>
                   {hosting && (
-                    <Btn small primary on={() => show("add")}>
+                    <Btn small primary on={() => turn("add")}>
                       Add music
                     </Btn>
                   )}
@@ -387,6 +459,9 @@ export function RoomScreen({
               />
             )}
           />
+        )}
+        {view === "room" && current && (
+          <Say target={target} entry={current.ID} say={say} />
         )}
       </KeyboardAvoidingView>
     </Animated.View>

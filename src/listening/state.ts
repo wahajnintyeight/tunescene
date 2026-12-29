@@ -118,6 +118,28 @@ export function useListening(
   const invite = async (Peer: string) =>
     keep(await timed("/invite", "POST", { Peer }))!;
 
+  // Pins a remark to a second of a song.
+  const mark = async (Entry: string, Position: number, Body: string) => {
+    const Nonce = Crypto.randomUUID();
+    const once = () =>
+      timed("/moments", "POST", { Entry, Position, Body, Nonce });
+    return keep(
+      await once().catch((e) => {
+        if (statusOf(e) !== undefined) throw e;
+        return once();
+      }),
+    )!;
+  };
+  // Called while there is sound. In the background timers stop, so this keeps
+  // the room informed and brings the next song.
+  const asked = useRef(0);
+  const beat = useCallback(() => {
+    if (AppState.currentState === "active" || Date.now() - asked.current < 5000)
+      return;
+    asked.current = Date.now();
+    void query.refetch();
+  }, [query.refetch]);
+
   const current = room?.Queue.find((e) => e.ID === room.Current);
   const latest = useRef({ room, current });
   latest.current = { room, current };
@@ -142,6 +164,8 @@ export function useListening(
     enter,
     leave,
     invite,
+    mark,
+    beat,
     busy: pending > 0,
     hosting: room?.Host === me,
     joined: !!mine && mine.State !== "invited",

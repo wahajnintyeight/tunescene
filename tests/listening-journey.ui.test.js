@@ -141,7 +141,8 @@ test("host a room from a chat, steer it, then leave", async () => {
   await tap(/^Add, Song 1/);
   await see("You’re the host");
   await see("Waiting for Ben");
-  expect(mockPlayer.source.html).toContain('videoId: "video000001"');
+  const source = mockPlayer.source;
+  expect(source.html).toContain('videoId: "video000001"');
   // The friend is told in the chat and joins.
   const room = await active(ben);
   const [told] = await ben("/events?peer=" + me.ID + "&before=");
@@ -152,6 +153,20 @@ test("host a room from a chat, steer it, then leave", async () => {
   await eventually(async () => {
     expect((await ben("/rooms/" + room.ID)).Status).toBe("paused");
   });
+  // A remark is pinned to the song for both.
+  await tap("React 🔥 to this part");
+  await tap(/^Play from .*Ada: 🔥/);
+  expect((await ben("/rooms/" + room.ID)).Moments).toMatchObject([
+    { Body: "🔥", By: me.ID },
+  ]);
+  await act(async () =>
+    fireEvent.changeText(
+      await screen.findByLabelText("Say something about this part"),
+      "ooh the bass",
+    ),
+  );
+  await tap(/^Pin this at/);
+  await see("ooh the bass");
   // Add a song without leaving the room. The player stays.
   await press("Add music");
   await act(async () =>
@@ -169,6 +184,8 @@ test("host a room from a chat, steer it, then leave", async () => {
   });
   // Going back to the chat keeps the room.
   await tap("Back");
+  // The same player is still there, small but in sight.
+  expect(mockPlayer.source).toBe(source);
   await tap("Return to the listening room");
   await see("You’re the host");
   await tap("Leave the room");

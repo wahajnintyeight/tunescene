@@ -4,8 +4,9 @@ import { MoreHorizontal, type LucideIcon } from "lucide-react-native";
 import { Press } from "../motion";
 import { Text } from "../text";
 import { Btn, Row, T, useColors } from "../ui";
-import { credits, length, type Entry, type Order } from "./api";
+import { credits, length, soundOnly, type Entry, type Order } from "./api";
 import { Art } from "./Browse";
+import { warm } from "./Vibe";
 
 export function Round({
   Icon,
@@ -48,10 +49,13 @@ export function Round({
 export function Progress({
   target,
   total,
+  marks = [],
   seek,
 }: {
   target: () => number;
   total: number;
+  // Where somebody said something.
+  marks?: number[];
   seek?: (to: number) => void;
 }) {
   const c = useColors();
@@ -104,10 +108,28 @@ export function Progress({
             style={{
               height: 6,
               width: `${total ? Math.min(100, (at / total) * 100) : 0}%`,
-              backgroundColor: c.accent,
+              backgroundColor: warm[0],
             }}
           />
         </View>
+        {!!total &&
+          marks.map((m, i) => (
+            <View
+              key={i}
+              pointerEvents="none"
+              style={{
+                position: "absolute",
+                left: `${Math.min(100, (m / total) * 100)}%`,
+                marginLeft: -5,
+                width: 10,
+                height: 10,
+                borderRadius: 5,
+                borderWidth: 2,
+                borderColor: c.bg,
+                backgroundColor: warm[1],
+              }}
+            />
+          ))}
       </Pressable>
       <View
         importantForAccessibility="no-hide-descendants"
@@ -153,7 +175,12 @@ export function Queued({
 }) {
   const c = useColors();
   const { Track: m, ID: id } = entry;
-  const about = [credits(m), m.Duration ? length(m.Duration) : "", by]
+  const about = [
+    credits(m),
+    m.Duration ? length(m.Duration) : "",
+    soundOnly(m) && "Audius",
+    by,
+  ]
     .filter(Boolean)
     .join(" · ");
   return (

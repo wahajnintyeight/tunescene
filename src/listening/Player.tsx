@@ -36,7 +36,10 @@ export function Player({
   onEnded,
   onTrouble,
   onHeld,
+  small,
 }: {
+  // Away from the room: as small as YouTube allows, but still in sight.
+  small?: boolean;
   video: string;
   // The same song can be queued twice, so the entry says when it changes.
   entry: string;
@@ -183,14 +186,18 @@ export function Player({
   }
   return (
     <View
-      style={{
-        width: "100%",
-        aspectRatio: 16 / 9,
-        // The smallest YouTube allows.
-        minHeight: 200,
-        minWidth: 200,
-        backgroundColor: "#000",
-      }}
+      style={
+        // 200 is the smallest YouTube allows.
+        small
+          ? { width: 200, height: 200, backgroundColor: "#000" }
+          : {
+              width: "100%",
+              aspectRatio: 16 / 9,
+              minHeight: 200,
+              minWidth: 200,
+              backgroundColor: "#000",
+            }
+      }
     >
       <Web
         ref={view}

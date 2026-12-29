@@ -12,6 +12,7 @@ module.exports = {
   interpolate: (value, from, to) => to[value >= from[1] ? 1 : 0],
   useSharedValue: (value) => useRef({ value }).current,
   useAnimatedStyle: (fn) => fn(),
+  useFrameCallback: () => ({ setActive() {} }),
   useReducedMotion: () => true,
   withSpring: (x) => x,
   withTiming: (x) => x,

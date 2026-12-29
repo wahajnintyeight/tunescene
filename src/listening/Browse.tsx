@@ -2,6 +2,7 @@ import React, { useEffect, useRef, useState } from "react";
 import {
   ActivityIndicator,
   Image,
+  Linking,
   PixelRatio,
   ScrollView,
   TextInput,
@@ -11,7 +12,7 @@ import { useQuery } from "@tanstack/react-query";
 import { Check, ChevronRight, Disc3, Music2, Plus } from "lucide-react-native";
 import type { Request } from "../auth";
 import { Press } from "../motion";
-import { Bar, Btn, Empty, Segment, T, useBack, useColors } from "../ui";
+import { Bar, Btn, Empty, Row, Segment, T, useBack, useColors } from "../ui";
 import { Text } from "../text";
 import {
   album,
@@ -185,7 +186,7 @@ export function Browse({
   const found = useQuery({
     ...settled,
     queryKey: ["music", kind, term, limit],
-    enabled: !top && !!term,
+    enabled: !top && (!!term || kind === "indie"),
     queryFn: () => search(request, term, kind, limit),
     // Leaves the last results up while the next ones load.
     placeholderData: (old: Found | undefined, before) =>
@@ -267,7 +268,11 @@ export function Browse({
         <View style={{ paddingHorizontal: 20, gap: 10, paddingBottom: 6 }}>
           <TextInput
             accessibilityLabel="Search music"
-            placeholder="Songs, albums or artists"
+            placeholder={
+              kind === "indie"
+                ? "Independent songs on Audius"
+                : "Songs, albums or artists"
+            }
             placeholderTextColor={c.muted}
             value={text}
             onChangeText={write}
@@ -292,6 +297,7 @@ export function Browse({
               { text: "Songs" },
               { text: "Albums" },
               { text: "Artists" },
+              { text: "Indie" },
             ]}
             at={kinds.indexOf(kind)}
             on={(i) => {
@@ -335,7 +341,7 @@ export function Browse({
             style={{ marginTop: 24 }}
           />
         ) : !top ? (
-          !term ? (
+          !term && kind !== "indie" ? (
             <Empty
               Icon={Music2}
               title="What shall we play?"
@@ -345,15 +351,45 @@ export function Browse({
             <Empty
               Icon={Music2}
               title={`Nothing found for “${term}”`}
-              detail="Check the spelling, or look under albums or artists."
+              detail="Check the spelling, or look in another tab."
             />
           ) : (
             <>
+              {kind === "indie" && (
+                <T size={13} tone="muted">
+                  {(term ? "" : "Popular now. ") +
+                    "These keep playing with your screen off."}
+                </T>
+              )}
               {items.map((m) => line(m))}
               {found.data?.More && limit < 40 && (
                 <Btn disabled={found.isFetching} on={() => widen(40)}>
                   Show more
                 </Btn>
+              )}
+              {kind === "indie" && (
+                <View style={{ marginTop: 10, gap: 4 }}>
+                  <T size={12} tone="muted">
+                    Music from Audius, under its Open Music License.
+                  </T>
+                  <Row>
+                    {(
+                      [
+                        ["Terms", "https://audius.co/legal/api-terms"],
+                        ["Privacy", "https://audius.co/legal/privacy-policy"],
+                      ] as const
+                    ).map(([name, url]) => (
+                      <Btn
+                        small
+                        key={name}
+                        label={"Audius " + name.toLowerCase()}
+                        on={() => void Linking.openURL(url).catch(() => {})}
+                      >
+                        {name}
+                      </Btn>
+                    ))}
+                  </Row>
+                </View>
               )}
             </>
           )

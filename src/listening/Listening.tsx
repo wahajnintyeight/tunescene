@@ -2,16 +2,21 @@ import React, { useContext, useEffect, useMemo, useRef, useState } from "react";
 import { ActivityIndicator, StyleSheet, View } from "react-native";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import * as Crypto from "expo-crypto";
-import { Headphones } from "lucide-react-native";
+import * as Haptics from "expo-haptics";
+import { Headphones, LogOut } from "lucide-react-native";
 import type { Request } from "../auth";
 import type { Profile } from "../model";
-import { Press } from "../motion";
-import { Text } from "../text";
+import { Lift } from "../lift";
 import { Bar, Empty, useBack, useColors } from "../ui";
-import { explain, statusOf, type Room } from "./api";
+import { explain, statusOf, type Moment, type Room } from "./api";
 import { Browse, type Choice } from "./Browse";
-import { RoomScreen } from "./RoomScreen";
+import { useGroove } from "./groove";
+import { usePassing } from "./Moments";
+import type { Trouble } from "./Player";
+import { RoomScreen, type RoomView } from "./RoomScreen";
+import { Stage } from "./Stage";
 import { useListening } from "./state";
+import { Glow } from "./Vibe";
 
 type Rooms = {
   // Picks the first song, then opens a room with this friend.
@@ -21,6 +26,7 @@ type Rooms = {
   // Rooms still going. Undefined until the first answer.
   active?: string[];
 };
+const none: Moment[] = [];
 const Context = React.createContext<Rooms>({ start() {}, open() {} });
 export const useRooms = () => useContext(Context);
 
@@ -41,6 +47,14 @@ export function ListeningProvider({
   const [shown, show] = useState(false);
   const [peer, ask] = useState<Profile>();
   const [failed, fail] = useState("");
+  const [view, turn] = useState<RoomView>("room");
+  const [trouble, onTrouble] = useState<Trouble>();
+  const [held, onHeld] = useState<"" | "paused" | "tap">("");
+  const [nudge, push] = useState(0);
+  const [problem, complain] = useState("");
+  const [leaving, wait] = useState(false);
+  // Where the page below the player begins, for the keyboard.
+  const [top, measure] = useState(0);
   const live = useListening(request, me, id, shown);
   const rooms = useQuery({
     queryKey: ["rooms"],
@@ -72,6 +86,8 @@ export function ListeningProvider({
     if (id && id !== next)
       void request("/rooms/" + id + "/leave", "POST").catch(() => {});
     fail("");
+    complain("");
+    turn("room");
     follow(next);
     show(true);
   }
@@ -109,6 +125,10 @@ export function ListeningProvider({
     show(false);
     follow("");
     fail("");
+    complain("");
+    turn("room");
+    onTrouble(undefined);
+    onHeld("");
     cache.setQueryData<Room[]>(["rooms"], (all) =>
       all?.filter((r) => r.ID !== id),
     );
@@ -122,91 +142,151 @@ export function ListeningProvider({
   const active = rooms.data?.map((r) => r.ID);
   const value = useMemo(() => ({ start, open, active }), [id, active?.join()]);
   const covered = shown || !!peer;
+  const inside = live.joined && !live.closed;
+  // The room itself is on screen.
+  const full = shown && !peer && inside && !failed && !live.failed;
+  const groove = useGroove(
+    live.target,
+    inside && live.room?.Status === "playing",
+    live.current?.Track.BPM,
+  );
+  const passing = usePassing(
+    live.room?.Moments ?? none,
+    inside ? (live.current?.ID ?? "") : "",
+    live.target,
+  );
+  const say = async (Entry: string, Position: number, Body: string) => {
+    void Haptics.selectionAsync().catch(() => {});
+    try {
+      await live.mark(Entry, Position, Body);
+      complain("");
+      return true;
+    } catch (e) {
+      complain(
+        statusOf(e) === 400
+          ? "That song has left the queue."
+          : "That wasn’t sent. " + explain(e),
+      );
+      return false;
+    }
+  };
+  const leave = () => {
+    if (leaving) return;
+    wait(true);
+    complain("");
+    void live
+      .leave()
+      .then(left)
+      .catch((e) => complain(explain(e)))
+      .finally(() => wait(false));
+  };
+  const host = live.room?.Members.find((m) => m.Person.ID === live.room?.Host)
+    ?.Person.Name;
   return (
     <Context.Provider value={value}>
       {/* What fills this stays clear of the status bar. */}
       <View style={{ flex: 1 }}>
+        {full && <Glow groove={groove} />}
+        {full && view === "room" && (
+          <Bar
+            title="Listening together"
+            note={
+              live.hosting
+                ? "You’re the host"
+                : (host ?? "The host") + " is the host"
+            }
+            back={() => show(false)}
+            menu={{ Icon: LogOut, label: "Leave the room", on: leave }}
+          />
+        )}
+        {inside && (
+          <Stage
+            live={live}
+            full={full}
+            groove={groove}
+            passing={passing[passing.length - 1]?.Body ?? ""}
+            nudge={nudge}
+            open={() => {
+              ask(undefined);
+              show(true);
+            }}
+            say={say}
+            onTrouble={onTrouble}
+            onHeld={onHeld}
+          />
+        )}
         <View
           style={{ flex: 1 }}
-          importantForAccessibility={covered ? "no-hide-descendants" : "auto"}
-          accessibilityElementsHidden={covered}
+          onLayout={(e) => measure(e.nativeEvent.layout.y)}
         >
-          {!shown && live.joined && (
-            <Press
-              accessibilityRole="button"
-              accessibilityLabel="Return to the listening room"
-              onPress={() => show(true)}
-              style={{
-                minHeight: 48,
-                marginHorizontal: 12,
-                marginTop: 4,
-                borderRadius: 24,
-                paddingHorizontal: 16,
-                flexDirection: "row",
-                alignItems: "center",
-                gap: 10,
-                backgroundColor: c.accent,
-              }}
+          <Lift.Provider value={top}>
+            <View
+              // The room lets its light through, so this must not show.
+              style={{ flex: 1, opacity: full ? 0 : 1 }}
+              importantForAccessibility={
+                covered ? "no-hide-descendants" : "auto"
+              }
+              accessibilityElementsHidden={covered}
             >
-              <Headphones size={18} color={c.on} />
-              <Text
-                numberOfLines={1}
-                style={{
-                  flex: 1,
-                  fontSize: 14,
-                  fontWeight: "600",
-                  color: c.on,
-                }}
+              {children}
+            </View>
+            {covered && (
+              <View
+                style={[
+                  StyleSheet.absoluteFill,
+                  { backgroundColor: full ? undefined : c.bg },
+                ]}
               >
-                {live.current?.Track.Title ?? "Listening room"}
-              </Text>
-              <Text style={{ fontSize: 14, fontWeight: "700", color: c.on }}>
-                Return
-              </Text>
-            </Press>
-          )}
-          {children}
-        </View>
-        {covered && (
-          <View style={[StyleSheet.absoluteFill, { backgroundColor: c.bg }]}>
-            {peer ? (
-              <Browse
-                request={request}
-                title={"Listen with " + peer.Name}
-                back={() => ask(undefined)}
-                choose={create}
-              />
-            ) : live.closed ? (
-              <Message
-                title="This room has ended"
-                detail="Start a new one from the chat."
-                back={left}
-              />
-            ) : failed || live.failed ? (
-              <Message
-                title="Couldn’t open the room"
-                detail={failed || "Check your connection and try again."}
-                back={left}
-                again={() => {
-                  fail("");
-                  if (failed) void enter();
-                  else void live.refetch();
-                }}
-              />
-            ) : live.joined ? (
-              <RoomScreen
-                key={id}
-                live={live}
-                me={me}
-                request={request}
-                minimise={() => show(false)}
-                left={left}
-              />
-            ) : (
-              <Message back={() => show(false)} />
+                {peer ? (
+                  <Browse
+                    request={request}
+                    title={"Listen with " + peer.Name}
+                    back={() => ask(undefined)}
+                    choose={create}
+                  />
+                ) : live.closed ? (
+                  <Message
+                    title="This room has ended"
+                    detail="Start a new one from the chat."
+                    back={left}
+                  />
+                ) : failed || live.failed ? (
+                  <Message
+                    title="Couldn’t open the room"
+                    detail={failed || "Check your connection and try again."}
+                    back={left}
+                    again={() => {
+                      fail("");
+                      if (failed) void enter();
+                      else void live.refetch();
+                    }}
+                  />
+                ) : full ? (
+                  <RoomScreen
+                    key={id}
+                    live={live}
+                    me={me}
+                    request={request}
+                    minimise={() => show(false)}
+                    view={view}
+                    turn={turn}
+                    groove={groove}
+                    passing={passing}
+                    say={say}
+                    trouble={trouble}
+                    held={held}
+                    rejoin={() => push((n) => n + 1)}
+                    failed={problem}
+                    fail={complain}
+                    leaving={leaving}
+                  />
+                ) : (
+                  <Message back={() => show(false)} />
+                )}
+              </View>
             )}
-          </View>
-        )}
+          </Lift.Provider>
+        </View>
       </View>
     </Context.Provider>
   );

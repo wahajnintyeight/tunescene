@@ -11,6 +11,7 @@ import { useRooms } from "./listening/Listening";
 import React, { useRef, useState } from "react";
 import Animated from "react-native-reanimated";
 import { arrive } from "./motion";
+import { Lift } from "./lift";
 import { Text } from "./text";
 import {
   View,
@@ -391,7 +392,11 @@ export function Chat({
       gap: 4,
     }) as const;
   return (
-    <KeyboardAvoidingView behavior="padding" style={{ flex: 1 }}>
+    <KeyboardAvoidingView
+      behavior="padding"
+      keyboardVerticalOffset={React.useContext(Lift)}
+      style={{ flex: 1 }}
+    >
       <Animated.View style={{ flex: 1 }} entering={arrive.push}>
         <Bar
           title={peer.Name}
