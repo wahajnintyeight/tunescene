@@ -1,5 +1,5 @@
 import React, { useState, useEffect, useMemo } from "react";
-import { AppState, View, ActivityIndicator } from "react-native";
+import { AppState, Pressable, View, ActivityIndicator } from "react-native";
 import { useFonts } from "expo-font";
 import { ask } from "./ask";
 import { faces } from "./text";
@@ -30,6 +30,7 @@ import {
   Bell,
   MoreHorizontal,
   Settings as Gear,
+  X,
 } from "lucide-react-native";
 import {
   base,
@@ -56,7 +57,13 @@ import {
   useColors,
   failure,
 } from "./ui";
-import type { Page, Profile, Event, Talk } from "./model";
+import {
+  favorites,
+  type Page,
+  type Profile,
+  type Event,
+  type Talk,
+} from "./model";
 import { Editor } from "./Profile";
 import { PhotoManager } from "./PhotoEditor";
 import { WidgetScreen } from "./Widgets";
@@ -527,18 +534,34 @@ function Tabs({
     else return false;
     return true;
   });
+  const guard = safety && top && (
+    <Safety
+      p={top.p}
+      busy={busy}
+      close={() => protect(false)}
+      report={(reason) => choose(top.p, "report", reason)}
+      block={() => choose(top.p, "block")}
+    />
+  );
   if (top?.at === "chat")
     return (
-      <Chat
-        key={top.p.ID}
-        peer={top.p}
-        me={me}
-        request={request}
-        send={send}
-        back={back}
-        profile={() => open(top.p)}
-        outbox={outbox}
-      />
+      <>
+        <Chat
+          key={top.p.ID}
+          peer={top.p}
+          me={me}
+          request={request}
+          send={send}
+          back={back}
+          profile={() => open(top.p)}
+          protect={() => {
+            rest();
+            protect(true);
+          }}
+          outbox={outbox}
+        />
+        {guard}
+      </>
     );
   if (top) {
     const detail = top.p;
@@ -573,15 +596,7 @@ function Tabs({
             </Btn>
           </Row>
         )}
-        {safety && (
-          <Safety
-            p={detail}
-            busy={busy}
-            close={() => protect(false)}
-            report={(reason) => choose(detail, "report", reason)}
-            block={() => choose(detail, "block")}
-          />
-        )}
+        {guard}
       </PageView>
     );
   }
@@ -606,6 +621,7 @@ function Tabs({
         disabled: busy,
         on: () => choose(p, "connect"),
       }}
+      decline={() => choose(p, "pass")}
       on={() => open(p)}
     />
   ));
@@ -750,14 +766,47 @@ function Tabs({
               />
             )}
             {tab === 1 && (
-              <Field
-                bare
-                label="Search people and interests"
-                placeholder="Search people and interests"
-                value={query}
-                onChangeText={search}
-                maxLength={80}
-              />
+              <View style={{ justifyContent: "center" }}>
+                <Field
+                  bare
+                  label="Search people and interests"
+                  placeholder="Search people and interests"
+                  value={query}
+                  onChangeText={search}
+                  maxLength={80}
+                />
+                {!!query && (
+                  <Pressable
+                    accessibilityRole="button"
+                    accessibilityLabel="Clear search"
+                    onPress={() => search("")}
+                    style={{
+                      position: "absolute",
+                      right: 4,
+                      width: 48,
+                      height: 48,
+                      alignItems: "center",
+                      justifyContent: "center",
+                    }}
+                  >
+                    <X size={20} color={c.muted} />
+                  </Pressable>
+                )}
+              </View>
+            )}
+            {tab === 1 && !query && !!favorites(me, 8).length && (
+              <View style={{ gap: 8 }}>
+                <T size={14} tone="muted">
+                  Who else likes…
+                </T>
+                <Row>
+                  {favorites(me, 8).map((x) => (
+                    <Btn small key={x} on={() => search(x)}>
+                      {x}
+                    </Btn>
+                  ))}
+                </Row>
+              </View>
             )}
             {tab === 2 && !!asks.length && (
               <View style={{ gap: 8 }}>
@@ -801,14 +850,14 @@ function Tabs({
                       region
                         ? "There may be more people elsewhere."
                         : tasted
-                          ? "New people show up here as they join. Pull down to check again."
+                          ? "New people show up here as they join. More picks help us place you."
                           : "Add what you love, so we can show who shares it."
                     }
                     action={
                       region
                         ? { text: "Look worldwide", on: () => local(false) }
                         : tasted
-                          ? undefined
+                          ? { text: "Add more taste", on: () => edit("taste") }
                           : { text: "Add your taste", on: () => edit("taste") }
                     }
                   />

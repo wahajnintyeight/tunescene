@@ -24,6 +24,7 @@
 - Profiles open with what both people like. Report and block sit in a menu that says what each does. Blocks can be lifted in Settings. There is no mute or remove friend yet.
 - Explore searches everyone’s names, usernames and shared taste on the gateway. A tab badge counts connection requests, which sit above friends. Profile photos open whole, without pinch zoom.
 
+- Discover cards and requests show shared picks, and a request can be declined from its row. Explore suggests searches from the member’s own taste and clears with one tap, a new chat offers first lines, and a session shows its question before the invitation is sent. Report and block open from a chat too.
 - A hidden text field keeps the Android back gesture working after typing (src/Rest.tsx).
 
 ## Verified locally

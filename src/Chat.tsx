@@ -9,7 +9,7 @@ import {
   KeyboardAvoidingView,
   Pressable,
 } from "react-native";
-import { Clapperboard, Music2, Shuffle } from "lucide-react-native";
+import { MoreHorizontal } from "lucide-react-native";
 import { Avatar, eventTitle } from "./People";
 import { useInfiniteQuery } from "@tanstack/react-query";
 import {
@@ -17,7 +17,9 @@ import {
   clock,
   dayName,
   messageLimit,
+  openers,
   pickLimit,
+  questions,
   roomState,
   sameDay,
   swapState,
@@ -31,9 +33,8 @@ import {
   Bar,
   Btn,
   Dialog,
-  Group,
-  Item,
   Note,
+  Segment,
   T,
   Row,
   actions,
@@ -41,6 +42,7 @@ import {
   failure,
   useBack,
 } from "./ui";
+const kinds = ["Music", "Movies", "Mixed"];
 export type Send = (
   p: Profile,
   k: string,
@@ -75,6 +77,7 @@ export function Chat({
   request,
   back,
   profile,
+  protect,
   outbox,
 }: {
   peer: Profile;
@@ -83,10 +86,13 @@ export function Chat({
   request: Request;
   back: () => void;
   profile: () => void;
+  // Opens the menu to report or block.
+  protect: () => void;
   outbox: Outbox;
 }) {
   const [body, write] = useState(outbox.drafts[peer.ID] ?? ""),
     [inviting, invite] = useState(false),
+    [kind, about] = useState(2),
     [room, pick] = useState(""),
     [busy, wait] = useState(false),
     [secret, hide] = useState(false);
@@ -213,37 +219,43 @@ export function Chat({
                   on: () => invite(true),
                 }
           }
+          menu={
+            active
+              ? undefined
+              : { Icon: MoreHorizontal, label: "Report or block", on: protect }
+          }
         />
         {inviting && (
           <Dialog onClose={() => invite(false)}>
             <T size={20}>Start a session</T>
-            <T tone="muted">
-              {"Answer a question and swap picks together. " +
-                peer.Name +
-                " gets an invitation when you choose one."}
+            <Segment
+              options={kinds.map((text) => ({ text }))}
+              at={kind}
+              on={about}
+            />
+            <T tone="muted" size={14}>
+              You’ll both answer
             </T>
-            <Group title="About">
-              {(
-                [
-                  ["Music", Music2],
-                  ["Movies", Clapperboard],
-                  ["Mixed", Shuffle],
-                ] as const
-              ).map(([k, Icon]) => (
-                <Item
-                  key={k}
-                  Icon={Icon}
-                  title={k}
-                  on={() => {
-                    invite(false);
-                    void post("invite", k);
-                  }}
-                />
-              ))}
-            </Group>
+            <T bold>{questions[kinds[kind]]}</T>
+            <T tone="muted" size={15}>
+              {"1. " +
+                peer.Name +
+                " gets an invitation and joins.\n2. You each lock in a secret pick.\n3. Both picks are revealed together."}
+            </T>
             <View style={actions}>
               <Btn small on={() => invite(false)}>
                 Cancel
+              </Btn>
+              <Btn
+                small
+                primary
+                disabled={busy}
+                on={() => {
+                  invite(false);
+                  void post("invite", kinds[kind]);
+                }}
+              >
+                Send invitation
               </Btn>
             </View>
           </Dialog>
@@ -258,13 +270,7 @@ export function Chat({
               {active && (
                 <>
                   <T tone="accent">Your question</T>
-                  <T>
-                    {category === "Music"
-                      ? "Which song would you put on repeat?"
-                      : category === "Movies"
-                        ? "Which movie would you love to see again for the first time?"
-                        : "Which song would fit the ending of your favorite movie?"}
-                  </T>
+                  <T>{questions[category ?? ""] ?? questions.Mixed}</T>
                   <Row>
                     <Btn on={() => post("react", "♥", room)} disabled={busy}>
                       ♥ React
@@ -329,7 +335,27 @@ export function Chat({
                 data={shown}
                 keyExtractor={(e) => e.Nonce || String((e as Event).Seq)}
                 ListEmptyComponent={
-                  <T tone="muted">Start with a favorite song or movie.</T>
+                  <View style={{ gap: 8, alignItems: "flex-start" }}>
+                    <T tone="muted" size={14}>
+                      Need a first line? Tap one to edit it.
+                    </T>
+                    {openers(peer).map((line) => (
+                      <Pressable
+                        key={line}
+                        accessibilityRole="button"
+                        onPress={() => set(line)}
+                        style={{
+                          paddingHorizontal: 16,
+                          paddingVertical: 11,
+                          borderRadius: 20,
+                          borderWidth: 1,
+                          borderColor: c.line,
+                        }}
+                      >
+                        <T size={15}>{line}</T>
+                      </Pressable>
+                    ))}
+                  </View>
                 }
                 ListFooterComponent={
                   q.hasNextPage ? (

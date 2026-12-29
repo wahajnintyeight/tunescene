@@ -13,6 +13,8 @@ import {
   addTags,
   byteSize,
   dayName,
+  favorites,
+  openers,
 } from "../src/model.ts";
 import {
   centred,
@@ -151,4 +153,11 @@ test("message size counts bytes as the gateway does", () => {
 test("a pick keeps its commas and is never added twice", () => {
   const title = "The Good, the Bad and the Ugly";
   assert.deepEqual(addTags(["Heat"], [title, "HEAT"]), ["Heat", title]);
+});
+test("first lines come from shared taste, then the other person's own", () => {
+  const p = { Prompt: "", Tags: { artists: ["IU"], genres: ["K-pop"] } };
+  assert.match(openers({ ...p, Shared: ["Mitski"] })[0], /Mitski/);
+  assert.match(openers({ ...p, Shared: null })[0], /IU/);
+  assert.equal(openers({ Prompt: "", Tags: {} }).length, 1);
+  assert.deepEqual(favorites(p, 5), ["IU", "K-pop"]);
 });

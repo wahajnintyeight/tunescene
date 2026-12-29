@@ -3,7 +3,7 @@ import { TextInput, View } from "react-native";
 import { X } from "lucide-react-native";
 import { Text } from "./text";
 import { Press } from "./motion";
-import { Labelled, useColors } from "./ui";
+import { Btn, Labelled, Row, useColors } from "./ui";
 import { addTags, tags } from "./model";
 
 // Picks as chips. A comma or Enter turns what is typed into one, and the text
@@ -12,6 +12,7 @@ export function TagField({
   label,
   placeholder,
   hint,
+  ideas = [],
   items,
   text,
   set,
@@ -20,6 +21,8 @@ export function TagField({
   label: string;
   placeholder: string;
   hint?: string;
+  // Common picks to add with one tap.
+  ideas?: string[];
   items: string[];
   text: string;
   set: (items: string[]) => void;
@@ -30,6 +33,9 @@ export function TagField({
     if (tags(typed).length) set(addTags(items, tags(typed)));
     type("");
   };
+  const more = ideas.filter(
+    (x) => !items.some((y) => y.toLowerCase() === x.toLowerCase()),
+  );
   return (
     <Labelled label={label} hint={hint}>
       <View
@@ -99,6 +105,20 @@ export function TagField({
           }}
         />
       </View>
+      {!!more.length && (
+        <Row>
+          {more.map((x) => (
+            <Btn
+              small
+              key={x}
+              label={"Add " + x}
+              on={() => set(addTags(items, [x]))}
+            >
+              {"+ " + x}
+            </Btn>
+          ))}
+        </Row>
+      )}
     </Labelled>
   );
 }

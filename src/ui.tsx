@@ -206,22 +206,6 @@ export function Segment({
     </View>
   );
 }
-function Mark({ on }: { on: boolean }) {
-  const c = useColors();
-  const size = useGlide(on ? 1 : 0);
-  const style = useAnimatedStyle(() => ({
-    opacity: size.value,
-    transform: [{ scaleX: size.value }],
-  }));
-  return (
-    <Animated.View
-      style={[
-        { width: 16, height: 3, borderRadius: 2, backgroundColor: c.accent },
-        style,
-      ]}
-    />
-  );
-}
 // How many are unread.
 export function Count({ n }: { n: number }) {
   const c = useColors();
@@ -243,7 +227,7 @@ export function Count({ n }: { n: number }) {
     </View>
   );
 }
-// The floating bar at the bottom. Icons only, named for screen readers.
+// The floating bar at the bottom.
 export function TabBar({
   tabs,
   at,
@@ -276,8 +260,8 @@ export function TabBar({
           onPress={() => on(i)}
           style={{
             flex: 1,
-            minHeight: 58,
-            gap: 6,
+            minHeight: 60,
+            gap: 5,
             alignItems: "center",
             justifyContent: "center",
           }}
@@ -290,7 +274,18 @@ export function TabBar({
               </View>
             )}
           </View>
-          <Mark on={at === i} />
+          <Text
+            numberOfLines={1}
+            // The bar cannot grow, so its labels stop growing with it.
+            maxFontSizeMultiplier={1.2}
+            style={{
+              fontSize: 11,
+              fontWeight: at === i ? "700" : "500",
+              color: at === i ? c.accent : c.muted,
+            }}
+          >
+            {title}
+          </Text>
         </Press>
       ))}
     </View>

@@ -113,6 +113,8 @@ export function Deck({
               accessibilityLabel={[
                 "Open profile for " + p.Name,
                 place(p),
+                p.Shared?.length &&
+                  "You both like " + p.Shared.slice(0, 3).join(", "),
                 p.Score && p.Score + "% taste overlap",
               ]
                 .filter(Boolean)

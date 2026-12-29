@@ -567,12 +567,35 @@ test("an empty chat shows its prompt the right way up", async () => {
   const chat = () =>
     h(Chat, { ...props, request: ask, send: async () => {}, back() {} });
   show(chat());
-  await screen.findByText("Start with a favorite song or movie.");
+  await screen.findByText(/Need a first line/);
+  // A first line lands in the message box to edit, and is not sent.
+  const line = "What have you had on repeat lately?";
+  fireEvent.press(screen.getByText(line));
+  screen.getByDisplayValue(line);
   expect(screen.UNSAFE_getByType(FlatList).props.inverted).toBe(false);
   events = [{ Seq: 1, Kind: "message", Body: "Hi", Sender: "m", Peer: "p" }];
   await act(async () => void (await cache.invalidateQueries()));
   await screen.findByText("Hi");
   expect(screen.UNSAFE_getByType(FlatList).props.inverted).toBe(true);
+});
+test("a request says what is shared and can be declined", () => {
+  const { PersonRow } = require("../src/People");
+  const accept = jest.fn(),
+    decline = jest.fn();
+  const p = {
+    ID: "p",
+    Name: "Zoya",
+    Handle: "zoya",
+    Relation: "incoming",
+    Shared: ["Mitski", "Arrival", "IU"],
+    Tags: {},
+  };
+  const quick = { text: "Accept", on: accept };
+  show(h(PersonRow, { p, tab: 2, quick, decline, on() {} }));
+  screen.getByText("You both like Mitski and Arrival");
+  fireEvent.press(screen.getByLabelText("Decline Zoya"));
+  expect(decline).toHaveBeenCalledTimes(1);
+  expect(accept).not.toHaveBeenCalled();
 });
 test("a new profile starts from the Google name and offers the photo", async () => {
   const identify = jest.fn(async () => ({
@@ -672,7 +695,7 @@ test("match avatars and cards share one download of the main photo", async () =>
   // Two views of one photo share a download.
   expect(request.mock.calls).toEqual([["/photos/a?link=1"]]);
 });
-test("the first look shows the photo, name and place but no details", async () => {
+test("the first look shows the photo, place and shared taste but no story", async () => {
   const p = {
     ...server,
     Country: "Spain",
@@ -687,8 +710,9 @@ test("the first look shows the photo, name and place but no details", async () =
   );
   expect(screen.getByText("Ari")).toBeTruthy();
   expect(screen.getByText("Spain")).toBeTruthy();
-  expect(screen.getByText("40% taste overlap")).toBeTruthy();
-  expect(screen.queryByText(/A long story|Björk|@/)).toBeNull();
+  expect(screen.getByText(/40% taste overlap/)).toBeTruthy();
+  expect(screen.getByText("Björk")).toBeTruthy();
+  expect(screen.queryByText(/A long story|@/)).toBeNull();
 });
 test("full profiles page through photos without refetching them", async () => {
   show(h(Card, { p: server }));

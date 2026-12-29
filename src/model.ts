@@ -52,6 +52,35 @@ export type Event = {
   Created: string;
   Nonce?: string;
 };
+// The lists that say most about a person, in the order worth showing.
+const telling = ["artists", "movies", "shows", "songs", "genres"];
+// A few picks to stand for someone's taste, or to search for.
+export const favorites = (p: Profile, most: number) =>
+  telling
+    .map((k) => (p.Tags?.[k] ?? []).slice(0, 3))
+    .flat()
+    .slice(0, most);
+// First lines for a new chat, from what the two share or the other one asked.
+export function openers(p: Profile) {
+  const shared = p.Shared ?? [];
+  return [
+    shared[0] && `We both like ${shared[0]}. What got you into it?`,
+    shared[1] && `${shared[0]} or ${shared[1]}, if you had to choose?`,
+    p.Prompt && `“${p.Prompt}” Here’s mine: `,
+    !shared.length &&
+      p.Tags?.artists?.[0] &&
+      `Where should I start with ${p.Tags.artists[0]}?`,
+    "What have you had on repeat lately?",
+  ]
+    .filter((x): x is string => !!x)
+    .slice(0, 3);
+}
+// What each kind of session asks both people.
+export const questions: Record<string, string> = {
+  Music: "Which song would you put on repeat?",
+  Movies: "Which movie would you love to see again for the first time?",
+  Mixed: "Which song would fit the ending of your favorite movie?",
+};
 // A row of the inbox, newest first. Last is null until someone writes.
 export type Talk = { Person: Profile; Last: Event | null; Unread: number };
 export type Page = { People: Profile[]; Next: string };

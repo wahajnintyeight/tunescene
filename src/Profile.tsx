@@ -78,12 +78,15 @@ const examples: Record<string, string> = {
   watchlist: "Add something to watch",
   intentions: "Add your own",
 };
+const ideas: Record<string, string[]> = {
+  genres: ["Pop", "Hip hop", "Indie", "Rock", "R&B", "Electronic", "Jazz"],
+  "film genres": ["Drama", "Comedy", "Horror", "Sci-fi", "Romance", "Thriller"],
+};
 const extra = [
   "albums",
   "curious about",
   "directors",
   "actors",
-  "film genres",
   "watched",
   "watchlist",
 ];
@@ -428,6 +431,7 @@ export function Editor({
             key={k}
             label={k === "intentions" ? "Something else" : sentence(k)}
             placeholder={examples[k]}
+            ideas={ideas[k]}
             items={values[k] ?? []}
             text={typing[k] ?? ""}
             set={(list) => change((v) => ({ ...v, [k]: list }))}

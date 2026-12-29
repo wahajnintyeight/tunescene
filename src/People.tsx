@@ -10,9 +10,10 @@ import {
   Clapperboard,
   Languages,
   HeartHandshake,
+  X,
 } from "lucide-react-native";
 import { Btn, Count, T, useColors } from "./ui";
-import { clock, dayName, type Profile, type Talk } from "./model";
+import { clock, dayName, favorites, type Profile, type Talk } from "./model";
 import type { Pending } from "./outbox";
 import { Gallery, Photo, type Picture } from "./images";
 import { Widgets } from "./Widgets";
@@ -57,9 +58,11 @@ export function Avatar({ p, size = 48 }: { p: Profile; size?: number }) {
 }
 export const place = (p: Profile) =>
   [p.City, p.Country].filter(Boolean).join(", ");
-// First look in Discover. The photo fills the card, and everything else waits
-// until the member opens the profile.
+// First look in Discover: a face, and what there is to talk about. The rest
+// waits until the member opens the profile.
 export function Cover({ p }: { p: Profile }) {
+  const shared = p.Shared ?? [];
+  const picks = shared.length ? shared.slice(0, 3) : favorites(p, 3);
   return (
     <LinearGradient
       colors={colors(p)}
@@ -96,7 +99,7 @@ export function Cover({ p }: { p: Profile }) {
           left: 0,
           right: 0,
           bottom: 0,
-          height: 200,
+          height: 300,
         }}
       />
       <View
@@ -132,10 +135,44 @@ export function Cover({ p }: { p: Profile }) {
               Wants to connect
             </Text>
           )}
-          {!!p.Score && (
-            <Text style={{ fontSize: 15, fontWeight: "600", color: "#5EEAD4" }}>
-              {p.Score}% taste overlap
-            </Text>
+          {!!picks.length && (
+            <View style={{ gap: 8, marginTop: 6 }}>
+              <Text
+                style={{
+                  fontSize: 14,
+                  fontWeight: "600",
+                  color: shared.length ? "#5EEAD4" : "#E5E2FB",
+                }}
+              >
+                {shared.length
+                  ? `You both like · ${p.Score}% taste overlap`
+                  : "Into"}
+              </Text>
+              <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 6 }}>
+                {[
+                  ...picks,
+                  ...(shared.length > 3 ? [`+${shared.length - 3}`] : []),
+                ].map((x) => (
+                  <Text
+                    key={x}
+                    numberOfLines={1}
+                    style={{
+                      maxWidth: "100%",
+                      overflow: "hidden",
+                      paddingHorizontal: 12,
+                      paddingVertical: 6,
+                      borderRadius: 16,
+                      backgroundColor: "#FFFFFF2E",
+                      fontSize: 15,
+                      fontWeight: "600",
+                      color: "#FFFFFF",
+                    }}
+                  >
+                    {x}
+                  </Text>
+                ))}
+              </View>
+            </View>
           )}
         </View>
         <View
@@ -169,6 +206,7 @@ export function PersonRow({
   talk,
   unsent,
   quick,
+  decline,
   on,
 }: {
   p: Profile;
@@ -178,6 +216,8 @@ export function PersonRow({
   unsent?: Pending;
   // The likeliest next step, without opening the profile.
   quick?: { text: string; disabled?: boolean; on: () => void };
+  // Turns down a request.
+  decline?: () => void;
   on: () => void;
 }) {
   const c = useColors();
@@ -203,7 +243,13 @@ export function PersonRow({
               : eventTitle[last.Kind] + (last.Body ? " · " + last.Body : ""))
           : "Start chatting"
       : tab === 2
-        ? status
+        ? p.Relation === "incoming"
+          ? p.Shared?.length
+            ? "You both like " + p.Shared.slice(0, 2).join(" and ")
+            : favorites(p, 2).length
+              ? "Into " + favorites(p, 2).join(" and ")
+              : place(p) || status
+          : status
         : [status, p.Country, ...(p.Shared ?? []).slice(0, 2)]
             .filter(Boolean)
             .join(" · ");
@@ -223,7 +269,10 @@ export function PersonRow({
         accessibilityLabel={
           p.Name +
           " · " +
-          (tab === 1 ? "@" + p.Handle : detail) +
+          (tab === 1
+            ? "@" + p.Handle
+            : (tab === 2 && p.Relation === "incoming" ? status + " · " : "") +
+              detail) +
           (unread ? ` · ${unread} unread` : "")
         }
         onPress={on}
@@ -295,6 +344,25 @@ export function PersonRow({
         >
           {quick.text}
         </Btn>
+      )}
+      {decline && (
+        <Press
+          accessibilityRole="button"
+          accessibilityLabel={"Decline " + p.Name}
+          disabled={quick?.disabled}
+          hitSlop={6}
+          onPress={decline}
+          style={{
+            width: 36,
+            height: 36,
+            borderRadius: 18,
+            alignItems: "center",
+            justifyContent: "center",
+            backgroundColor: c.soft,
+          }}
+        >
+          <X size={18} color={c.ink} />
+        </Press>
       )}
     </View>
   );

@@ -264,7 +264,11 @@ test("adult onboarding, pass, undo, incoming request, live session, report, bloc
   expect(
     (await peer("/events")).filter((e) => e.Kind === "invite"),
   ).toHaveLength(0);
+  await icon("Movies");
+  await shown(/see again for the first time/);
   await icon("Mixed");
+  await shown(/ending of your favorite movie/);
+  await tap("Send invitation");
   await shown(/Waiting for Tala/);
   const invite = (await peer("/events")).find((e) => e.Kind === "invite");
   await act(async () => {
