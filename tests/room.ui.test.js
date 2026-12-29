@@ -110,7 +110,12 @@ test("typing is throttled, stopped and expires; changes coalesce", async () => {
     ws.frame("chatChanged");
     jest.advanceTimersByTime(250);
   });
-  expect(spy).toHaveBeenCalledTimes(2);
+  // One round, however many changes: messages, chats and listening rooms.
+  expect(spy.mock.calls.map(([q]) => q.queryKey[0])).toEqual([
+    "events",
+    "chats",
+    "rooms",
+  ]);
 });
 test("typing stops when the text is emptied and before the chat closes", async () => {
   const screen = setup({ get: async () => "token" });

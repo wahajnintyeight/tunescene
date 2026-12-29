@@ -13,6 +13,8 @@ export function refreshChat(cache: QueryClient) {
       pending.delete(cache);
       void cache.invalidateQueries({ queryKey: ["events"] });
       void cache.invalidateQueries({ queryKey: ["chats"] });
+      // An invitation to listen arrives as a message.
+      void cache.invalidateQueries({ queryKey: ["rooms"] });
     }, 250),
   );
 }

@@ -278,7 +278,7 @@ function Home({ session, exit }: { session: Session; exit: () => void }) {
           refreshChat(cache);
           void cache.invalidateQueries({
             predicate: (q) =>
-              !["me", "events", "chats", "music"].includes(
+              !["me", "events", "chats", "music", "room", "rooms"].includes(
                 String(q.queryKey[0]),
               ),
           });
