@@ -3,7 +3,6 @@ import { AppState, View, ActivityIndicator } from "react-native";
 import { useFonts } from "expo-font";
 import { ask } from "./ask";
 import { faces } from "./text";
-import { Press } from "./motion";
 import { Prompts } from "./Prompt";
 import { usePush, type Tap } from "./Push";
 import { useOutbox, type Outbox } from "./outbox";
@@ -44,6 +43,7 @@ import {
 import {
   Bar,
   Btn,
+  Empty,
   IconBtn,
   Row,
   Segment,
@@ -69,7 +69,7 @@ import { Landing } from "./Landing";
 import { SettingsScreen } from "./Settings";
 import { RequestProvider } from "./images";
 import type { Draft } from "./media";
-import { Card, PersonRow, eventTitle } from "./People";
+import { Card, PersonRow } from "./People";
 import { useBack } from "./ui";
 import { Deck } from "./Deck";
 import { Chat, type Send } from "./Chat";
@@ -520,6 +520,15 @@ function Tabs({
       : tab === 3
         ? talks.map((t) => t.Person)
         : friends;
+  const requests = friends.filter((p) => p.Relation === "incoming");
+  // Messages have their own tab, so this is everything else friends did.
+  const happened = (inbox.data ?? []).flatMap((e) => {
+    const who = talks.find((t) => t.Person.ID === e.Sender)?.Person;
+    return who && !["read", "message"].includes(e.Kind) ? [{ e, who }] : [];
+  });
+  const tasted = Object.entries(me.Tags ?? {}).some(
+    ([k, v]) => v.length && !["watched", "watchlist"].includes(k),
+  );
   const listing = !alerts && tab > 0 && tab < 4;
   return (
     <>
@@ -620,55 +629,42 @@ function Tabs({
         )}
         {alerts ? (
           <>
-            {friends
-              .filter((p) => p.Relation === "incoming")
-              .map((p) => (
-                <Btn key={p.ID} on={() => open(p)}>
-                  {p.Name} wants to connect
-                </Btn>
-              ))}
+            {requests.map((p) => (
+              <PersonRow
+                key={p.ID}
+                p={p}
+                tab={2}
+                quick={{
+                  text: "Accept",
+                  disabled: busy,
+                  on: () => choose(p, "connect"),
+                }}
+                on={() => open(p)}
+              />
+            ))}
             {inbox.isError && !inbox.data ? (
               <Btn on={() => inbox.refetch()}>Retry activity</Btn>
-            ) : inbox.isLoading ? (
+            ) : inbox.isLoading || contacts.isLoading ? (
               <ActivityIndicator />
-            ) : !inbox.data?.some(
-                (e) => e.Sender !== me.ID && e.Kind !== "read",
-              ) ? (
-              <T>No recent messages.</T>
             ) : (
-              inbox.data
-                ?.filter((e) => e.Sender !== me.ID && e.Kind !== "read")
-                .map((e) => {
-                  const who = talks.find(
-                    (t) => t.Person.ID === e.Sender,
-                  )?.Person;
-                  const caption =
-                    eventTitle[e.Kind] +
-                    " · " +
-                    new Date(e.Created).toLocaleDateString();
-                  return who ? (
-                    <Press
-                      key={e.Seq}
-                      accessibilityRole="button"
-                      accessibilityLabel={"Chat with " + who.Name}
-                      onPress={() => talk(who)}
-                      style={{
-                        padding: 14,
-                        gap: 4,
-                        borderRadius: 20,
-                        backgroundColor: c.panel,
-                      }}
-                    >
-                      <T bold>{who.Name}</T>
-                      <T size={14} tone="muted">
-                        {caption}
-                      </T>
-                    </Press>
-                  ) : (
-                    <T key={e.Seq}>A friend · {caption}</T>
-                  );
-                })
+              !requests.length &&
+              !happened.length && (
+                <Empty
+                  Icon={Bell}
+                  title="Nothing new yet"
+                  detail="Connection requests, session invitations and picks show up here."
+                />
+              )
             )}
+            {happened.map(({ e, who }) => (
+              <PersonRow
+                key={e.Seq}
+                p={who}
+                tab={3}
+                talk={{ Person: who, Last: e, Unread: 0 }}
+                on={() => talk(who)}
+              />
+            ))}
           </>
         ) : tab === 4 ? (
           <Me me={me} open={edit} />
@@ -683,7 +679,8 @@ function Tabs({
             )}
             {tab === 1 && (
               <Field
-                label="Search loaded profiles by artist, movie or interest"
+                bare
+                label="Search people and interests"
                 placeholder="Search people and interests"
                 value={query}
                 onChangeText={search}
@@ -705,7 +702,20 @@ function Tabs({
                     choose={(k) => choose(users[0], k)}
                   />
                 ) : (
-                  <T>You’re caught up. Check back for new people.</T>
+                  <Empty
+                    Icon={Compass}
+                    title="You’re caught up"
+                    detail={
+                      tasted
+                        ? "New people show up here as they join. Pull down to check again."
+                        : "Add what you love, so we can show who shares it."
+                    }
+                    action={
+                      tasted
+                        ? undefined
+                        : { text: "Add your taste", on: () => edit("taste") }
+                    }
+                  />
                 )}
                 {undo && (
                   <Btn disabled={busy} on={() => choose(undo, "undo")}>
@@ -714,13 +724,25 @@ function Tabs({
                 )}
               </>
             ) : (
-              !rows.length && (
-                <T tone="muted">
-                  {tab === 3
-                    ? "Connect with someone to start chatting."
-                    : "No people here yet."}
-                </T>
-              )
+              !rows.length &&
+              (tab === 1 ? (
+                <Empty
+                  Icon={Search}
+                  title="No people here yet"
+                  detail={
+                    query
+                      ? "Try another artist, movie or name."
+                      : "New people show up here as they join."
+                  }
+                />
+              ) : (
+                <Empty
+                  Icon={tab === 3 ? MessageCircle : Users}
+                  title={tab === 3 ? "No chats yet" : "No people here yet"}
+                  detail="Connect with someone who shares your taste to start talking."
+                  action={{ text: "Find people", on: () => go(0) }}
+                />
+              ))
             )}
           </>
         )}

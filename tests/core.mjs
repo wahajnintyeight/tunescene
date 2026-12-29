@@ -11,6 +11,7 @@ import {
   suggestHandle,
   profileProblems,
   spelledDate,
+  addTags,
   byteSize,
   dayName,
 } from "../src/model.ts";
@@ -152,4 +153,8 @@ test("message days are named the way people say them", () => {
 test("message size counts bytes as the gateway does", () => {
   for (const s of ["abc", "é", "美咲", "🎧 ok"])
     assert.equal(byteSize(s), Buffer.byteLength(s));
+});
+test("a pick keeps its commas and is never added twice", () => {
+  const title = "The Good, the Bad and the Ugly";
+  assert.deepEqual(addTags(["Heat"], [title, "HEAT"]), ["Heat", title]);
 });

@@ -108,11 +108,11 @@ test("a tapped notification opens the activity list over Settings", async () => 
   fireEvent.press(await screen.findByLabelText("Settings"));
   await screen.findByText("Delete social account");
   await act(async () => mockTap({}));
-  await screen.findByText("No recent messages.");
+  await screen.findByText("Nothing new yet");
   expect(screen.queryByText("Delete social account")).toBeNull();
   // Closing it leaves it closed.
   fireEvent.press(screen.getByLabelText("Back"));
-  expect(screen.queryByText("No recent messages.")).toBeNull();
+  expect(screen.queryByText("Nothing new yet")).toBeNull();
 });
 
 const about = (data) => ({
@@ -125,9 +125,9 @@ test("a message notification opens its chat, an unknown sender the activity list
   await act(async () => mockTap(about({ kind: "message", peer: "tala" })));
   await screen.findByLabelText("View Tala’s profile");
   await act(async () => mockTap(about({ kind: "message", peer: "gone" })));
-  await screen.findByText("No recent messages.");
+  await screen.findByText("Nothing new yet");
   await act(async () => mockTap(about({ kind: "request", peer: "tala" })));
-  await screen.findByText("No recent messages.");
+  await screen.findByText("Nothing new yet");
 });
 test("a message shows at once, survives leaving, and can be sent again", async () => {
   const ask = jest

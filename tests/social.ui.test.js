@@ -175,18 +175,16 @@ test("adult onboarding, pass, undo, incoming request, live session, report, bloc
   fill("Country", "Spain");
   await tap("Continue");
   await shown("On repeat");
-  fill("ARTISTS", "West");
+  fill("Artists", "West,");
   fill("Search music", "Mitski");
   await shown("My Love Mine All Mine");
   fireEvent.press(screen.getByLabelText("Add artist Mitski"));
   fireEvent.press(screen.getByLabelText("Add track My Love Mine All Mine"));
-  expect(screen.getByLabelText("ARTISTS").props.value).toBe("West, Mitski");
-  expect(screen.getByLabelText("SONGS").props.value).toBe(
-    "My Love Mine All Mine",
-  );
+  for (const x of ["West", "Mitski", "My Love Mine All Mine"])
+    screen.getByLabelText("Remove " + x);
   await tap("Continue");
   await shown("On screen");
-  fill("MOVIES", "Arrival");
+  fill("Movies", "Arrival");
   await tap("Continue");
   await shown("Here for");
   await tap("Music buddies");
@@ -199,9 +197,9 @@ test("adult onboarding, pass, undo, incoming request, live session, report, bloc
   await tap("Spain");
   await shown("Tala");
   await tab("Explore");
-  fill(/Search loaded/, "missing term");
-  await shown("No people here yet.");
-  fill(/Search loaded/, "West");
+  fill("Search people and interests", "missing term");
+  await shown("No people here yet");
+  fill("Search people and interests", "West");
   await screen.findByLabelText(/Tala · @qa01/);
   await tab("Discover");
   await shown("Tala");
@@ -300,7 +298,7 @@ test("adult onboarding, pass, undo, incoming request, live session, report, bloc
   await icon("Block");
   await shown(/your chat\s+disappears for both/);
   await icon("Confirm block");
-  await shown("No people here yet.");
+  await shown("No people here yet");
   expect((await peer("/connections")).People).toHaveLength(0);
   expect(profiles.length).toBe(36);
   await tab("Profile");
@@ -358,7 +356,7 @@ test("adult onboarding, pass, undo, incoming request, live session, report, bloc
   await shown("Basics");
   fill("About you", "Updated bio");
   await tap("Sharing");
-  fireEvent(screen.getByLabelText("Share artists"), "valueChange", false);
+  await icon("Share artists");
   await icon("Save profile");
   await shown("Edit profile");
   await shown("Updated bio");

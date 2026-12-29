@@ -405,6 +405,75 @@ export function Bar({
     </View>
   );
 }
+// What an empty page says, and the way out of it.
+export function Empty({
+  Icon,
+  title,
+  detail,
+  action,
+}: {
+  Icon: LucideIcon;
+  title: string;
+  detail?: string;
+  action?: { text: string; on: () => void };
+}) {
+  const c = useColors();
+  return (
+    <View
+      style={{
+        flexGrow: 1,
+        alignItems: "center",
+        justifyContent: "center",
+        paddingVertical: 48,
+        paddingHorizontal: 24,
+        gap: 10,
+      }}
+    >
+      <View
+        style={{
+          width: 72,
+          height: 72,
+          marginBottom: 6,
+          borderRadius: 36,
+          alignItems: "center",
+          justifyContent: "center",
+          backgroundColor: c.accent + "26",
+        }}
+      >
+        <Icon size={30} color={c.accent} />
+      </View>
+      <Text
+        style={{
+          fontSize: 20,
+          fontWeight: "700",
+          textAlign: "center",
+          color: c.ink,
+        }}
+      >
+        {title}
+      </Text>
+      {!!detail && (
+        <Text
+          style={{
+            fontSize: 15,
+            lineHeight: 21,
+            textAlign: "center",
+            color: c.muted,
+          }}
+        >
+          {detail}
+        </Text>
+      )}
+      {action && (
+        <View style={{ marginTop: 8 }}>
+          <Btn primary on={action.on}>
+            {action.text}
+          </Btn>
+        </View>
+      )}
+    </View>
+  );
+}
 // Pass rows to virtualize a long list below the page content. Rows must be
 // supplied (even empty) from the first render so inputs above keep their focus.
 export function PageView<R extends { ID: string }>({
@@ -688,9 +757,11 @@ export function Labelled({
 }: Kids & { label: string; hint?: string; error?: string }) {
   return (
     <View style={{ gap: 6 }}>
-      <T size={14} tone="muted">
-        {label}
-      </T>
+      {!!label && (
+        <T size={14} tone="muted">
+          {label}
+        </T>
+      )}
       {children}
       {!!error && (
         <View accessibilityLiveRegion="polite">
@@ -711,16 +782,19 @@ export function Field({
   label,
   hint,
   error,
+  bare,
   ...props
 }: TextInputProps & {
   label: string;
+  // Leaves the label to screen readers, when the placeholder already says it.
+  bare?: boolean;
   hint?: string;
   error?: string;
   ref?: React.Ref<React.ComponentRef<typeof TextInput>>;
 }) {
   const c = useColors();
   return (
-    <Labelled label={label} hint={hint} error={error}>
+    <Labelled label={bare ? "" : label} hint={hint} error={error}>
       <TextInput
         accessibilityLabel={label}
         placeholderTextColor={c.muted}

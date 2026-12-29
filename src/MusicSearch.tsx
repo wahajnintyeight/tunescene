@@ -52,10 +52,6 @@ export function MusicSearch({
   }, [market, query]);
   return (
     <View style={{ gap: 10 }}>
-      <T bold>Search music</T>
-      <T size={14} tone="muted">
-        Add an artist, song or album to your taste profile.
-      </T>
       <Field
         label="Search music"
         placeholder="Try an artist, song or album"
@@ -83,7 +79,7 @@ export function MusicSearch({
       {failed && <T tone="rose">{failed}</T>}
       {!busy && !failed && query.trim().length >= 2 && !items.length && (
         <T size={14} tone="muted">
-          No matches. Try another search, or type it in below.
+          No matches. Try another search, or type your own below.
         </T>
       )}
       {items.map((item) => (

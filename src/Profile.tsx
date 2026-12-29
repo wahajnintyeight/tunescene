@@ -1,11 +1,14 @@
 import React, { useState } from "react";
-import { ScrollView, Switch, type TextInput } from "react-native";
+import { ScrollView, type TextInput } from "react-native";
+import { Eye, Share2 } from "lucide-react-native";
 import * as Secure from "expo-secure-store";
 import { Card } from "./People";
 import { useBack } from "./ui";
 import { ask } from "./ask";
+import { TagField } from "./TagField";
 import { DateField, DatePicker } from "./DatePicker";
 import {
+  addTags,
   blank,
   cleanWidgets,
   profileProblems,
@@ -22,6 +25,8 @@ import {
   Bar,
   Btn,
   Field,
+  Group,
+  Item,
   PageView,
   Row,
   Steps,
@@ -55,6 +60,34 @@ const sections = [
   ["intentions"],
   [],
 ];
+// What to type in each list. The ones that matter most to matching show first,
+// the rest wait behind a button until they are wanted.
+const examples: Record<string, string> = {
+  languages: "Add a language",
+  artists: "Add an artist",
+  songs: "Add a song",
+  albums: "Add an album",
+  genres: "Add a genre",
+  "curious about": "Add something new to try",
+  movies: "Add a movie",
+  shows: "Add a show",
+  directors: "Add a director",
+  actors: "Add an actor",
+  "film genres": "Add a genre",
+  watched: "Add something you watched",
+  watchlist: "Add something to watch",
+  intentions: "Add your own",
+};
+const extra = [
+  "albums",
+  "curious about",
+  "directors",
+  "actors",
+  "film genres",
+  "watched",
+  "watchlist",
+];
+const sentence = (s: string) => s[0].toUpperCase() + s.slice(1);
 // Shown under the required fields while creating a profile.
 const hints: Record<string, string> = {
   Name: "Required",
@@ -82,11 +115,12 @@ export function Editor({
   const [p, set] = useState(current ?? blank),
     [step, go] = useState(first),
     [busy, wait] = useState(false);
-  const [values, change] = useState<Record<string, string>>(() =>
-    Object.fromEntries(
-      Object.entries(current?.Tags ?? {}).map(([k, v]) => [k, v.join(", ")]),
-    ),
+  const [values, change] = useState<Record<string, string[]>>(
+    () => current?.Tags ?? {},
   );
+  // Text in each list that has not become a pick yet.
+  const [typing, type] = useState<Record<string, string>>({});
+  const [all, showAll] = useState(false);
   const [initial] = useState(values);
   const [photos, arrange] = useState<Draft[]>([]);
   const [ready, start] = useState(!!current);
@@ -128,7 +162,15 @@ export function Editor({
           if (s) {
             const d = JSON.parse(s);
             set(d.p);
-            change(d.values);
+            // Drafts from older versions hold comma separated text.
+            change(
+              Object.fromEntries(
+                Object.entries<string | string[]>(d.values).map(([k, v]) => [
+                  k,
+                  typeof v === "string" ? tags(v) : v,
+                ]),
+              ),
+            );
             go(d.step);
             arrange((d.photos ?? []).map((uri: string) => ({ uri })));
           }
@@ -139,17 +181,23 @@ export function Editor({
           prefill().catch(() => {});
         });
   }, []);
+  const finished = { ...values };
+  for (const [k, text] of Object.entries(typing))
+    finished[k] = addTags(values[k] ?? [], tags(text));
   const keep = (step: number) =>
     Secure.setItemAsync(
       draftKey,
-      JSON.stringify({ p, values, step, photos: photos.map((d) => d.uri) }),
+      JSON.stringify({
+        p,
+        values: finished,
+        step,
+        photos: photos.map((d) => d.uri),
+      }),
     );
   const profile = {
     ...p,
     ...(p.Widgets && { Widgets: cleanWidgets(p.Widgets) }),
-    Tags: Object.fromEntries(
-      Object.entries(values).map(([k, v]) => [k, tags(v)]),
-    ),
+    Tags: finished,
   };
   const problems: Record<string, string | undefined> = profileProblems(p);
   function fix(field: string) {
@@ -191,7 +239,12 @@ export function Editor({
     }
   }
   function leave() {
-    if (current && (p !== current || values !== initial))
+    if (
+      current &&
+      (p !== current ||
+        values !== initial ||
+        Object.values(typing).some(Boolean))
+    )
       confirm("Discard your profile changes?", exit);
     else exit();
   }
@@ -224,9 +277,11 @@ export function Editor({
       {current ? (
         <ScrollView
           horizontal
+          // Otherwise a short page stretches the buttons into tall bars.
+          style={{ flexGrow: 0 }}
           showsHorizontalScrollIndicator={false}
           keyboardShouldPersistTaps="handled"
-          contentContainerStyle={{ gap: 8 }}
+          contentContainerStyle={{ gap: 8, alignItems: "center" }}
         >
           {parts.map((title, i) => (
             <Btn small key={title} primary={i === step} on={() => go(i)}>
@@ -297,8 +352,8 @@ export function Editor({
               current
                 ? "Your birth date stays private and can’t be changed."
                 : "You can change everything except your birth date later.",
-              "Add your favorites, separated by commas. You can choose what to share later.",
-              "Separate picks with commas. Watched and watchlist are always private.",
+              "Search, or type your own. You choose what to share later.",
+              "Search, or type your own. Watched and watchlist are always private.",
               "Choose as many as you like, or add your own.",
             ][step]
           }
@@ -314,7 +369,7 @@ export function Editor({
             "Concerts",
             "Conversation",
           ].map((k) => {
-            const v = tags(values.intentions || "");
+            const v = values.intentions ?? [];
             return (
               <Btn
                 small
@@ -323,10 +378,9 @@ export function Editor({
                 on={() =>
                   change({
                     ...values,
-                    intentions: (v.includes(k)
+                    intentions: v.includes(k)
                       ? v.filter((x) => x !== k)
-                      : [...v, k]
-                    ).join(", "),
+                      : [...v, k],
                   })
                 }
               >
@@ -339,7 +393,7 @@ export function Editor({
       {step === 1 && (
         <MusicSearch
           isAdded={(item) =>
-            tags(values[tagKey[item.type]] ?? "").some(
+            (values[tagKey[item.type]] ?? []).some(
               (value) => value.toLowerCase() === tagName(item).toLowerCase(),
             )
           }
@@ -347,7 +401,7 @@ export function Editor({
             const key = tagKey[item.type];
             change({
               ...values,
-              [key]: [...tags(values[key] ?? ""), tagName(item)].join(", "),
+              [key]: addTags(values[key] ?? [], [tagName(item)]),
             });
           }}
         />
@@ -355,26 +409,40 @@ export function Editor({
       {step === 2 && (
         <MovieSearch
           isAdded={(name) =>
-            tags(values.movies ?? "").some(
+            (values.movies ?? []).some(
               (value) => value.toLowerCase() === name.toLowerCase(),
             )
           }
           onChoose={(name) =>
             change({
               ...values,
-              movies: [...tags(values.movies ?? ""), name].join(", "),
+              movies: addTags(values.movies ?? [], [name]),
             })
           }
         />
       )}
-      {sections[step].map((k) => (
-        <Field
-          key={k}
-          label={k.toUpperCase()}
-          value={values[k] ?? ""}
-          onChangeText={(s) => change({ ...values, [k]: s })}
-        />
-      ))}
+      {sections[step]
+        .filter((k) => all || !extra.includes(k) || finished[k]?.length)
+        .map((k) => (
+          <TagField
+            key={k}
+            label={k === "intentions" ? "Something else" : sentence(k)}
+            placeholder={examples[k]}
+            items={values[k] ?? []}
+            text={typing[k] ?? ""}
+            set={(list) => change((v) => ({ ...v, [k]: list }))}
+            type={(s) => type((t) => ({ ...t, [k]: s }))}
+          />
+        ))}
+      {!all && sections[step].some((k) => extra.includes(k)) && (
+        <Row>
+          <Btn small on={() => showAll(true)}>
+            {step === 1
+              ? "Add albums and more"
+              : "Add directors, actors and more"}
+          </Btn>
+        </Row>
+      )}
       {step === 3 && (
         <>
           <T bold>Profile widgets</T>
@@ -393,40 +461,42 @@ export function Editor({
           <T tone="muted">
             Choose what you share. Hidden sections are excluded from matching.
           </T>
-          {sections
-            .flat()
-            .filter(
-              (k) =>
-                profile.Tags[k]?.length &&
-                !["watched", "watchlist"].includes(k),
-            )
-            .map((k) => (
-              <Row key={k}>
-                <Switch
-                  accessibilityLabel={"Share " + k}
-                  value={!p.Hidden?.includes(k)}
-                  onValueChange={(show) =>
-                    set({
-                      ...p,
-                      Hidden: show
-                        ? (p.Hidden ?? []).filter((v) => v !== k)
-                        : [...(p.Hidden ?? []), k],
-                    })
-                  }
-                />
-                <T>Share {k}</T>
-              </Row>
-            ))}
-          <Card p={profile} drafts={photos} />
-          <Row>
-            <Switch
-              accessibilityLabel="Show in discovery"
+          <Group title="Share">
+            <Item
+              Icon={Eye}
+              title="Show in discovery"
+              detail="Friends can still view a hidden profile."
               value={p.Visible}
-              onValueChange={(Visible) => set({ ...p, Visible })}
+              on={() => set({ ...p, Visible: !p.Visible })}
             />
-            <T>Show in discovery</T>
-          </Row>
-          <T tone="muted">Friends can still view a hidden profile.</T>
+            {sections
+              .flat()
+              .filter(
+                (k) =>
+                  profile.Tags[k]?.length &&
+                  !["watched", "watchlist"].includes(k),
+              )
+              .map((k) => {
+                const shown = !p.Hidden?.includes(k);
+                return (
+                  <Item
+                    key={k}
+                    Icon={Share2}
+                    title={"Share " + k}
+                    value={shown}
+                    on={() =>
+                      set({
+                        ...p,
+                        Hidden: shown
+                          ? [...(p.Hidden ?? []), k]
+                          : (p.Hidden ?? []).filter((v) => v !== k),
+                      })
+                    }
+                  />
+                );
+              })}
+          </Group>
+          <Card p={profile} drafts={photos} />
         </>
       )}
       {!current && step === 0 && (

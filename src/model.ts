@@ -87,6 +87,13 @@ export const tags = (s: string) => [
       .filter(Boolean),
   ),
 ];
+// Adds picks to a list, ignoring ones already there in any case.
+export const addTags = (list: string[], more: string[]) =>
+  more.reduce(
+    (all, x) =>
+      all.some((y) => y.toLowerCase() === x.toLowerCase()) ? all : [...all, x],
+    list,
+  );
 // Starts a username from a display name. The number makes a clash less likely.
 // Names without enough Latin letters get no suggestion.
 export function suggestHandle(

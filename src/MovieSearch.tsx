@@ -58,10 +58,6 @@ export function MovieSearch({
   }, [query]);
   return (
     <View style={{ gap: 10 }}>
-      <T bold>Search movies</T>
-      <T size={14} tone="muted">
-        Add a film to your profile.
-      </T>
       <Field
         label="Search movies"
         placeholder="Try a movie title"
