@@ -190,7 +190,9 @@ export function roomState(events: Event[], room: string) {
   return {
     joined: list.some((e) => e.Kind === "join"),
     finished: list.some((e) => e.Kind === "finish"),
-    collection: list.filter((e) => e.Kind === "recommend").map((e) => e.Body),
+    collection: list
+      .filter((e) => (e.Kind === "recommend" || e.Kind === "pick") && e.Body)
+      .map((e) => e.Body),
   };
 }
 const dayStart = (d: Date) =>

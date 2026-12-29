@@ -293,7 +293,7 @@ test("adult onboarding, pass, undo, incoming request, live session, report, bloc
   await tap("Send");
   await shown("Past Lives");
   await tap("Finish");
-  await shown(/Shared picks · Past Lives/);
+  await shown(/Your picks .*Past Lives/);
   await icon("Back");
   await tab("Connections");
   fireEvent.press(await screen.findByLabelText(/Tala · Friends/));

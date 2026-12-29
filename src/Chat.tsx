@@ -438,8 +438,9 @@ export function Chat({
                           ))}
                         {e.Kind === "finish" && (
                           <T>
-                            Shared picks ·{" "}
-                            {s.collection.join(" • ") || "No picks"}
+                            {s.collection.length
+                              ? "Your picks\n" + s.collection.join("\n")
+                              : "You didn’t swap any picks this time."}
                           </T>
                         )}
                         <Meta tone="muted" label={mine ? "You" : peer.Name}>

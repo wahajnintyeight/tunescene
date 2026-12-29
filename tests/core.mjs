@@ -75,11 +75,17 @@ test("sessions only collect recommendations from the current room", () => {
       { Kind: "join", Room: "a" },
       { Kind: "recommend", Room: "b", Body: "excluded" },
       { Kind: "recommend", Room: "a", Body: "mine" },
+      { Kind: "pick", Room: "a", Body: "secret" },
+      { Kind: "pick", Room: "a", Body: "" },
       { Kind: "finish", Room: "a" },
     ],
     "a",
   );
-  assert.deepEqual(v, { joined: true, finished: true, collection: ["mine"] });
+  assert.deepEqual(v, {
+    joined: true,
+    finished: true,
+    collection: ["mine", "secret"],
+  });
 });
 test("photo ordering keeps every item and ignores moves out of range", () => {
   assert.deepEqual(shift(["a", "b", "c"], 2, 0), ["c", "a", "b"]);
