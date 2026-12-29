@@ -113,11 +113,11 @@ export function useListening(
       confirmed.Version === preview.Version &&
       confirmed.Host === me
     ) {
-      const added = preview.Queue.slice(confirmed.Queue.length);
       visible = {
         ...confirmed,
         Current: preview.Current,
-        Queue: added.length ? [...confirmed.Queue, ...added] : confirmed.Queue,
+        // The same version, so the same songs apart from this order.
+        Queue: preview.Queue,
         Status: preview.Status,
         At: preview.At,
         Position: preview.Position,
@@ -197,8 +197,14 @@ export function useListening(
     cache.removeQueries({ queryKey: key });
     void cache.invalidateQueries({ queryKey: ["rooms"] });
   };
-  const invite = async (Peer: string) =>
-    keep(await timed("/invite", "POST", { Peer }))!;
+  // One at a time: several at once only get in each other's way at the server.
+  const invite = (Peer: string) => {
+    const result = line.current.then(async () =>
+      keep(await timed("/invite", "POST", { Peer }))!,
+    );
+    line.current = result.catch(() => {});
+    return result;
+  };
 
   // Pins a remark to a second of a song.
   const mark = async (Entry: string, Position: number, Body: string) => {

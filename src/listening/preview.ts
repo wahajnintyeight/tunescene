@@ -62,6 +62,18 @@ export function previewRoom(
       return room.Queue.some((e) => e.ID === order.Entry)
         ? set(order.Entry, "playing", 0)
         : room;
+    case "move": {
+      const moved = room.Queue.find((e) => e.ID === order.Entry);
+      if (!moved || !room.Queue[order.To]) return room;
+      const Queue = room.Queue.filter((e) => e !== moved);
+      Queue.splice(order.To, 0, moved);
+      return { ...room, Queue };
+    }
+    case "remove":
+      // What plays after the current song goes is for the server to say.
+      return order.Entry === room.Current
+        ? room
+        : { ...room, Queue: room.Queue.filter((e) => e.ID !== order.Entry) };
     default:
       return room;
   }

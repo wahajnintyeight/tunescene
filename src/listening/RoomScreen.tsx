@@ -31,6 +31,14 @@ import type { Listening } from "./state";
 import { Bars, Nod } from "./Vibe";
 
 const most = 10;
+// First names once there are several, and never a long list.
+const together = (names: string[]) => {
+  if (names.length < 2) return names.join("");
+  const first = names.map((n) => n.split(" ")[0]);
+  return names.length === 2
+    ? first.join(" and ")
+    : first[0] + ", " + first[1] + " and " + (names.length - 2) + " more";
+};
 export type RoomView = "room" | "add" | "invite";
 
 // Everything below the player. The player itself is in Stage, so the music
@@ -70,6 +78,8 @@ export function RoomScreen({
   const lift = useContext(Lift);
   const { room, current, hosting, target, command } = live;
   const [open, expand] = useState("");
+  // Tapped, whether or not the server has answered.
+  const [asked, ask] = useState<string[]>([]);
   const alive = useRef(true);
   useEffect(() => {
     alive.current = true;
@@ -101,7 +111,8 @@ export function RoomScreen({
     });
   };
   const order = (o: Order) => {
-    expand("");
+    // Moving a song further often takes more than one step.
+    if (o.Command !== "move") expand("");
     void attempt(command(o));
   };
   const person = (id: string) =>
@@ -114,13 +125,14 @@ export function RoomScreen({
     away = names("away"),
     invited = names("invited");
   const company = here.length
-    ? here.join(", ") + (here.length === 1 ? " is here" : " are here")
+    ? together(here) + (here.length === 1 ? " is here" : " are here")
     : away.length
-      ? away.join(", ") + " stepped away"
+      ? together(away) + " stepped away"
       : invited.length
-        ? "Waiting for " + invited.join(", ")
+        ? "Waiting for " + together(invited)
         : "Nobody else is here";
   const playing = room.Status === "playing";
+  const playsAt = room.Queue.findIndex((e) => e.ID === room.Current);
   const track = current?.Track;
   const moments = room.Moments ?? [];
   const note = live.offline
@@ -186,9 +198,9 @@ export function RoomScreen({
           <>
             <Bar title="Invite a friend" back={() => turn("room")} />
             <FlatList
-              data={(friends.data ?? [])
-                .map((t) => t.Person)
-                .filter((p) => !person(p.ID))}
+              // Everybody keeps their place, so a second tap hits the right one.
+              data={(friends.data ?? []).map((t) => t.Person)}
+              extraData={[asked, room.Members]}
               keyExtractor={(p) => p.ID}
               contentContainerStyle={{ padding: 20, gap: 8, flexGrow: 1 }}
               ListEmptyComponent={
@@ -198,7 +210,7 @@ export function RoomScreen({
                   <T tone="muted">
                     {friends.isError
                       ? "Couldn’t load your friends. Go back and try again."
-                      : "Everyone you’re friends with is already invited."}
+                      : "Friends you make will show up here."}
                   </T>
                 )
               }
@@ -214,14 +226,41 @@ export function RoomScreen({
                   <View style={{ flex: 1 }}>
                     <T bold>{p.Name}</T>
                   </View>
-                  <Btn
-                    small
-                    primary
-                    label={"Invite " + p.Name}
-                    on={() => void attempt(live.invite(p.ID))}
-                  >
-                    Invite
-                  </Btn>
+                  {asked.includes(p.ID) || person(p.ID) ? (
+                    <T tone="muted" size={14}>
+                      {["here", "away"].includes(
+                        room.Members.find((m) => m.Person.ID === p.ID)?.State ??
+                          "",
+                      )
+                        ? "In the room"
+                        : "Invited"}
+                    </T>
+                  ) : (
+                    room.Members.length + asked.length < most && (
+                      <Btn
+                        small
+                        primary
+                        label={"Invite " + p.Name}
+                        on={() => {
+                          ask((all) => [...all, p.ID]);
+                          fail("");
+                          live
+                            .invite(p.ID)
+                            .catch((e) => {
+                              if (alive.current)
+                                fail(p.Name + " wasn’t invited. " + explain(e));
+                            })
+                            // From now on the room itself knows.
+                            .finally(() => {
+                              if (alive.current)
+                                ask((all) => all.filter((x) => x !== p.ID));
+                            });
+                        }}
+                      >
+                        Invite
+                      </Btn>
+                    )
+                  )}
                 </View>
               )}
             />
@@ -247,7 +286,7 @@ export function RoomScreen({
                       />
                     </View>
                     {/* Room for one is kept, so the page stays still. */}
-                    <View style={{ minHeight: 38, justifyContent: "center" }}>
+                    <View style={{ height: 48, justifyContent: "center" }}>
                       <Passing list={passing} who={person} />
                     </View>
                     <Text
@@ -407,6 +446,13 @@ export function RoomScreen({
                 entry={item}
                 index={index}
                 last={index === room.Queue.length - 1}
+                next={
+                  playsAt < 0 || index === playsAt || index === playsAt + 1
+                    ? undefined
+                    : index < playsAt
+                      ? playsAt
+                      : playsAt + 1
+                }
                 current={item.ID === room.Current}
                 by={item.By === me ? "You" : (person(item.By)?.Name ?? "")}
                 hosting={hosting}

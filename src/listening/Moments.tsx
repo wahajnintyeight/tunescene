@@ -51,7 +51,8 @@ export function Passing({ list, who }: { list: Moment[]; who: Who }) {
     <View
       pointerEvents="none"
       accessibilityLiveRegion="polite"
-      style={{ gap: 6, alignItems: "center" }}
+      // Side by side, so a burst of remarks does not push the controls away.
+      style={{ flexDirection: "row", justifyContent: "center", gap: 6 }}
     >
       {list.map((m) => {
         const p = who(m.By);
@@ -64,6 +65,7 @@ export function Passing({ list, who }: { list: Moment[]; who: Who }) {
               alignItems: "center",
               gap: 8,
               maxWidth: "92%",
+              flexShrink: 1,
               paddingLeft: 5,
               paddingRight: 14,
               paddingVertical: 5,
@@ -75,7 +77,7 @@ export function Passing({ list, who }: { list: Moment[]; who: Who }) {
           >
             {p && <Avatar p={p} size={26} />}
             <Text
-              numberOfLines={2}
+              numberOfLines={list.length > 1 ? 1 : 2}
               style={{
                 flexShrink: 1,
                 fontSize: 14,

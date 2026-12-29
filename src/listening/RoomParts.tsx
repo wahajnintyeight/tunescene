@@ -155,6 +155,7 @@ export function Queued({
   entry,
   index,
   last,
+  next,
   current,
   by,
   hosting,
@@ -165,6 +166,8 @@ export function Queued({
   entry: Entry;
   index: number;
   last: boolean;
+  // Where to move it so that it plays next, unless it already does.
+  next?: number;
   current: boolean;
   // Who added it.
   by: string;
@@ -183,7 +186,7 @@ export function Queued({
       style={{
         borderRadius: 16,
         paddingHorizontal: 10,
-        backgroundColor: current ? c.panel : undefined,
+        backgroundColor: current ? c.panel : "transparent",
       }}
     >
       <View style={{ flexDirection: "row", alignItems: "center" }}>
@@ -243,6 +246,14 @@ export function Queued({
         // In place, because a dialog would cover the player.
         <View style={{ paddingBottom: 10 }}>
           <Row>
+            {next !== undefined && (
+              <Btn
+                small
+                on={() => order({ Command: "move", Entry: id, To: next })}
+              >
+                Play next
+              </Btn>
+            )}
             <Btn
               small
               disabled={!index}

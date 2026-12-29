@@ -1,5 +1,5 @@
 import React from "react";
-import { Keyboard, Platform, TextInput } from "react-native";
+import { AppState, Keyboard, Platform, TextInput } from "react-native";
 
 // Android can hand the back gesture to the keyboard, which passes it on to the
 // text field it last served. Once that field is gone the gesture is lost, and
@@ -19,7 +19,28 @@ export function Rest() {
     const hidden = Keyboard.addListener("keyboardDidHide", () =>
       anchor?.focus(),
     );
-    return () => hidden.remove();
+    // Android opens the keyboard for whatever field has focus when the app comes
+    // back, this one included, so it lets go meanwhile.
+    let timer: ReturnType<typeof setTimeout> | undefined,
+      parked = false;
+    const away = AppState.addEventListener("change", (state) => {
+      clearTimeout(timer);
+      if (state !== "active") {
+        if (anchor?.isFocused()) {
+          parked = true;
+          anchor.blur();
+        }
+      } else if (parked)
+        timer = setTimeout(() => {
+          parked = false;
+          if (!TextInput.State.currentlyFocusedInput()) anchor?.focus();
+        }, 500);
+    });
+    return () => {
+      clearTimeout(timer);
+      hidden.remove();
+      away.remove();
+    };
   }, []);
   if (Platform.OS !== "android") return null;
   return (

@@ -169,7 +169,7 @@ export function Browse({
     [kind, sort] = useState<Kind>("songs"),
     [limit, widen] = useState(20);
   const [added, mark] = useState<string[]>([]),
-    [busy, wait] = useState(""),
+    [busy, wait] = useState<string[]>([]),
     [failed, fail] = useState("");
   const alive = useRef(true);
   useEffect(() => {
@@ -226,9 +226,13 @@ export function Browse({
     leave();
     return true;
   });
+  // Songs for a room line up behind each other, so the next can be tapped at
+  // once. The first song opens a room, and that happens only once.
+  const locked = (id: string) =>
+    previewAdd ? busy.includes(id) : !!busy.length;
   async function pick(what: Choice, id: string, tracks: Music[]) {
-    if (busy) return;
-    wait(id);
+    if (locked(id)) return;
+    wait((all) => [...all, id]);
     fail("");
     try {
       await choose(what, tracks);
@@ -236,7 +240,7 @@ export function Browse({
     } catch (e) {
       if (alive.current) fail(explain(e));
     } finally {
-      if (alive.current) wait("");
+      if (alive.current) wait((all) => all.filter((x) => x !== id));
     }
   }
   const line = (m: Music, number?: number) => (
@@ -245,8 +249,8 @@ export function Browse({
       item={m}
       note={about(m)}
       number={number}
-      busy={!!busy}
-      added={added.includes(m.ID) || (previewAdd && busy === m.ID)}
+      busy={locked(m.ID)}
+      added={added.includes(m.ID) || (previewAdd && busy.includes(m.ID))}
       warm={() => {
         if (m.Type === "album") void cache.prefetchQuery(albumOptions(m.ID));
         if (m.Type === "artist") void cache.prefetchQuery(artistOptions(m.ID));
@@ -394,12 +398,15 @@ export function Browse({
                 <Btn
                   small
                   primary
-                  disabled={!playable || !!busy || added.includes(top.id)}
+                  disabled={
+                    !playable || locked(top.id) || added.includes(top.id)
+                  }
                   on={() => void pick({ Album: top.id }, top.id, tracks)}
                 >
-                  {added.includes(top.id) || (previewAdd && busy === top.id)
+                  {added.includes(top.id) ||
+                  (previewAdd && busy.includes(top.id))
                     ? "Added"
-                    : busy === top.id
+                    : busy.includes(top.id)
                       ? "Adding…"
                       : "Add all"}
                 </Btn>

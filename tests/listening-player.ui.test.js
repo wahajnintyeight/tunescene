@@ -80,7 +80,7 @@ test("starts where the room is once ready, and never before", async () => {
 test("a room paused while the page loaded does not start", async () => {
   await set({ playing: false, position: "2:42" });
   await say({ type: "ready" });
-  expect(told()).toEqual(["pause", "seek 42"]);
+  expect(told()).toEqual(["cue abcdefghijk 42"]);
 });
 test("corrects drift over a second, with a rest between, never while buffering", async () => {
   await say({ type: "ready" });

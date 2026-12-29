@@ -105,6 +105,8 @@ export function ListeningProvider({
       if (statusOf(e) !== undefined) throw e;
       return send();
     });
+    // Show it now. Without its Tag the next reply comes at once, for the clock.
+    cache.setQueryData<Room>(["room", room.ID], { ...room, Tag: undefined });
     open(room.ID);
     ask(undefined);
     for (const key of ["rooms", "events", "chats"])

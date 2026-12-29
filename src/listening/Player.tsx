@@ -133,7 +133,12 @@ export function Player({
         tell("pause");
       } else if (state === "active" && self.away) {
         self.away = false;
-        if (self.ready && self.loaded !== now.current.entry) open();
+        // A paused video comes back black, so show its cover again.
+        if (
+          self.ready &&
+          (self.loaded !== now.current.entry || !now.current.playing)
+        )
+          open();
         else if (now.current.playing && self.held !== "paused") play();
       }
     });
@@ -160,10 +165,7 @@ export function Player({
         if (self.loaded !== entry) open();
         else if (playing) play();
         // It paused meanwhile, and the page was made to start by itself.
-        else {
-          tell("pause");
-          seek();
-        }
+        else open();
         return;
       case "state":
         self.state = m.state;

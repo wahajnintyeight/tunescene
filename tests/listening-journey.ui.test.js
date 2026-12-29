@@ -149,6 +149,10 @@ test("host a room from a chat, steer it, then leave", async () => {
   expect(told).toMatchObject({ Kind: "listen", Room: room.ID, Body: "Song 1" });
   await ben("/rooms/" + room.ID + "/join", "POST");
   await see("Ben is here");
+  // Friends keep their place on the page once invited.
+  await press("Invite");
+  await see("In the room");
+  await tap("Back");
   await tap("Pause for everyone");
   await eventually(async () => {
     expect((await ben("/rooms/" + room.ID)).Status).toBe("paused");
