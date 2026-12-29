@@ -225,6 +225,11 @@ test("adult onboarding, pass, undo, incoming request, live session, report, bloc
   fireEvent.press(await screen.findByLabelText(/Tala · Wants to connect/));
   await tap("Accept");
   await screen.findByLabelText(/Tala · Friends/);
+  // Searching finds friends too.
+  await tab("Explore");
+  fill("Search people and interests", "tala");
+  await screen.findByLabelText(/Tala · @qa01/);
+  await shown(/^Friends · Spain/);
   await tab("Messages");
   fireEvent.press(await screen.findByLabelText(/Tala · Start chatting/));
   await shown("Send");

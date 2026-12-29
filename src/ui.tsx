@@ -871,10 +871,20 @@ export function failure(e: any) {
         : "Please check your connection and try again.",
     );
 }
-export function confirm(title: string, fn: () => void, detail?: string) {
+export function confirm(
+  title: string,
+  fn: () => void,
+  detail?: string,
+  // Name the action where it is not a loss.
+  verb?: string,
+) {
   ask(title, detail, [
     { text: "Cancel", style: "cancel" },
-    { text: "Confirm", style: "destructive", onPress: fn },
+    {
+      text: verb ?? "Confirm",
+      style: verb ? undefined : "destructive",
+      onPress: fn,
+    },
   ]);
 }
 export function useBack(callback: () => boolean) {

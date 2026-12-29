@@ -189,6 +189,7 @@ export function Blocked({
                 `Unblock ${p.Name}?`,
                 () => void unblock(p),
                 "You can find each other again. To message, one of you has to ask to connect.",
+                "Unblock",
               )
             }
           >

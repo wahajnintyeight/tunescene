@@ -127,6 +127,11 @@ export function Cover({ p }: { p: Profile }) {
               {place(p)}
             </Text>
           )}
+          {p.Relation === "incoming" && (
+            <Text style={{ fontSize: 15, fontWeight: "600", color: "#5EEAD4" }}>
+              Wants to connect
+            </Text>
+          )}
           {!!p.Score && (
             <Text style={{ fontSize: 15, fontWeight: "600", color: "#5EEAD4" }}>
               {p.Score}% taste overlap
@@ -199,7 +204,7 @@ export function PersonRow({
           : "Start chatting"
       : tab === 2
         ? status
-        : [p.Country, ...(p.Shared ?? []).slice(0, 2)]
+        : [status, p.Country, ...(p.Shared ?? []).slice(0, 2)]
             .filter(Boolean)
             .join(" · ");
   return (

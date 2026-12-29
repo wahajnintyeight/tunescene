@@ -14,6 +14,7 @@ import {
   QueryClientProvider,
   useQuery,
   useInfiniteQuery,
+  type InfiniteData,
   keepPreviousData,
   useQueryClient,
 } from "@tanstack/react-query";
@@ -417,7 +418,10 @@ function Tabs({
     });
   const open = over("profile"),
     talk = over("chat");
-  const users = people.data?.pages.flatMap((p) => p.People) ?? [],
+  // Requests refresh more often than this list, so they correct it.
+  const users = (people.data?.pages.flatMap((p) => p.People) ?? []).map((p) =>
+      p.Relation === "new" ? (asking.data?.find((x) => x.ID === p.ID) ?? p) : p,
+    ),
     friends = contacts.data?.pages.flatMap((p) => p.People) ?? [];
   const list = tab < 2 ? people : contacts,
     loading = tab === 3 ? chats : list;
@@ -433,6 +437,50 @@ function Tabs({
     void cache.invalidateQueries({ queryKey: ["chats"] });
     await cache.invalidateQueries({ queryKey: ["events"] });
   };
+  // Shows the result in lists already on screen, ahead of the refresh.
+  function settle(id: string, k: string) {
+    if (k === "undo") return;
+    const change = (path: string, list: Profile[]) =>
+      list.flatMap((p) =>
+        p.ID !== id
+          ? [p]
+          : k === "block" || path === "/requests"
+            ? []
+            : k === "pass"
+              ? path.includes("&q=")
+                ? [p]
+                : []
+              : path.startsWith("/people") && !path.includes("&q=")
+                ? []
+                : [
+                    {
+                      ...p,
+                      Relation:
+                        p.Relation === "incoming" || p.Relation === "friends"
+                          ? "friends"
+                          : "sent",
+                    },
+                  ],
+      );
+    for (const [key, data] of cache.getQueriesData<
+      Profile[] | InfiniteData<Page>
+    >({ queryKey: ["people"] })) {
+      if (!data) continue;
+      const path = String(key[1]);
+      cache.setQueryData(
+        key,
+        Array.isArray(data)
+          ? change(path, data)
+          : {
+              ...data,
+              pages: data.pages.map((x) => ({
+                ...x,
+                People: change(path, x.People),
+              })),
+            },
+      );
+    }
+  }
   async function choose(p: Profile, k: string, reason = "") {
     if (busy) return;
     wait(true);
@@ -445,6 +493,7 @@ function Tabs({
       }
       if (k === "pass") remember(p);
       else if (k === "undo") remember(undefined);
+      settle(p.ID, k);
       show([]);
       await cache.invalidateQueries({ queryKey: ["people"] });
     } catch (e) {

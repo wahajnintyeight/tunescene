@@ -15,7 +15,7 @@ All social responses carry X-Social-API 1. GET /ready is an unauthenticated Mong
 | GET /spotify?state= | 16–64 letters, digits or hyphens made by the app | URL of the Spotify consent page and the Redirect address it returns to |
 | POST /spotify | Code from the redirect | Updated Profile with Spotify set. 400 used or expired code, 403 refused by Spotify, 503 not configured |
 | DELETE /spotify | none | Updated Profile with Spotify removed |
-| GET /people | Optional after UUID, country and q (up to 80 characters) | Page of visible profiles sorted by score within that page. q matches part of a name, username or any taste its owner shares |
+| GET /people | Optional after UUID, country and q (up to 80 characters) | Page of visible profiles sorted by score within that page. q matches part of a name, username or any taste its owner shares, and then includes friends and people already asked or passed |
 | GET /connections | Optional after UUID | Page of incoming, sent and mutual connections |
 | GET /requests | none | Up to 100 Profiles waiting for this member to accept |
 | GET /blocked | none | Up to 100 people this member blocked, with ID, Name, Handle and Relation blocked only |
