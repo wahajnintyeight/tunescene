@@ -2,6 +2,8 @@ import { Linking, Platform } from "react-native";
 import { ask } from "./ask";
 import { requireOptionalNativeModule } from "expo";
 import type { Rect, Size } from "./crop";
+import * as FileSystem from "expo-file-system/legacy";
+import type { LocalFile } from "./attach";
 // Metro reports a failed lazy require as fatal, so look for the native half
 // first. Development clients built before these modules were added still open.
 function native(name: string) {
@@ -104,7 +106,7 @@ export async function systemCamera(): Promise<string[]> {
   if (!access.granted) {
     ask(
       "Camera access is off",
-      "Allow camera access to take a profile photo.",
+      "Allow camera access to take photos for your profile or messages.",
       access.canAskAgain
         ? undefined
         : [
@@ -135,4 +137,26 @@ export async function recover(room: number): Promise<string[]> {
   } catch {
     return [];
   }
+}
+
+// Cache a document before handing it to the background upload queue.
+export async function pickPDF(): Promise<LocalFile | undefined> {
+  native("ExpoDocumentPicker");
+  const documents =
+    require("expo-document-picker") as typeof import("expo-document-picker");
+  const result = await documents.getDocumentAsync({
+    type: "application/pdf",
+    copyToCacheDirectory: true,
+  });
+  if (result.canceled) return;
+  const asset = result.assets[0];
+  const info = await FileSystem.getInfoAsync(asset.uri);
+  if (!info.exists || info.size == null)
+    throw Error("Could not read the selected file.");
+  return {
+    uri: asset.uri,
+    name: asset.name,
+    type: asset.mimeType ?? "application/pdf",
+    size: info.size,
+  };
 }

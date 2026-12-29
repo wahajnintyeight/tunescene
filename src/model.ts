@@ -42,6 +42,29 @@ export type Profile = {
   // Photo backstories keyed by photo ID. Only the photo endpoint changes them.
   Captions?: Record<string, string> | null;
 };
+export type Attachment = {
+  ID: string;
+  Name: string;
+  Type: string;
+  Size: number;
+};
+export function messageText(e: {
+  Body: string;
+  Deleted?: boolean;
+  Attachment?: Attachment;
+}) {
+  if (e.Deleted) return "Message deleted";
+  if (e.Body) return e.Body;
+  if (!e.Attachment) return "";
+  return e.Attachment.Type.startsWith("image/") ? "Photo" : e.Attachment.Name;
+}
+export type Quote = {
+  Seq: number;
+  Sender: string;
+  Body: string;
+  Deleted?: boolean;
+  Attachment?: Attachment;
+};
 export type Event = {
   Sender: string;
   Peer: string;
@@ -51,6 +74,11 @@ export type Event = {
   Seq: number;
   Created: string;
   Nonce?: string;
+  ReplyTo?: number;
+  Quote?: Quote;
+  Reactions?: Record<string, string>;
+  Deleted?: boolean;
+  Attachment?: Attachment;
 };
 // The lists that say most about a person, in the order worth showing.
 const telling = ["artists", "movies", "shows", "songs", "genres"];

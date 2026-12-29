@@ -13,7 +13,14 @@ import {
   X,
 } from "lucide-react-native";
 import { Btn, Count, T, useColors } from "./ui";
-import { clock, dayName, favorites, type Profile, type Talk } from "./model";
+import {
+  clock,
+  dayName,
+  favorites,
+  messageText,
+  type Profile,
+  type Talk,
+} from "./model";
 import type { Pending } from "./outbox";
 import { Gallery, Photo, type Picture } from "./images";
 import { Widgets } from "./Widgets";
@@ -194,6 +201,7 @@ export function Cover({ p }: { p: Profile }) {
 export const eventTitle: Record<string, string> = {
   message: "Message",
   invite: "Session invitation",
+  listen: "Listening room",
   join: "Joined the session",
   recommend: "Recommendation",
   react: "Reaction",
@@ -235,11 +243,15 @@ export function PersonRow({
   const detail =
     tab === 3
       ? unsent
-        ? (unsent.state === "failed" ? "Not sent: " : "You: ") + unsent.Body
+        ? (unsent.state === "failed" ? "Not sent: " : "You: ") +
+          (unsent.Body ||
+            (unsent.File?.type.startsWith("image/")
+              ? "Photo"
+              : unsent.File?.name || ""))
         : last
           ? (last.Sender === p.ID ? "" : "You: ") +
             (last.Kind === "message"
-              ? last.Body
+              ? messageText(last)
               : eventTitle[last.Kind] + (last.Body ? " · " + last.Body : ""))
           : "Start chatting"
       : tab === 2

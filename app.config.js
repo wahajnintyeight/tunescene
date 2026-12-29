@@ -49,15 +49,15 @@ module.exports = {
     [
       "expo-image-picker",
       {
-        photosPermission: "Choose photos to show on your profile.",
-        cameraPermission: "Take photos to show on your profile.",
+        photosPermission: "Choose photos for your profile or messages.",
+        cameraPermission: "Take photos for your profile or messages.",
         microphonePermission: false,
       },
     ],
     [
       "expo-camera",
       {
-        cameraPermission: "Take photos to show on your profile.",
+        cameraPermission: "Take photos for your profile or messages.",
         microphonePermission: false,
         recordAudioAndroid: false,
         barcodeScannerEnabled: false,

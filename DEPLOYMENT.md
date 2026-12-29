@@ -20,3 +20,7 @@ Then set the repository variable EXPO_PUBLIC_PUSH=true and make a new build. Set
 Use EAS CLI with the development, preview or production profiles in eas.json. Build each platform with eas build --platform all --profile development after setting up signing. Use preview for internal releases. Test an EAS Update on the preview channel and verify the runtime fingerprint matches. The Settings screen checks and downloads on request and restarts only after confirmation. Rebuild after native changes. Republish the previous compatible update to roll back.
 
 For server rollback set SOCIAL_ENABLED=false and restart the gateway or restore its previous image. Preserve the collections. Production deployments and migrations require approval.
+
+The optional `EXPO_PUBLIC_SOCKET` must be a `wss://` address routed by nginx to the socket service on port 8884, with WebSocket upgrade headers and long timeouts. Set `client_max_body_size 11m` on the gateway for attachments.
+
+Chat attachments: members can send one photo or PDF with an optional caption and reply. Photos are prepared as JPEG before upload; JPEG, PNG and PDF uploads are limited to 10 MiB. Uploads use the existing outbox and can be retried. A new native build is required for expo-document-picker and expo-clipboard. Real S3 uploads and phone testing remain unverified.

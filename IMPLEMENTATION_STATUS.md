@@ -19,6 +19,7 @@
 - Mutual requests, persisted messaging, read events, discovery invitations, reactions, shared recommendations and live refresh on a single gateway.
 - Reports, blocking, social profile deletion, export of profile and sent events, activity view, optional push queue and manual update UI.
 - Push in the app: one-time opt-in, registration kept current, a Settings switch, and a tap opens the chat it is about, or the activity list for a request.
+- Message hold actions provide reactions, replies, copy, confirmed deletion for everyone and reporting. Replies retain their target on retry; attachments are shown as text placeholders.
 - Messages appear at once and send in the background, in order, with a retry that cannot send twice. Unsent messages and drafts survive leaving a chat but not closing the app.
 - Inbox sorted by newest message with times, unread counts and a tab badge. Chats show day headings, one Sent or Read mark and a box that grows. Starting a session takes a deliberate choice.
 - Profiles open with what both people like. Report and block sit in a menu that says what each does. Blocks can be lifted in Settings. There is no mute or remove friend yet.
@@ -50,3 +51,9 @@
 - Add photo moderation, section ordering, provider search, media detail and playback where licensed, collections and ratings, complementary discovery, community search, explicit account linking and full data portability.
 - Add presence and typing, cross-instance invalidation, durable client retries, background notification receipts and device cleanup on expiry, quiet hours, category controls, deep links, moderation tooling and abuse review. Reports currently require manual database review.
 - Improve large-list performance, offline cache, read synchronization and room history beyond loaded pages. Searches currently cover only loaded profiles. Push retries can duplicate alerts. Account deletion removes social data only. Deleting a social profile also removes related reports. The backend deploys separately from the local mobile project.
+
+Chat room socket support provides typing presence and change notifications when configured.
+
+Chat attachments: members can send one photo or PDF with an optional caption and reply. Photos are prepared as JPEG before upload; JPEG, PNG and PDF uploads are limited to 10 MiB. Uploads use the existing outbox and can be retried. A new native build is required for expo-document-picker and expo-clipboard. Real S3 uploads and phone testing remain unverified.
+
+Listening rooms: friends hear the same song together, with a shared queue, search, albums, artists, invitations and a new host when the old one goes. Measured between two Android phones on one network, both stayed within about a second of the room. iPhone and the listen push notification are unverified. ytmusicapi is unofficial, so search can break when YouTube changes. Songs already queued keep playing.

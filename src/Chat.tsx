@@ -1,4 +1,14 @@
-import React, { useState } from "react";
+import {
+  AttachmentView,
+  LocalAttachment,
+  AttachmentViewer,
+  openAttachment,
+} from "./AttachmentView";
+import { useRoom } from "./room";
+import { TypingBubble } from "./TypingBubble";
+import type { Session } from "./auth";
+import { useRooms } from "./listening/Listening";
+import React, { useRef, useState } from "react";
 import Animated from "react-native-reanimated";
 import { arrive } from "./motion";
 import { Text } from "./text";
@@ -9,14 +19,19 @@ import {
   KeyboardAvoidingView,
   Pressable,
 } from "react-native";
-import { MoreHorizontal } from "lucide-react-native";
+import { MoreHorizontal, Paperclip } from "lucide-react-native";
 import { Avatar, eventTitle } from "./People";
-import { useInfiniteQuery } from "@tanstack/react-query";
+import {
+  useInfiniteQuery,
+  useQueryClient,
+  type InfiniteData,
+} from "@tanstack/react-query";
 import {
   byteSize,
   clock,
   dayName,
   messageLimit,
+  messageText,
   openers,
   pickLimit,
   questions,
@@ -25,12 +40,17 @@ import {
   swapState,
   type Profile,
   type Event,
+  type Quote,
 } from "./model";
 import type { Request } from "./auth";
 import type { Outbox, Pending } from "./outbox";
 import { ask } from "./ask";
+import * as Crypto from "expo-crypto";
+import * as Clipboard from "expo-clipboard";
+import * as Haptics from "expo-haptics";
 import {
   Bar,
+  IconBtn,
   Btn,
   Dialog,
   Note,
@@ -42,6 +62,8 @@ import {
   failure,
   useBack,
 } from "./ui";
+import { browse, systemCamera, pickPDF } from "./media";
+import { prepareImage, checkFile, type LocalFile } from "./attach";
 const kinds = ["Music", "Movies", "Mixed"];
 export type Send = (
   p: Profile,
@@ -72,6 +94,7 @@ function Meta({
 }
 export function Chat({
   peer,
+  session,
   me,
   send,
   request,
@@ -81,6 +104,7 @@ export function Chat({
   outbox,
 }: {
   peer: Profile;
+  session?: Session;
   me: Profile;
   send: Send;
   request: Request;
@@ -97,6 +121,59 @@ export function Chat({
     [busy, wait] = useState(false),
     [secret, hide] = useState(false);
   const c = useColors();
+  const cache = useQueryClient();
+  const rooms = useRooms();
+  const [menu, setMenu] = useState<Event | null>(null);
+  const [photo, setPhoto] = useState<Event | null>(null);
+  const open = (e: Event) => void openAttachment(request, e, setPhoto);
+  const hold = (e: Event) => {
+    setMenu(e);
+    void Haptics.selectionAsync().catch(() => {});
+  };
+  const [reply, setReply] = useState<Event | null>(null);
+  const [attachment, setAttachment] = useState<LocalFile>();
+  const [attaching, setAttaching] = useState(false);
+  const [attachMenu, setAttachMenu] = useState(false);
+  const alive = useRef(true),
+    picking = useRef(false);
+  React.useEffect(() => {
+    alive.current = true;
+    return () => {
+      alive.current = false;
+    };
+  }, []);
+  async function selectFile(kind: "library" | "camera" | "pdf") {
+    if (picking.current) return;
+    picking.current = true;
+    setAttachMenu(false);
+    setAttaching(true);
+    try {
+      let file: LocalFile | undefined;
+      if (kind === "pdf") file = await pickPDF();
+      else {
+        const uri = (await (kind === "camera" ? systemCamera() : browse(1)))[0];
+        if (uri)
+          file = await prepareImage({
+            uri,
+            name: "photo.jpg",
+            type: "image/jpeg",
+            size: 0,
+          });
+      }
+      if (!alive.current || !file) return;
+      const problem = checkFile(file);
+      if (problem) ask("Cannot attach file", problem);
+      else setAttachment(file);
+    } catch (error) {
+      if (alive.current) failure(error);
+    } finally {
+      picking.current = false;
+      if (alive.current) setAttaching(false);
+    }
+  }
+  const reacting = useRef(new Set<number>());
+  const emojis = ["❤️", "👍", "😂", "😮", "😢", "🔥"];
+  const content = messageText;
   const set = (text: string) => {
     outbox.drafts[peer.ID] = text;
     write(text);
@@ -109,11 +186,105 @@ export function Chat({
     getNextPageParam: (p) => (p.length === 100 ? String(p[99].Seq) : undefined),
   });
   const events = q.data?.pages.flat() ?? [];
+  const typing = useRoom(session, peer.ID, events);
+  function updateEvent(seq: number, change: (e: Event) => Event) {
+    cache.setQueryData<InfiniteData<Event[]>>(
+      ["events", peer.ID],
+      (old) =>
+        old && {
+          ...old,
+          pages: old.pages.map((page) =>
+            page.map((e) => (e.Seq === seq ? change(e) : e)),
+          ),
+        },
+    );
+  }
+  async function react(e: Event, emoji: string) {
+    if (reacting.current.has(e.Seq)) return;
+    reacting.current.add(e.Seq);
+    // A refresh already on its way would bring the old reactions back.
+    await cache.cancelQueries({ queryKey: ["events", peer.ID] });
+    let previous: string | undefined;
+    updateEvent(e.Seq, (current) => {
+      previous = current.Reactions?.[me.ID];
+      const reactions = { ...current.Reactions };
+      if (reactions[me.ID] === emoji) delete reactions[me.ID];
+      else reactions[me.ID] = emoji;
+      return { ...current, Reactions: reactions };
+    });
+    try {
+      await request("/action", "POST", {
+        Peer: peer.ID,
+        Kind: "message-reaction",
+        Body: emoji,
+        Nonce: Crypto.randomUUID(),
+        Target: e.Seq,
+      });
+    } catch (error) {
+      updateEvent(e.Seq, (current) => {
+        const reactions = { ...current.Reactions };
+        if (previous) reactions[me.ID] = previous;
+        else delete reactions[me.ID];
+        return { ...current, Reactions: reactions };
+      });
+      failure(error);
+    } finally {
+      reacting.current.delete(e.Seq);
+    }
+  }
+  async function remove(e: Event) {
+    try {
+      await request("/action", "POST", {
+        Peer: peer.ID,
+        Kind: "message-delete",
+        Nonce: Crypto.randomUUID(),
+        Target: e.Seq,
+      });
+      updateEvent(e.Seq, (current) => ({
+        ...current,
+        Deleted: true,
+        Body: "Message deleted",
+        Reactions: undefined,
+        Attachment: undefined,
+      }));
+      void cache.invalidateQueries({ queryKey: ["events", peer.ID] });
+      void cache.invalidateQueries({ queryKey: ["chats"] });
+    } catch (error) {
+      failure(error);
+    }
+  }
+  function choose(e: Event, action: string) {
+    setMenu(null);
+    if (emojis.includes(action)) void react(e, action);
+    else if (action === "Reply") setReply(e);
+    else if (action === "Copy")
+      void Clipboard.setStringAsync(e.Body).catch(failure);
+    else if (action === "Open") open(e);
+    else if (action === "Report") protect();
+    else if (action === "Delete")
+      ask("Delete message?", "This message will be deleted for everyone.", [
+        { text: "Cancel", style: "cancel" },
+        { text: "Delete", style: "destructive", onPress: () => void remove(e) },
+      ]);
+  }
+  function options(e: Event) {
+    return [
+      ...emojis,
+      "Reply",
+      ...(e.Attachment && !e.Deleted ? ["Open"] : []),
+      ...(e.Body ? ["Copy"] : []),
+      e.Sender === me.ID ? "Delete" : "Report",
+    ];
+  }
+
   const state = roomState(events, room);
   const category = events.find(
     (e) => e.Kind === "invite" && e.Room === room,
   )?.Body;
   const active = room && state.joined && !state.finished;
+  React.useEffect(() => {
+    if (active) typing.stop();
+  }, [active]);
   const swap = swapState(events, room, me.ID);
   async function post(k: string, b = "", r = "") {
     wait(true);
@@ -157,7 +328,10 @@ export function Chat({
   const over = byteSize(text) > messageLimit;
   function submit() {
     if (active) return void post(secret ? "pick" : "recommend", body, room);
-    outbox.add(peer.ID, text);
+    typing.stop();
+    outbox.add(peer.ID, text, reply?.Seq, attachment);
+    setAttachment(undefined);
+    setReply(null);
     set("");
   }
   const recover = (m: Pending) =>
@@ -184,10 +358,28 @@ export function Chat({
       void send(peer, "read", String(last.Seq)).catch(() => {});
   }, [last?.Seq]);
   useBack(() => {
+    if (photo) {
+      setPhoto(null);
+      return true;
+    }
+    if (menu) {
+      setMenu(null);
+      return true;
+    }
     if (!active) return false;
     pick("");
     return true;
   });
+  // The gateway sends the quote. Until then it comes from what is loaded.
+  const quoted = (
+    seq: number,
+    of: Quote | undefined = events.find((e) => e.Seq === seq),
+  ) =>
+    of && (
+      <T tone="muted" size={13}>
+        {(of.Sender === me.ID ? "You: " : peer.Name + ": ") + content(of)}
+      </T>
+    );
   const bubble = (mine: boolean) =>
     ({
       backgroundColor: mine ? c.accent + "26" : c.panel,
@@ -225,9 +417,70 @@ export function Chat({
               : { Icon: MoreHorizontal, label: "Report or block", on: protect }
           }
         />
+        {photo && (
+          <AttachmentViewer
+            event={photo}
+            request={request}
+            close={() => setPhoto(null)}
+          />
+        )}
+        {attachMenu && (
+          <Dialog onClose={() => setAttachMenu(false)}>
+            <T size={20}>Attach</T>
+            <Row>
+              <Btn on={() => void selectFile("library")}>Photo library</Btn>
+              <Btn on={() => void selectFile("camera")}>Camera</Btn>
+              <Btn on={() => void selectFile("pdf")}>PDF</Btn>
+            </Row>
+          </Dialog>
+        )}
+        {menu && (
+          <Dialog onClose={() => setMenu(null)}>
+            <T size={20}>Message options</T>
+            <Row>
+              {emojis.map((emoji) => (
+                <Btn
+                  small
+                  key={emoji}
+                  label={"React " + emoji}
+                  on={() => choose(menu, emoji)}
+                >
+                  {emoji}
+                </Btn>
+              ))}
+            </Row>
+            <Row>
+              {options(menu)
+                .slice(6)
+                .map((action) => (
+                  <Btn key={action} on={() => choose(menu, action)}>
+                    {action}
+                  </Btn>
+                ))}
+            </Row>
+          </Dialog>
+        )}
         {inviting && (
           <Dialog onClose={() => invite(false)}>
-            <T size={20}>Start a session</T>
+            <T size={20}>Listen together</T>
+            <T tone="muted" size={15}>
+              {"Play the same song at the same moment. You pick the music and " +
+                peer.Name +
+                " gets an invitation."}
+            </T>
+            <View style={actions}>
+              <Btn
+                small
+                primary
+                on={() => {
+                  invite(false);
+                  rooms.start(peer);
+                }}
+              >
+                Choose a song
+              </Btn>
+            </View>
+            <T size={20}>Or swap secret picks</T>
             <Segment
               options={kinds.map((text) => ({ text }))}
               at={kind}
@@ -332,7 +585,17 @@ export function Chat({
                     justifyContent: "flex-end",
                   }),
                 }}
+                ListHeaderComponent={
+                  typing.visible ? <TypingBubble name={peer.Name} /> : undefined
+                }
+                // Keeps the place of someone reading older messages. Near the
+                // newest one, the list follows what arrives.
+                maintainVisibleContentPosition={{
+                  minIndexForVisible: 0,
+                  autoscrollToTopThreshold: 80,
+                }}
                 data={shown}
+                extraData={q.data}
                 keyExtractor={(e) => e.Nonce || String((e as Event).Seq)}
                 ListEmptyComponent={
                   <View style={{ gap: 8, alignItems: "flex-start" }}>
@@ -393,7 +656,9 @@ export function Chat({
                             onPress={() => recover(item)}
                             style={bubble(true)}
                           >
-                            <T>{item.Body}</T>
+                            {!!item.ReplyTo && quoted(item.ReplyTo)}
+                            {item.File && <LocalAttachment file={item.File} />}
+                            {!!item.Body && <T>{item.Body}</T>}
                             <Meta
                               tone={item.state === "failed" ? "rose" : "muted"}
                               label="You"
@@ -415,12 +680,102 @@ export function Chat({
                     <View style={{ gap: 10 }}>
                       {day}
                       <Animated.View entering={entering} style={bubble(mine)}>
-                        {e.Kind !== "message" && (
-                          <T tone={mine ? "accent" : "mint"} size={13}>
-                            {eventTitle[e.Kind]}
-                          </T>
-                        )}
-                        {!!e.Body && <T>{e.Body}</T>}
+                        <Pressable
+                          // Holding the edge of the bubble works too.
+                          hitSlop={{ top: 10, left: 16, right: 16 }}
+                          disabled={e.Kind !== "message" || !!e.Deleted}
+                          onLongPress={() => {
+                            hold(e);
+                          }}
+                          accessibilityRole={
+                            e.Kind === "message" && !e.Deleted
+                              ? "button"
+                              : undefined
+                          }
+                          accessibilityLabel={
+                            e.Kind === "message"
+                              ? (e.Quote
+                                  ? "Reply to " + content(e.Quote) + ". "
+                                  : "") + content(e)
+                              : undefined
+                          }
+                          accessibilityActions={
+                            e.Kind === "message" && !e.Deleted
+                              ? options(e).map((name) => ({
+                                  name,
+                                  label: emojis.includes(name)
+                                    ? "React " + name
+                                    : name,
+                                }))
+                              : undefined
+                          }
+                          onAccessibilityAction={(event) =>
+                            choose(e, event.nativeEvent.actionName)
+                          }
+                        >
+                          {e.Kind !== "message" && (
+                            <T tone={mine ? "accent" : "mint"} size={13}>
+                              {eventTitle[e.Kind]}
+                            </T>
+                          )}
+                          {!!e.ReplyTo && quoted(e.ReplyTo, e.Quote)}
+                          {!!e.Attachment && !e.Deleted && (
+                            <AttachmentView
+                              event={e}
+                              request={request}
+                              name={mine ? "You" : peer.Name}
+                              open={() => open(e)}
+                              hold={() => hold(e)}
+                            />
+                          )}
+                          {!!(e.Attachment && !e.Deleted
+                            ? e.Body
+                            : content(e)) && (
+                            <T tone={e.Deleted ? "muted" : undefined}>
+                              {e.Attachment && !e.Deleted ? e.Body : content(e)}
+                            </T>
+                          )}
+                        </Pressable>
+                        {!e.Deleted &&
+                          !!Object.keys(e.Reactions ?? {}).length && (
+                            <Row>
+                              {Object.entries(e.Reactions ?? {})
+                                .reduce<
+                                  {
+                                    emoji: string;
+                                    count: number;
+                                    mine: boolean;
+                                  }[]
+                                >((all, [id, emoji]) => {
+                                  const found = all.find(
+                                    (x) => x.emoji === emoji,
+                                  );
+                                  if (found) {
+                                    found.count++;
+                                    if (id === me.ID) found.mine = true;
+                                  } else
+                                    all.push({
+                                      emoji,
+                                      count: 1,
+                                      mine: id === me.ID,
+                                    });
+                                  return all;
+                                }, [])
+                                .map((x) => (
+                                  <Btn
+                                    small
+                                    key={x.emoji}
+                                    label={
+                                      (x.mine ? "Remove reaction " : "React ") +
+                                      x.emoji
+                                    }
+                                    on={() => void react(e, x.emoji)}
+                                  >
+                                    {x.emoji + " " + x.count}
+                                  </Btn>
+                                ))}
+                            </Row>
+                          )}
                         {e.Kind === "invite" &&
                           !active &&
                           !s.finished &&
@@ -435,6 +790,17 @@ export function Chat({
                             </Btn>
                           ) : (
                             <T>Waiting for {peer.Name}</T>
+                          ))}
+                        {e.Kind === "listen" &&
+                          rooms.active &&
+                          (rooms.active.includes(e.Room) ? (
+                            <Btn on={() => rooms.open(e.Room)}>
+                              {mine ? "Open room" : "Listen along"}
+                            </Btn>
+                          ) : (
+                            <T tone="muted" size={14}>
+                              This room has ended
+                            </T>
                           ))}
                         {e.Kind === "finish" && (
                           <T>
@@ -456,6 +822,47 @@ export function Chat({
                   );
                 }}
               />
+              {reply && !active && (
+                <View
+                  style={{
+                    backgroundColor: c.panel,
+                    padding: 12,
+                    borderRadius: 16,
+                  }}
+                >
+                  <T size={13} tone="muted">
+                    {(reply.Sender === me.ID ? "You: " : peer.Name + ": ") +
+                      content(reply)}
+                  </T>
+                  <Btn small label="Cancel reply" on={() => setReply(null)}>
+                    Cancel reply
+                  </Btn>
+                </View>
+              )}
+              {!active && attachment && (
+                <View
+                  style={{
+                    backgroundColor: c.panel,
+                    padding: 12,
+                    borderRadius: 16,
+                    flexDirection: "row",
+                    alignItems: "center",
+                    gap: 10,
+                  }}
+                >
+                  <LocalAttachment file={attachment} compact />
+                  <Btn
+                    small
+                    label="Remove attachment"
+                    on={() => setAttachment(undefined)}
+                  >
+                    Remove
+                  </Btn>
+                </View>
+              )}
+              {!active && attaching && (
+                <T tone="muted">Preparing attachment…</T>
+              )}
               {over && (
                 <T size={13} tone="rose">
                   That’s too long to send. Shorten it a little.
@@ -468,6 +875,15 @@ export function Chat({
                   alignItems: "flex-end",
                 }}
               >
+                {!active && (
+                  <IconBtn
+                    Icon={Paperclip}
+                    label="Attach"
+                    on={() => {
+                      if (!picking.current) setAttachMenu(true);
+                    }}
+                  />
+                )}
                 <TextInput
                   accessibilityLabel={
                     active
@@ -481,7 +897,9 @@ export function Chat({
                       ? secret
                         ? "Your secret pick"
                         : "Recommend something"
-                      : "Message"
+                      : attachment
+                        ? "Add a caption"
+                        : "Message"
                   }
                   placeholderTextColor={c.muted}
                   style={{
@@ -500,12 +918,21 @@ export function Chat({
                   // A pick or a recommendation is a single title.
                   multiline={!active}
                   value={body}
-                  onChangeText={set}
+                  onChangeText={(value) => {
+                    set(value);
+                    if (!active) typing.change(value);
+                  }}
+                  onBlur={typing.stop}
                   maxLength={active ? (secret ? pickLimit : 500) : messageLimit}
                 />
                 <Btn
                   primary
-                  disabled={!text || over || (!!active && busy)}
+                  disabled={
+                    (!text && (active || !attachment)) ||
+                    over ||
+                    attaching ||
+                    (!!active && busy)
+                  }
                   on={submit}
                 >
                   {active && secret ? "Lock in" : "Send"}

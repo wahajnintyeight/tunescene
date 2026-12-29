@@ -15,7 +15,19 @@ import {
   dayName,
   favorites,
   openers,
+  messageText,
 } from "../src/model.ts";
+test("attachment previews prefer captions and hide deleted content", () => {
+  const photo = { ID: "1", Name: "image.jpg", Type: "image/jpeg", Size: 10 };
+  const pdf = { ID: "2", Name: "notes.pdf", Type: "application/pdf", Size: 10 };
+  assert.equal(messageText({ Body: "", Attachment: photo }), "Photo");
+  assert.equal(messageText({ Body: "", Attachment: pdf }), "notes.pdf");
+  assert.equal(messageText({ Body: "Caption", Attachment: photo }), "Caption");
+  assert.equal(
+    messageText({ Body: "Caption", Attachment: photo, Deleted: true }),
+    "Message deleted",
+  );
+});
 import {
   centred,
   cropRect,

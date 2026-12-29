@@ -171,6 +171,14 @@ export async function login(apple: boolean) {
     ),
   );
 }
+export class HTTPError extends Error {
+  constructor(
+    public status: number,
+    message: string,
+  ) {
+    super(message);
+  }
+}
 export function client(s: Session, onExpired: () => void) {
   return async function request<T>(
     path: string,
@@ -201,7 +209,8 @@ export function client(s: Session, onExpired: () => void) {
         );
       if (res.status === 401) throw expired;
       if (!res.ok)
-        throw Error(
+        throw new HTTPError(
+          res.status,
           (
             {
               400: photo

@@ -17,6 +17,7 @@ jobs:
       APP_NAME: ${{ vars.APP_NAME || 'Tunescene' }}
       APP_ID: ${{ vars.APP_ID }}
       EXPO_PUBLIC_GATEWAY: ${{ vars.EXPO_PUBLIC_GATEWAY }}
+      EXPO_PUBLIC_SOCKET: ${{ vars.EXPO_PUBLIC_SOCKET }}
       EXPO_PUBLIC_FIREBASE_KEY: ${{ vars.EXPO_PUBLIC_FIREBASE_KEY }}
       EXPO_PUBLIC_GOOGLE_WEB_ID: ${{ vars.EXPO_PUBLIC_GOOGLE_WEB_ID }}
       # Push stays off until the repository variables turn it on. See DEPLOYMENT.md.

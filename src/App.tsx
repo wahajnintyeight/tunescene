@@ -1,3 +1,4 @@
+import { refreshChat } from "./room";
 import React, { useState, useEffect, useMemo } from "react";
 import {
   AppState,
@@ -84,6 +85,7 @@ import { useBack } from "./ui";
 import { Rest, rest } from "./Rest";
 import { Deck } from "./Deck";
 import { Chat, type Send } from "./Chat";
+import { ListeningProvider } from "./listening/Listening";
 type Editing = "" | Screen;
 const name = Constants.expoConfig?.name;
 const tabs = ["Discover", "Explore", "Connections", "Messages", "Profile"];
@@ -186,10 +188,15 @@ function Home({ session, exit }: { session: Session; exit: () => void }) {
   const [editing, edit] = useState<Editing>("");
   const [uploads, queue] = useState<Draft[]>([]);
   const [tab, go] = useState(0);
-  const outbox = useOutbox(request, () => {
-    void cache.invalidateQueries({ queryKey: ["events"] });
-    void cache.invalidateQueries({ queryKey: ["chats"] });
-  });
+  const outbox = useOutbox(
+    request,
+    () => {
+      void cache.invalidateQueries({ queryKey: ["events"] });
+      void cache.invalidateQueries({ queryKey: ["chats"] });
+    },
+    session,
+    exit,
+  );
   // What a tapped notification is about, until its screen opens.
   const [target, aim] = useState<Tap>();
   usePush(request, session.uid, !!q.data?.ID, (about) => {
@@ -226,8 +233,12 @@ function Home({ session, exit }: { session: Session; exit: () => void }) {
           void cache.invalidateQueries();
         };
         ws.onmessage = () => {
+          refreshChat(cache);
           void cache.invalidateQueries({
-            predicate: (q) => q.queryKey[0] !== "me",
+            predicate: (q) =>
+              !["me", "events", "chats", "music"].includes(
+                String(q.queryKey[0]),
+              ),
           });
         };
         ws.onclose = () => {
@@ -313,16 +324,19 @@ function Home({ session, exit }: { session: Session; exit: () => void }) {
       ) : editing === "preview" ? (
         <Preview me={q.data} back={() => edit("")} />
       ) : (
-        <Tabs
-          tab={tab}
-          go={go}
-          me={q.data}
-          request={request}
-          edit={edit}
-          outbox={outbox}
-          target={target}
-          reached={() => aim(undefined)}
-        />
+        <ListeningProvider request={request} me={q.data.ID}>
+          <Tabs
+            session={session}
+            tab={tab}
+            go={go}
+            me={q.data}
+            request={request}
+            edit={edit}
+            outbox={outbox}
+            target={target}
+            reached={() => aim(undefined)}
+          />
+        </ListeningProvider>
       )}
     </RequestProvider>
   );
@@ -356,6 +370,7 @@ function usePeople(
   });
 }
 function Tabs({
+  session,
   tab,
   go,
   me,
@@ -365,6 +380,7 @@ function Tabs({
   target,
   reached,
 }: {
+  session: Session;
   tab: number;
   go: (n: number) => void;
   me: Profile;
@@ -558,6 +574,7 @@ function Tabs({
         <Chat
           key={top.p.ID}
           peer={top.p}
+          session={session}
           me={me}
           request={request}
           send={send}
