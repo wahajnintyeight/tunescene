@@ -567,18 +567,28 @@ function Tabs({
             on={() => (tab === 3 ? talk(p) : open(p))}
           />
         )}
+        refresh={() =>
+          alerts
+            ? Promise.all([
+                inbox.refetch(),
+                contacts.refetch(),
+                chats.refetch(),
+              ])
+            : tab === 4
+              ? cache.refetchQueries({ queryKey: ["me"] })
+              : loading.refetch()
+        }
+        more={
+          tab !== 3 && list.hasNextPage && !list.isFetching
+            ? () => void list.fetchNextPage()
+            : undefined
+        }
         footer={
-          !alerts && tab !== 4 ? (
-            <>
-              {listing && tab !== 3 && list.hasNextPage && (
-                <Btn on={() => list.fetchNextPage()}>Load more</Btn>
-              )}
-              <Row>
-                <Btn small on={() => void loading.refetch()}>
-                  Refresh
-                </Btn>
-              </Row>
-            </>
+          !listing || tab === 3 ? undefined : list.isFetchingNextPage ? (
+            <ActivityIndicator color={c.accent} />
+          ) : tab === 1 && query && list.hasNextPage ? (
+            // A search that matches little never reaches the end by scrolling.
+            <Btn on={() => list.fetchNextPage()}>Search more people</Btn>
           ) : undefined
         }
       >

@@ -9,6 +9,7 @@ import {
   ScrollView,
   Switch,
   FlatList,
+  RefreshControl,
   BackHandler,
   KeyboardAvoidingView,
   type TextInputProps,
@@ -412,12 +413,35 @@ export function PageView<R extends { ID: string }>({
   row,
   footer,
   bar,
+  refresh,
+  more,
 }: Kids & {
   bar?: React.ReactElement;
+  // Pulling the page down runs this.
+  refresh?: () => Promise<unknown>;
+  // Reaching the end of the rows runs this.
+  more?: () => void;
   rows?: R[];
   row?: (item: R) => React.ReactElement;
   footer?: React.ReactElement;
 }) {
+  const c = useColors();
+  // Only a pull shows the spinner, not a refresh in the background.
+  const [pulled, pull] = React.useState(false);
+  const control = refresh && (
+    <RefreshControl
+      refreshing={pulled}
+      onRefresh={() => {
+        pull(true);
+        void refresh()
+          .catch(() => {})
+          .finally(() => pull(false));
+      }}
+      tintColor={c.accent}
+      colors={[c.accent]}
+      progressBackgroundColor={c.panel}
+    />
+  );
   return (
     <KeyboardAvoidingView style={{ flex: 1 }} behavior="padding">
       <Animated.View
@@ -427,6 +451,9 @@ export function PageView<R extends { ID: string }>({
         {bar}
         {rows && row ? (
           <FlatList
+            refreshControl={control}
+            onEndReached={more}
+            onEndReachedThreshold={0.6}
             keyboardShouldPersistTaps="handled"
             contentContainerStyle={{ padding: 20, flexGrow: 1 }}
             ItemSeparatorComponent={Gap}
@@ -444,6 +471,7 @@ export function PageView<R extends { ID: string }>({
           />
         ) : (
           <ScrollView
+            refreshControl={control}
             keyboardShouldPersistTaps="handled"
             contentContainerStyle={{
               padding: 20,

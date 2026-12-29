@@ -53,6 +53,7 @@ jest.mock("expo-notifications", () => ({
   clearLastNotificationResponse: () => {},
 }));
 const mockSend = jest.fn();
+const mockChats = jest.fn(() => true);
 jest.mock("../src/auth", () => {
   const auth = jest.requireActual("../src/auth");
   const me = { ID: "me", Name: "Ari", Handle: "ari", Tags: {}, Visible: true };
@@ -66,7 +67,7 @@ jest.mock("../src/auth", () => {
         ? me
         : path === "/action"
           ? mockSend(body)
-          : path === "/chats"
+          : path === "/chats" && mockChats()
             ? [
                 {
                   Person: {
@@ -167,4 +168,20 @@ test("a message shows at once, survives leaving, and can be sent again", async (
   // Too big for the gateway in bytes, though not in letters.
   fireEvent.changeText(screen.getByLabelText("Message"), "é".repeat(1001));
   screen.getByText(/too long to send/);
+});
+
+test("pulling a page down asks the gateway again", async () => {
+  const { RefreshControl } = require("react-native");
+  jest.spyOn(require("../src/ask"), "ask").mockImplementation(() => {});
+  const screen = render(React.createElement(App));
+  await screen.findByRole("tab", { name: "Messages" });
+  fireEvent.press(screen.getByRole("tab", { name: "Messages" }));
+  await screen.findByLabelText(/^Tala · /);
+  expect(screen.queryByText("Refresh")).toBeNull();
+  const control = () => screen.UNSAFE_getByType(RefreshControl).props;
+  expect(control().refreshing).toBe(false);
+  mockChats.mockClear();
+  await act(async () => control().onRefresh());
+  expect(mockChats).toHaveBeenCalledTimes(1);
+  expect(control().refreshing).toBe(false);
 });
