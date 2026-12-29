@@ -67,6 +67,7 @@ import { RequestProvider } from "./images";
 import type { Draft } from "./media";
 import { Card, PersonRow } from "./People";
 import { useBack } from "./ui";
+import { Rest, rest } from "./Rest";
 import { Deck } from "./Deck";
 import { Chat, type Send } from "./Chat";
 type Editing = "" | Screen;
@@ -154,6 +155,7 @@ export default function App() {
           )}
         </SafeAreaView>
         <Prompts />
+        <Rest />
       </SafeAreaProvider>
     </GestureHandlerRootView>
   );
@@ -404,18 +406,21 @@ function Tabs({
   });
   const talks = chats.data ?? [];
   const back = () => {
+    rest();
     protect(false);
     show((s) => s.slice(0, -1));
   };
   // A chat and its person's profile lead to each other. Going back to the one
   // underneath beats piling up copies.
-  const over = (at: "profile" | "chat") => (p: Profile) =>
+  const over = (at: "profile" | "chat") => (p: Profile) => {
+    rest();
     show((s) => {
       const under = s[s.length - 2];
       return under?.at === at && under.p.ID === p.ID
         ? s.slice(0, -1)
         : [...s, { at, p }];
     });
+  };
   const open = over("profile"),
     talk = over("chat");
   // Requests refresh more often than this list, so they correct it.
@@ -688,7 +693,14 @@ function Tabs({
               </T>
             </View>
             <View style={{ flexDirection: "row" }}>
-              <IconBtn Icon={Bell} label="Activity" on={() => notify(true)} />
+              <IconBtn
+                Icon={Bell}
+                label="Activity"
+                on={() => {
+                  rest();
+                  notify(true);
+                }}
+              />
               {tab === 4 && (
                 <IconBtn
                   Icon={Gear}
@@ -780,16 +792,24 @@ function Tabs({
                 ) : (
                   <Empty
                     Icon={Compass}
-                    title="You’re caught up"
+                    title={
+                      region
+                        ? `You’re caught up in ${me.Country}`
+                        : "You’re caught up"
+                    }
                     detail={
-                      tasted
-                        ? "New people show up here as they join. Pull down to check again."
-                        : "Add what you love, so we can show who shares it."
+                      region
+                        ? "There may be more people elsewhere."
+                        : tasted
+                          ? "New people show up here as they join. Pull down to check again."
+                          : "Add what you love, so we can show who shares it."
                     }
                     action={
-                      tasted
-                        ? undefined
-                        : { text: "Add your taste", on: () => edit("taste") }
+                      region
+                        ? { text: "Look worldwide", on: () => local(false) }
+                        : tasted
+                          ? undefined
+                          : { text: "Add your taste", on: () => edit("taste") }
                     }
                   />
                 )}
@@ -838,6 +858,7 @@ function Tabs({
         }))}
         at={tab}
         on={(i) => {
+          rest();
           notify(false);
           go(i);
         }}

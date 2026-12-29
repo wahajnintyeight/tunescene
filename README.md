@@ -55,6 +55,8 @@ Music and movie search call the public [iTunes Search API](https://performance-p
 
 The full app flow in `tests/social.ui.test.js` runs against the Go gateway. See [deployment](DEPLOYMENT.md) for how to start it.
 
+To try the app with company, `tests/people.json` holds 20 invented members. With the QA gateway from `tests/device_test.go` running, draw their pictures with `python tests/draw-people.py FOLDER` and add them with `node tests/seed-people.mjs FOLDER`. Start Expo with `EXPO_PUBLIC_DEVICE_QA=1` and `EXPO_PUBLIC_GATEWAY=http://127.0.0.1:56975` to sign in as any of them.
+
 ### Configuration
 
 Set these in `.env` locally. For release builds, set them as GitHub Actions repository variables. They are embedded in the app, so never put secrets in them.

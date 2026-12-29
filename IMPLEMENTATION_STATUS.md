@@ -1,6 +1,7 @@
 # Implementation status
 
 ## Implemented
+
 - Configurable native name, independent identifiers, themes, five destinations and gated Google and iOS Apple login with Secure Store restoration.
 - Adult onboarding, local drafts between steps, profile editing, visibility controls, manual selections, private lists, shared interest explanations, regional filtering, swipe and button actions.
 - Profile setup marks required fields, shows each problem beside its field, and confirms the birth date before the first save, because it can’t be changed afterwards. There is no correction route yet. The birth date is picked by year, month and day in an in-app picker, and every question or notice uses the app’s own themed prompt instead of the system dialog.
@@ -23,7 +24,10 @@
 - Profiles open with what both people like. Report and block sit in a menu that says what each does. Blocks can be lifted in Settings. There is no mute or remove friend yet.
 - Explore searches everyone’s names, usernames and shared taste on the gateway. A tab badge counts connection requests, which sit above friends. Profile photos open whole, without pinch zoom.
 
+- A hidden text field keeps the Android back gesture working after typing (src/Rest.tsx).
+
 ## Verified locally
+
 - Expo SDK 58 dependency check, TypeScript, Android and iOS JS/Hermes exports and Node tests for naming, dates, selections, search and session isolation.
 - Go gateway compilation and disposable MongoDB replica-set tests with simulated authentication. Includes privacy, age gate, pagination, access before mutual consent, duplicate events, live signal, room membership, block enforcement, deletion and simulated Expo tickets.
 
@@ -39,6 +43,7 @@
 - Photo stories and blind swap: gateway tests on disposable MongoDB cover ownership, trimming, reorder and removal, hidden picks before reveal, duplicates, outsiders, export and deletion, and the Jest flows cover both on Android and iOS presets. Not yet run on a physical device.
 
 ## Required before release
+
 - Rebuild native binaries for expo-camera, expo-image-picker and expo-image-manipulator. Verify camera capture and permission refusal, and repeat library and upload tests on signed builds. Profile export currently contains photo IDs only.
 - Configure and verify Firebase, Google and Apple credentials, policy URLs, final identifiers, staging proxy, EAS, physical push delivery, OTA rollback and signed Android and iOS builds. Run end-to-end multi-device tests, failure scenarios, accessibility, load and security reviews.
 - Add photo moderation, section ordering, provider search, media detail and playback where licensed, collections and ratings, complementary discovery, community search, explicit account linking and full data portability.

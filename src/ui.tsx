@@ -123,6 +123,8 @@ export function Note({ children }: { children: string }) {
         fontSize: 24,
         lineHeight: 32,
         color: c.accent,
+        // Its last letter leans past the measured width.
+        paddingRight: 10,
         alignSelf: "flex-start",
         transform: [{ rotate: "-3deg" }],
       }}

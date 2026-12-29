@@ -452,6 +452,9 @@ export function Card({
         )}
         <View pointerEvents="none" style={{ gap: 8 }}>
           <Text
+            numberOfLines={2}
+            adjustsFontSizeToFit
+            minimumFontScale={0.6}
             style={{
               color: "#FFFFFF",
               fontSize: 32,
