@@ -148,6 +148,34 @@ test("reactions add, replace, remove and roll back on failure", async () => {
   const q = questionFor(host);
   if (q) answer(q, q.choices[0]);
 });
+test("the plus offers more emoji, and one of them can be taken back", async () => {
+  const screen = setup([event(1, "peer", "Hello")]);
+  await screen.findByLabelText("Hello");
+  const mine = () =>
+    cache.getQueryData(["events", "peer"]).pages[0][0].Reactions?.me;
+  fireEvent(screen.getByLabelText("Hello"), "longPress");
+  fireEvent.press(screen.getByLabelText("More reactions"));
+  expect(screen.queryByText("Reply")).toBeNull();
+  fireEvent.press(screen.getByLabelText("Music and fun"));
+  fireEvent.press(screen.getByLabelText("React 🎧"));
+  await waitFor(() => expect(mine()).toBe("🎧"));
+  expect(request).toHaveBeenCalledWith(
+    "/action",
+    "POST",
+    expect.objectContaining({ Body: "🎧", Target: 1 }),
+  );
+  expect(screen.queryByLabelText("Music and fun")).toBeNull();
+  await act(async () => {});
+  fireEvent(screen.getByLabelText("Hello"), "longPress");
+  fireEvent.press(screen.getByLabelText("React 🎧"));
+  await waitFor(() => expect(mine()).toBeUndefined());
+});
+test("reactions sit over the bubble, or under it when there is no space", () => {
+  const { popTop } = require("../src/ReactionPicker");
+  expect(popTop({ y: 400, height: 60, room: 700 })).toBe(342);
+  expect(popTop({ y: 80, height: 60, room: 700 })).toBe(146);
+  expect(popTop({ y: 20, height: 900, room: 700 })).toBe(62);
+});
 test("reply survives a failed send and retry", async () => {
   const screen = setup([event(1, "me", "Original")]);
   await screen.findByLabelText("Original");

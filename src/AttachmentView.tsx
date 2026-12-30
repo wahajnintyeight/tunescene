@@ -48,12 +48,17 @@ export function AttachmentView({
   event,
   request,
   name,
+  ink,
+  quiet,
   open,
   hold,
 }: {
   event: Event;
   request: Request;
   name: string;
+  // The colours of the bubble it sits in.
+  ink: string;
+  quiet: string;
   open: () => void;
   hold: () => void;
 }) {
@@ -132,12 +137,12 @@ export function AttachmentView({
         gap: 10,
       }}
     >
-      <FileText color={c.accent} size={24} />
+      <FileText color={ink} size={24} />
       <View style={{ flexShrink: 1 }}>
-        <T>{event.Attachment!.Name}</T>
-        <T tone="muted" size={13}>
-          {readable}
-        </T>
+        <Text style={{ fontSize: 16, color: ink }}>
+          {event.Attachment!.Name}
+        </Text>
+        <Text style={{ fontSize: 13, color: quiet }}>{readable}</Text>
       </View>
     </Pressable>
   );
@@ -210,9 +215,12 @@ export function AttachmentViewer({
 export function LocalAttachment({
   file,
   compact = false,
+  ink,
 }: {
   file: LocalFile;
   compact?: boolean;
+  // Set inside a filled bubble, where the page colours would not show.
+  ink?: string;
 }) {
   const c = useColors();
   const readable =
@@ -242,12 +250,10 @@ export function LocalAttachment({
         flexShrink: 1,
       }}
     >
-      <FileText color={c.accent} size={24} />
+      <FileText color={ink ?? c.accent} size={24} />
       <View style={{ flexShrink: 1 }}>
-        <T>{file.name}</T>
-        <T tone="muted" size={13}>
-          {readable}
-        </T>
+        <Text style={{ fontSize: 16, color: ink ?? c.ink }}>{file.name}</Text>
+        <Text style={{ fontSize: 13, color: ink ?? c.muted }}>{readable}</Text>
       </View>
     </View>
   );

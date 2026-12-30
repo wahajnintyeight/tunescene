@@ -21,12 +21,18 @@ import {
   KeyboardAvoidingView,
   Pressable,
 } from "react-native";
+import { MoreHorizontal, Paperclip, X } from "lucide-react-native";
+import { emojis } from "./emoji";
+import { ReactionPop, ReactionSheet, type Box } from "./ReactionPicker";
+import { BlindSwap, SessionInvite } from "./SessionInvite";
 import {
-  Check,
-  CheckCheck,
-  MoreHorizontal,
-  Paperclip,
-} from "lucide-react-native";
+  Meta,
+  QuoteBlock,
+  Reactions,
+  SelectionBar,
+  shape,
+  useBubble,
+} from "./Bubble";
 import { Avatar, eventTitle } from "./People";
 import { SessionCard } from "./SessionCard";
 import {
@@ -61,11 +67,8 @@ import {
   IconBtn,
   Btn,
   Dialog,
-  Note,
-  Segment,
   T,
   Row,
-  actions,
   useColors,
   failure,
   useBack,
@@ -79,43 +82,6 @@ export type Send = (
   b?: string,
   room?: string,
 ) => Promise<void>;
-// The time under a message. Says who wrote it to screen readers, because the
-// side it sits on does not.
-function Meta({
-  children,
-  label,
-  tone,
-  tick,
-}: {
-  children: string;
-  label: string;
-  tone: "muted" | "rose";
-  // Read receipt, drawn as a tick instead of said aloud as a word.
-  tick?: "sent" | "read";
-}) {
-  const c = useColors();
-  return (
-    <View
-      accessible
-      accessibilityLabel={
-        label +
-        ", " +
-        children +
-        (tick === "read" ? ", Read" : tick === "sent" ? ", Sent" : "")
-      }
-      style={{ flexDirection: "row", alignItems: "center", gap: 3 }}
-    >
-      <Text style={{ fontSize: 12, lineHeight: 16, color: c[tone] }}>
-        {children}
-      </Text>
-      {tick === "read" ? (
-        <CheckCheck size={13} color={c.accent} />
-      ) : tick === "sent" ? (
-        <Check size={13} color={c[tone]} />
-      ) : null}
-    </View>
-  );
-}
 export function Chat({
   peer,
   session,
@@ -145,6 +111,7 @@ export function Chat({
     [busy, wait] = useState(false),
     [secret, hide] = useState(false);
   const c = useColors();
+  const looks = { mine: useBubble(true), theirs: useBubble(false) };
   const cache = useQueryClient();
   const rooms = useRooms();
   const [menu, setMenu] = useState<Event | null>(null);
@@ -152,8 +119,24 @@ export function Chat({
   const open = (e: Event) => void openAttachment(request, e, setPhoto);
   const hold = (e: Event) => {
     setMenu(e);
+    setSpot(undefined);
     void Haptics.selectionAsync().catch(() => {});
   };
+  // Where the held bubble is, for the reactions that pop out over it.
+  const page = useRef<React.ComponentRef<typeof View>>(null),
+    bubbles = useRef(new Map<number, React.ComponentRef<typeof View>>());
+  const [spot, setSpot] = useState<Box>();
+  const [picker, setPicker] = useState<Event | null>(null);
+  const locate = () => {
+    const node = menu && bubbles.current.get(menu.Seq);
+    if (node)
+      page.current?.measureInWindow((_x, top, _w, room) =>
+        node.measureInWindow((_bx, y, _bw, height) =>
+          setSpot({ y: y - top, height, room }),
+        ),
+      );
+  };
+  React.useEffect(locate, [menu?.Seq]);
   const [reply, setReply] = useState<Event | null>(null);
   const [attachment, setAttachment] = useState<LocalFile>();
   const [attaching, setAttaching] = useState(false);
@@ -196,7 +179,7 @@ export function Chat({
     }
   }
   const reacting = useRef(new Set<number>());
-  const emojis = ["❤️", "👍", "😂", "😮", "😢", "🔥"];
+  const composer = useRef<React.ComponentRef<typeof TextInput>>(null);
   const content = messageText;
   const set = (text: string) => {
     outbox.drafts[peer.ID] = text;
@@ -274,8 +257,10 @@ export function Chat({
   function choose(e: Event, action: string) {
     setMenu(null);
     if (emojis.includes(action)) void react(e, action);
-    else if (action === "Reply") setReply(e);
-    else if (action === "Copy")
+    else if (action === "Reply") {
+      setReply(e);
+      composer.current?.focus();
+    } else if (action === "Copy")
       void Clipboard.setStringAsync(e.Body).catch(failure);
     else if (action === "Open") open(e);
     else if (action === "Report") protect();
@@ -388,25 +373,51 @@ export function Chat({
     pick("");
     return true;
   });
+  // The held message as it is now; it may have changed since it was picked up.
+  const held = menu && (events.find((e) => e.Seq === menu.Seq) ?? menu);
+  const selected = held && !held.Deleted ? held : null;
+  // Messages from one person a few minutes apart read as one run.
+  const joined = (a?: Event | Pending, b?: Event | Pending) => {
+    if (!a || !b || !sameDay(a.Created, b.Created)) return false;
+    const card = (e: Event | Pending) =>
+      "Kind" in e && (e.Kind === "invite" || e.Kind === "listen");
+    const from = (e: Event | Pending) => ("state" in e ? me.ID : e.Sender);
+    return (
+      !card(a) &&
+      !card(b) &&
+      from(a) === from(b) &&
+      Math.abs(Date.parse(a.Created) - Date.parse(b.Created)) < 180000
+    );
+  };
   // The gateway sends the quote. Until then it comes from what is loaded.
   const quoted = (
+    mine: boolean,
     seq: number,
     of: Quote | undefined = events.find((e) => e.Seq === seq),
   ) =>
     of && (
-      <T tone="muted" size={13}>
-        {(of.Sender === me.ID ? "You: " : peer.Name + ": ") + content(of)}
-      </T>
+      <QuoteBlock
+        mine={mine}
+        text={(of.Sender === me.ID ? "You: " : peer.Name + ": ") + content(of)}
+      />
     );
-  const bubble = (mine: boolean) =>
+  const words = (mine: boolean) =>
     ({
-      backgroundColor: mine ? c.accent + "26" : c.panel,
-      paddingHorizontal: 16,
-      paddingVertical: 10,
-      borderRadius: 22,
+      fontSize: 16,
+      lineHeight: 22,
+      color: (mine ? looks.mine : looks.theirs).ink,
+    }) as const;
+  const bubble = (mine: boolean, last: boolean) =>
+    ({
+      backgroundColor: (mine ? looks.mine : looks.theirs).fill,
+      paddingHorizontal: 12,
+      paddingTop: 8,
+      paddingBottom: 6,
       alignSelf: mine ? "flex-end" : "flex-start",
-      maxWidth: "85%",
-      gap: 4,
+      maxWidth: "82%",
+      minWidth: 84,
+      gap: 3,
+      ...shape(mine, last),
     }) as const;
   return (
     <KeyboardAvoidingView
@@ -414,7 +425,13 @@ export function Chat({
       keyboardVerticalOffset={React.useContext(Lift)}
       style={{ flex: 1 }}
     >
-      <Animated.View style={{ flex: 1 }} entering={arrive.push}>
+      <Animated.View
+        ref={page}
+        style={{ flex: 1 }}
+        entering={arrive.push}
+        // The keyboard opening or closing moves the bubble.
+        onLayout={locate}
+      >
         <Bar
           title={peer.Name}
           note={
@@ -456,84 +473,23 @@ export function Chat({
             </Row>
           </Dialog>
         )}
-        {menu && (
-          <Dialog onClose={() => setMenu(null)}>
-            <T size={20}>Message options</T>
-            <Row>
-              {emojis.map((emoji) => (
-                <Btn
-                  small
-                  key={emoji}
-                  label={"React " + emoji}
-                  on={() => choose(menu, emoji)}
-                >
-                  {emoji}
-                </Btn>
-              ))}
-            </Row>
-            <Row>
-              {options(menu)
-                .slice(6)
-                .map((action) => (
-                  <Btn key={action} on={() => choose(menu, action)}>
-                    {action}
-                  </Btn>
-                ))}
-            </Row>
-          </Dialog>
-        )}
         {inviting && (
-          <Dialog onClose={() => invite(false)}>
-            <T size={20}>Listen together</T>
-            <T tone="muted" size={15}>
-              {"Play the same song at the same moment. You pick the music and " +
-                peer.Name +
-                " gets an invitation."}
-            </T>
-            <View style={actions}>
-              <Btn
-                small
-                primary
-                on={() => {
-                  invite(false);
-                  rooms.start(peer);
-                }}
-              >
-                Choose a song
-              </Btn>
-            </View>
-            <T size={20}>Or swap secret picks</T>
-            <Segment
-              options={kinds.map((text) => ({ text }))}
-              at={kind}
-              on={about}
-            />
-            <T tone="muted" size={14}>
-              You’ll both answer
-            </T>
-            <T bold>{questions[kinds[kind]]}</T>
-            <T tone="muted" size={15}>
-              {"1. " +
-                peer.Name +
-                " gets an invitation and joins.\n2. You each lock in a secret pick.\n3. Both picks are revealed together."}
-            </T>
-            <View style={actions}>
-              <Btn small on={() => invite(false)}>
-                Cancel
-              </Btn>
-              <Btn
-                small
-                primary
-                disabled={busy}
-                on={() => {
-                  invite(false);
-                  void post("invite", kinds[kind]);
-                }}
-              >
-                Send invitation
-              </Btn>
-            </View>
-          </Dialog>
+          <SessionInvite
+            name={peer.Name}
+            kinds={kinds}
+            at={kind}
+            on={about}
+            busy={busy}
+            close={() => invite(false)}
+            listen={() => {
+              invite(false);
+              rooms.start(peer);
+            }}
+            swap={() => {
+              invite(false);
+              void post("invite", kinds[kind]);
+            }}
+          />
         )}
         <View style={{ flex: 1, padding: 16, paddingTop: 4, gap: 10 }}>
           {q.isError && !q.data ? (
@@ -555,52 +511,23 @@ export function Chat({
                     </Btn>
                     <Btn on={() => pick("")}>Chat</Btn>
                   </Row>
-                  <View
-                    accessibilityLabel="Blind swap"
-                    style={{
-                      backgroundColor: c.panel,
-                      borderRadius: 22,
-                      padding: 16,
-                      gap: 8,
-                    }}
-                  >
-                    <T tone="accent" size={13}>
-                      Blind Swap
-                    </T>
-                    {swap.revealed ? (
-                      <>
-                        <Note>ta-da!</Note>
-                        <T>You picked: {swap.mine?.Body}</T>
-                        <T>
-                          {peer.Name} picked: {swap.theirs?.Body}
-                        </T>
-                      </>
-                    ) : swap.mine ? (
-                      <T>
-                        Locked in: {swap.mine.Body}. {peer.Name}'s pick appears
-                        the moment they lock in theirs.
-                      </T>
-                    ) : (
-                      <>
-                        <T tone="muted">
-                          Pick one in secret. Nobody sees either pick until you
-                          have both locked in.
-                        </T>
-                        <Btn disabled={busy} on={() => hide(!secret)}>
-                          {secret ? "Cancel blind pick" : "Make a blind pick"}
-                        </Btn>
-                      </>
-                    )}
-                  </View>
+                  <BlindSwap
+                    swap={swap}
+                    name={peer.Name}
+                    busy={busy}
+                    secret={secret}
+                    toggle={() => hide(!secret)}
+                  />
                 </>
               )}
               <FlatList
-                style={{ flex: 1 }}
+                // Out to the edges, so a held message is marked right across.
+                style={{ flex: 1, marginHorizontal: -16 }}
                 // An inverted list draws its empty message upside down on Android.
                 inverted={shown.length > 0}
                 keyboardShouldPersistTaps="handled"
                 contentContainerStyle={{
-                  gap: 10,
+                  paddingHorizontal: 16,
                   paddingVertical: 12,
                   ...(!shown.length && {
                     flexGrow: 1,
@@ -608,7 +535,11 @@ export function Chat({
                   }),
                 }}
                 ListHeaderComponent={
-                  typing.visible ? <TypingBubble name={peer.Name} /> : undefined
+                  typing.visible ? (
+                    <View style={{ paddingTop: 10 }}>
+                      <TypingBubble name={peer.Name} />
+                    </View>
+                  ) : undefined
                 }
                 // Keeps the place of someone reading older messages. Near the
                 // newest one, the list follows what arrives.
@@ -649,6 +580,8 @@ export function Chat({
                 }
                 renderItem={({ item, index }) => {
                   const older = shown[index + 1];
+                  const gap = joined(item, older) ? 2 : 10;
+                  const last = !joined(item, shown[index - 1]);
                   // The oldest loaded message may not be the first of its day.
                   const heads = older
                     ? !sameDay(older.Created, item.Created)
@@ -667,7 +600,7 @@ export function Chat({
                       : undefined;
                   if ("state" in item)
                     return (
-                      <View style={{ gap: 10 }}>
+                      <View style={{ paddingTop: gap }}>
                         {day}
                         <Animated.View entering={entering}>
                           <Pressable
@@ -676,13 +609,25 @@ export function Chat({
                               item.state === "failed" ? "button" : undefined
                             }
                             onPress={() => recover(item)}
-                            style={bubble(true)}
+                            style={bubble(true, last)}
                           >
-                            {!!item.ReplyTo && quoted(item.ReplyTo)}
-                            {item.File && <LocalAttachment file={item.File} />}
-                            {!!item.Body && <T>{item.Body}</T>}
+                            {!!item.ReplyTo && quoted(true, item.ReplyTo)}
+                            {item.File && (
+                              <LocalAttachment
+                                file={item.File}
+                                ink={looks.mine.ink}
+                              />
+                            )}
+                            {!!item.Body && (
+                              <Text style={words(true)}>{item.Body}</Text>
+                            )}
                             <Meta
-                              tone={item.state === "failed" ? "rose" : "muted"}
+                              color={
+                                item.state === "failed"
+                                  ? looks.mine.failed
+                                  : looks.mine.quiet
+                              }
+                              readColor={looks.mine.read}
                               label="You"
                             >
                               {item.state === "failed"
@@ -734,7 +679,7 @@ export function Chat({
                           ? "This room has ended"
                           : undefined;
                     return (
-                      <View style={{ gap: 10 }}>
+                      <View style={{ paddingTop: gap }}>
                         {day}
                         <Animated.View
                           entering={entering}
@@ -752,7 +697,9 @@ export function Chat({
                             status={status}
                           />
                           <Meta
-                            tone="muted"
+                            color={c.muted}
+                            readColor={c.accent}
+                            start={!mine}
                             label={mine ? "You" : peer.Name}
                             tick={tick}
                           >
@@ -762,120 +709,125 @@ export function Chat({
                       </View>
                     );
                   }
+                  const look = mine ? looks.mine : looks.theirs;
+                  const holds = e.Kind === "message" && !e.Deleted;
                   return (
-                    <View style={{ gap: 10 }}>
+                    <View style={{ paddingTop: gap }}>
                       {day}
-                      <Animated.View entering={entering} style={bubble(mine)}>
+                      <Animated.View
+                        entering={entering}
+                        style={{
+                          marginHorizontal: -16,
+                          paddingHorizontal: 16,
+                          backgroundColor:
+                            selected?.Seq === e.Seq
+                              ? c.accent + "26"
+                              : undefined,
+                        }}
+                      >
+                        {/* Holding anywhere on the bubble works, not only the words. */}
                         <Pressable
-                          // Holding the edge of the bubble works too.
-                          hitSlop={{ top: 10, left: 16, right: 16 }}
-                          disabled={e.Kind !== "message" || !!e.Deleted}
-                          onLongPress={() => {
-                            hold(e);
+                          ref={(node) => {
+                            if (node) bubbles.current.set(e.Seq, node);
+                            else bubbles.current.delete(e.Seq);
                           }}
-                          accessibilityRole={
-                            e.Kind === "message" && !e.Deleted
-                              ? "button"
-                              : undefined
-                          }
-                          accessibilityLabel={
-                            e.Kind === "message"
-                              ? (e.Quote
-                                  ? "Reply to " + content(e.Quote) + ". "
-                                  : "") + content(e)
-                              : undefined
-                          }
-                          accessibilityActions={
-                            e.Kind === "message" && !e.Deleted
-                              ? options(e).map((name) => ({
-                                  name,
-                                  label: emojis.includes(name)
-                                    ? "React " + name
-                                    : name,
-                                }))
-                              : undefined
-                          }
-                          onAccessibilityAction={(event) =>
-                            choose(e, event.nativeEvent.actionName)
-                          }
+                          accessible={false}
+                          disabled={!holds}
+                          onLongPress={() => hold(e)}
+                          style={bubble(mine, last)}
                         >
-                          {e.Kind !== "message" && (
-                            <T tone={mine ? "accent" : "mint"} size={13}>
-                              {eventTitle[e.Kind]}
-                            </T>
+                          <Pressable
+                            disabled={!holds}
+                            onLongPress={() => hold(e)}
+                            accessibilityRole={holds ? "button" : undefined}
+                            accessibilityLabel={
+                              e.Kind === "message"
+                                ? (e.Quote
+                                    ? "Reply to " + content(e.Quote) + ". "
+                                    : "") + content(e)
+                                : undefined
+                            }
+                            accessibilityActions={
+                              holds
+                                ? options(e).map((name) => ({
+                                    name,
+                                    label: emojis.includes(name)
+                                      ? "React " + name
+                                      : name,
+                                  }))
+                                : undefined
+                            }
+                            onAccessibilityAction={(event) =>
+                              choose(e, event.nativeEvent.actionName)
+                            }
+                            style={{ gap: 4 }}
+                          >
+                            {e.Kind !== "message" && (
+                              <Text
+                                style={{
+                                  fontSize: 12,
+                                  fontWeight: "700",
+                                  color: look.title,
+                                }}
+                              >
+                                {eventTitle[e.Kind]}
+                              </Text>
+                            )}
+                            {!!e.ReplyTo && quoted(mine, e.ReplyTo, e.Quote)}
+                            {!!e.Attachment && !e.Deleted && (
+                              <AttachmentView
+                                event={e}
+                                request={request}
+                                name={mine ? "You" : peer.Name}
+                                ink={look.ink}
+                                quiet={look.quiet}
+                                open={() => open(e)}
+                                hold={() => hold(e)}
+                              />
+                            )}
+                            {!!(e.Attachment && !e.Deleted
+                              ? e.Body
+                              : content(e)) && (
+                              <Text
+                                style={[
+                                  words(mine),
+                                  e.Deleted && {
+                                    color: look.quiet,
+                                    fontStyle: "italic",
+                                  },
+                                ]}
+                              >
+                                {e.Attachment && !e.Deleted
+                                  ? e.Body
+                                  : content(e)}
+                              </Text>
+                            )}
+                          </Pressable>
+                          {e.Kind === "finish" && (
+                            <Text style={words(mine)}>
+                              {s.collection.length
+                                ? "Your picks\n" + s.collection.join("\n")
+                                : "You didn’t swap any picks this time."}
+                            </Text>
                           )}
-                          {!!e.ReplyTo && quoted(e.ReplyTo, e.Quote)}
-                          {!!e.Attachment && !e.Deleted && (
-                            <AttachmentView
-                              event={e}
-                              request={request}
-                              name={mine ? "You" : peer.Name}
-                              open={() => open(e)}
-                              hold={() => hold(e)}
-                            />
-                          )}
-                          {!!(e.Attachment && !e.Deleted
-                            ? e.Body
-                            : content(e)) && (
-                            <T tone={e.Deleted ? "muted" : undefined}>
-                              {e.Attachment && !e.Deleted ? e.Body : content(e)}
-                            </T>
-                          )}
+                          <Meta
+                            color={look.quiet}
+                            readColor={look.read}
+                            label={mine ? "You" : peer.Name}
+                            tick={tick}
+                          >
+                            {clock(e.Created)}
+                          </Meta>
                         </Pressable>
                         {!e.Deleted &&
                           !!Object.keys(e.Reactions ?? {}).length && (
-                            <Row>
-                              {Object.entries(e.Reactions ?? {})
-                                .reduce<
-                                  {
-                                    emoji: string;
-                                    count: number;
-                                    mine: boolean;
-                                  }[]
-                                >((all, [id, emoji]) => {
-                                  const found = all.find(
-                                    (x) => x.emoji === emoji,
-                                  );
-                                  if (found) {
-                                    found.count++;
-                                    if (id === me.ID) found.mine = true;
-                                  } else
-                                    all.push({
-                                      emoji,
-                                      count: 1,
-                                      mine: id === me.ID,
-                                    });
-                                  return all;
-                                }, [])
-                                .map((x) => (
-                                  <Btn
-                                    small
-                                    key={x.emoji}
-                                    label={
-                                      (x.mine ? "Remove reaction " : "React ") +
-                                      x.emoji
-                                    }
-                                    on={() => void react(e, x.emoji)}
-                                  >
-                                    {x.emoji + " " + x.count}
-                                  </Btn>
-                                ))}
-                            </Row>
+                            <Reactions
+                              of={e.Reactions!}
+                              me={me.ID}
+                              mine={mine}
+                              on={(emoji) => void react(e, emoji)}
+                            />
                           )}
-                        {e.Kind === "finish" && (
-                          <T>
-                            {s.collection.length
-                              ? "Your picks\n" + s.collection.join("\n")
-                              : "You didn’t swap any picks this time."}
-                          </T>
-                        )}
-                        <Meta
-                          tone="muted"
-                          label={mine ? "You" : peer.Name}
-                          tick={tick}
-                        >
-                          {clock(e.Created)}
-                        </Meta>
                       </Animated.View>
                     </View>
                   );
@@ -884,18 +836,19 @@ export function Chat({
               {reply && !active && (
                 <View
                   style={{
-                    backgroundColor: c.panel,
-                    padding: 12,
-                    borderRadius: 16,
+                    flexDirection: "row",
+                    alignItems: "center",
+                    gap: 4,
                   }}
                 >
-                  <T size={13} tone="muted">
-                    {(reply.Sender === me.ID ? "You: " : peer.Name + ": ") +
-                      content(reply)}
-                  </T>
-                  <Btn small label="Cancel reply" on={() => setReply(null)}>
-                    Cancel reply
-                  </Btn>
+                  <View style={{ flex: 1 }}>
+                    {quoted(false, reply.Seq, reply)}
+                  </View>
+                  <IconBtn
+                    Icon={X}
+                    label="Cancel reply"
+                    on={() => setReply(null)}
+                  />
                 </View>
               )}
               {!active && attachment && (
@@ -944,6 +897,7 @@ export function Chat({
                   />
                 )}
                 <TextInput
+                  ref={composer}
                   accessibilityLabel={
                     active
                       ? secret
@@ -1000,6 +954,40 @@ export function Chat({
             </>
           )}
         </View>
+        {selected && (
+          <ReactionPop
+            key={selected.Seq}
+            at={spot}
+            mine={selected.Sender === me.ID}
+            chosen={selected.Reactions?.[me.ID]}
+            on={(emoji) => {
+              setMenu(null);
+              void react(selected, emoji);
+            }}
+            more={() => {
+              setPicker(selected);
+              setMenu(null);
+            }}
+            close={() => setMenu(null)}
+          />
+        )}
+        {picker && (
+          <ReactionSheet
+            chosen={picker.Reactions?.[me.ID]}
+            on={(emoji) => {
+              setPicker(null);
+              void react(picker, emoji);
+            }}
+            close={() => setPicker(null)}
+          />
+        )}
+        {selected && (
+          <SelectionBar
+            actions={options(selected).filter((x) => !emojis.includes(x))}
+            on={(action) => choose(selected, action)}
+            close={() => setMenu(null)}
+          />
+        )}
       </Animated.View>
     </KeyboardAvoidingView>
   );
