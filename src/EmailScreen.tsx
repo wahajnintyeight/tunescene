@@ -13,8 +13,14 @@ import {
 } from "./ui";
 import { EmailError, emailLogin, openSession } from "./email";
 import type { Session } from "./auth";
+import * as Secure from "expo-secure-store";
+import { adult, blank } from "./model";
+import { DateField, DatePicker } from "./DatePicker";
 
-type Problem = { at: "email" | "password" | "page"; text: string };
+type Problem = {
+  at: "email" | "password" | "confirm" | "username" | "dob" | "page";
+  text: string;
+};
 const LEAST = 8;
 const plausible = (email: string) => /^\S+@\S+\.\S+$/.test(email.trim());
 
@@ -78,6 +84,10 @@ export function EmailScreen({
     [email, setEmail] = useState("");
   const [password, setPassword] = useState(""),
     [show, setShow] = useState(false);
+  const [confirmPassword, setConfirmPassword] = useState("");
+  const [username, setUsername] = useState("");
+  const [dob, setDob] = useState("");
+  const [picking, setPicking] = useState(false);
   const { busy, problem, setProblem, run } = useOnce();
   const pass = useRef<React.ComponentRef<typeof TextInput>>(null);
   const enough = password.length >= LEAST;
@@ -96,7 +106,36 @@ export function EmailScreen({
         at: "password",
         text: `Use at least ${LEAST} characters.`,
       });
-    void run(async () => done(await emailLogin(email, password, create)));
+    if (create && password !== confirmPassword)
+      return setProblem({ at: "confirm", text: "Passwords do not match." });
+    if (create && !/^\w{3,24}$/.test(username.trim()))
+      return setProblem({
+        at: "username",
+        text: "Use 3–24 letters, numbers or underscores.",
+      });
+    if (create && !adult(dob))
+      return setProblem({
+        at: "dob",
+        text: "Enter a valid birth date. You must be 18 or older.",
+      });
+    void run(async () => {
+      const session = await emailLogin(email, password, create);
+      if (create) {
+        const key = "onboarding." + session.uid;
+        const existing = await Secure.getItemAsync(key);
+        if (!existing)
+          await Secure.setItemAsync(
+            key,
+            JSON.stringify({
+              p: { ...blank, Handle: username.trim(), DOB: dob },
+              values: {},
+              step: 0,
+              photos: [],
+            }),
+          );
+      }
+      done(session);
+    });
   }
   const Icon = show ? EyeOff : Eye;
   return (
@@ -143,8 +182,8 @@ export function EmailScreen({
             autoCorrect={false}
             autoComplete={create ? "new-password" : "current-password"}
             textContentType={create ? "newPassword" : "password"}
-            returnKeyType="go"
-            onSubmitEditing={submit}
+            returnKeyType={create ? "next" : "go"}
+            onSubmitEditing={create ? undefined : submit}
           />
           <Pressable
             accessibilityRole="button"
@@ -187,6 +226,56 @@ export function EmailScreen({
           )
         )}
       </View>
+      {create && (
+        <>
+          <Field
+            label="Confirm password"
+            value={confirmPassword}
+            onChangeText={(x) => {
+              setConfirmPassword(x);
+              setProblem(undefined);
+            }}
+            secureTextEntry
+            autoCapitalize="none"
+            autoCorrect={false}
+            autoComplete="new-password"
+            error={under(problem, "confirm")}
+          />
+          <Field
+            label="Username"
+            value={username}
+            onChangeText={(x) => {
+              setUsername(x);
+              setProblem(undefined);
+            }}
+            autoCapitalize="none"
+            autoCorrect={false}
+            error={under(problem, "username")}
+          />
+          <DateField
+            label="Birth date"
+            value={dob}
+            error={under(problem, "dob")}
+            on={() => setPicking(true)}
+          />
+          <T size={13} tone="muted">
+            You must be 18 or older. Your birth date is private and cannot be
+            changed after your profile is saved.
+          </T>
+        </>
+      )}
+      {picking && (
+        <DatePicker
+          title="Your birth date"
+          value={dob}
+          pick={(date) => {
+            setDob(date);
+            setProblem(undefined);
+            setPicking(false);
+          }}
+          close={() => setPicking(false)}
+        />
+      )}
       <PageProblem problem={problem} />
       <Btn primary disabled={busy} on={submit}>
         {busy

@@ -53,11 +53,29 @@ function open() {
     ...render(React.createElement(EmailScreen, { done, back: () => {} })),
   };
 }
+const chooseDate = (s, year, month, day) => {
+  fireEvent.press(s.getByLabelText("Birth date"));
+  fireEvent.press(s.getByLabelText("Choose year"));
+  fireEvent.press(s.getByLabelText(year));
+  fireEvent.press(s.getByLabelText(month));
+  fireEvent.press(s.getByLabelText("Day " + day));
+  fireEvent.press(s.getByText(/^Use /));
+};
 const fill = (s, email = "a@b.com", password = secret) => {
   fireEvent.changeText(s.getByLabelText("Email"), email);
   fireEvent.changeText(s.getByLabelText("Password"), password);
+  if (s.queryByLabelText("Confirm password")) {
+    fireEvent.changeText(s.getByLabelText("Confirm password"), password);
+    fireEvent.changeText(s.getByLabelText("Username"), "musicfan");
+    chooseDate(s, "1995", "April", "21");
+  }
 };
-const enter = (s) => fireEvent(s.getByLabelText("Password"), "submitEditing");
+const enter = (s) => {
+  const matches = s.getAllByText(
+    s.queryByText("Create your account") ? "Create account" : "Sign in",
+  );
+  fireEvent.press(matches[matches.length - 1]);
+};
 const send = (s) => act(async () => enter(s));
 
 test("joining opens a session, registers, then signs in", async () => {
@@ -76,6 +94,10 @@ test("joining opens a session, registers, then signs in", async () => {
     confirmPassword: secret,
   });
   const session = s.done.mock.calls[0][0];
+  expect(JSON.parse(mockStore["onboarding.phoenix-abc"]).p).toMatchObject({
+    Handle: "musicfan",
+    DOB: "1995-04-21",
+  });
   expect(await session.get()).toBe("t1");
   expect(JSON.stringify(mockStore)).not.toContain("secret");
 });
@@ -92,7 +114,7 @@ test("a member stays signed in after a restart, until they sign out", async () =
   await again.logout();
   expect(paths()).toEqual(["/social/logout"]);
   expect(calls[0].headers.Authorization).toBe("Bearer t1");
-  expect(mockStore).toEqual({});
+  expect(mockStore["social.refresh"]).toBeUndefined();
   expect(await restore()).toBeNull();
 });
 test("signing in skips registering and keeps the typed email", async () => {
@@ -183,4 +205,21 @@ test("a wrong password never says whether the account exists", async () => {
     expect(s.getByText("Email or password is incorrect.")).toBeTruthy();
     s.unmount();
   }
+});
+
+test("signup checks confirmation, username and age before registering", async () => {
+  const s = open();
+  fill(s);
+  fireEvent.changeText(s.getByLabelText("Confirm password"), "different");
+  await send(s);
+  expect(s.getByText("Passwords do not match.")).toBeTruthy();
+  fireEvent.changeText(s.getByLabelText("Confirm password"), secret);
+  fireEvent.changeText(s.getByLabelText("Username"), "x");
+  await send(s);
+  expect(s.getByText(/letters, numbers or underscores/)).toBeTruthy();
+  fireEvent.changeText(s.getByLabelText("Username"), "musicfan");
+  chooseDate(s, "2020", "January", "1");
+  await send(s);
+  expect(s.getByText(/Enter a valid birth date/)).toBeTruthy();
+  expect(paths()).toEqual(["/createSession"]);
 });
