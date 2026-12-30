@@ -21,8 +21,14 @@ import {
   KeyboardAvoidingView,
   Pressable,
 } from "react-native";
-import { MoreHorizontal, Paperclip } from "lucide-react-native";
+import {
+  Check,
+  CheckCheck,
+  MoreHorizontal,
+  Paperclip,
+} from "lucide-react-native";
 import { Avatar, eventTitle } from "./People";
+import { SessionCard } from "./SessionCard";
 import {
   useInfiniteQuery,
   useQueryClient,
@@ -79,19 +85,35 @@ function Meta({
   children,
   label,
   tone,
+  tick,
 }: {
   children: string;
   label: string;
   tone: "muted" | "rose";
+  // Read receipt, drawn as a tick instead of said aloud as a word.
+  tick?: "sent" | "read";
 }) {
   const c = useColors();
   return (
-    <Text
-      accessibilityLabel={label + ", " + children}
-      style={{ fontSize: 12, lineHeight: 16, color: c[tone] }}
+    <View
+      accessible
+      accessibilityLabel={
+        label +
+        ", " +
+        children +
+        (tick === "read" ? ", Read" : tick === "sent" ? ", Sent" : "")
+      }
+      style={{ flexDirection: "row", alignItems: "center", gap: 3 }}
     >
-      {children}
-    </Text>
+      <Text style={{ fontSize: 12, lineHeight: 16, color: c[tone] }}>
+        {children}
+      </Text>
+      {tick === "read" ? (
+        <CheckCheck size={13} color={c.accent} />
+      ) : tick === "sent" ? (
+        <Check size={13} color={c[tone]} />
+      ) : null}
+    </View>
   );
 }
 export function Chat({
@@ -676,6 +698,70 @@ export function Chat({
                   const e = item;
                   const mine = e.Sender === me.ID,
                     s = roomState(events, e.Room);
+                  const tick: "sent" | "read" | undefined =
+                    e.Seq === readSeq
+                      ? "read"
+                      : e.Seq === ours[0]?.Seq
+                        ? "sent"
+                        : undefined;
+                  if (e.Kind === "invite" || e.Kind === "listen") {
+                    const action =
+                      e.Kind === "invite"
+                        ? !active && !s.finished && !s.joined && !mine
+                          ? {
+                              label: "Join",
+                              on: () => post("join", "", e.Room),
+                              disabled: busy,
+                            }
+                          : !active && !s.finished && s.joined
+                            ? { label: "Open session", on: () => pick(e.Room) }
+                            : undefined
+                        : rooms.active &&
+                            (rooms.active.includes(e.Room) ||
+                              // The invitation can arrive before the room list.
+                              Date.now() - Date.parse(e.Created) < 60000)
+                          ? {
+                              label: mine ? "Open room" : "Listen along",
+                              on: () => rooms.open(e.Room),
+                            }
+                          : undefined;
+                    const status =
+                      e.Kind === "invite"
+                        ? !active && !s.finished && !s.joined && mine
+                          ? "Waiting for " + peer.Name
+                          : undefined
+                        : rooms.active && !action
+                          ? "This room has ended"
+                          : undefined;
+                    return (
+                      <View style={{ gap: 10 }}>
+                        {day}
+                        <Animated.View
+                          entering={entering}
+                          style={{
+                            alignSelf: mine ? "flex-end" : "flex-start",
+                            gap: 6,
+                            maxWidth: "85%",
+                          }}
+                        >
+                          <SessionCard
+                            kind={e.Kind}
+                            title={eventTitle[e.Kind]}
+                            subtitle={e.Body}
+                            action={action}
+                            status={status}
+                          />
+                          <Meta
+                            tone="muted"
+                            label={mine ? "You" : peer.Name}
+                            tick={tick}
+                          >
+                            {clock(e.Created)}
+                          </Meta>
+                        </Animated.View>
+                      </View>
+                    );
+                  }
                   return (
                     <View style={{ gap: 10 }}>
                       {day}
@@ -776,34 +862,6 @@ export function Chat({
                                 ))}
                             </Row>
                           )}
-                        {e.Kind === "invite" &&
-                          !active &&
-                          !s.finished &&
-                          (s.joined ? (
-                            <Btn on={() => pick(e.Room)}>Open session</Btn>
-                          ) : !mine ? (
-                            <Btn
-                              disabled={busy}
-                              on={() => post("join", "", e.Room)}
-                            >
-                              Join
-                            </Btn>
-                          ) : (
-                            <T>Waiting for {peer.Name}</T>
-                          ))}
-                        {e.Kind === "listen" &&
-                          rooms.active &&
-                          (rooms.active.includes(e.Room) ||
-                          // The invitation can arrive before the list of rooms.
-                          Date.now() - Date.parse(e.Created) < 60000 ? (
-                            <Btn on={() => rooms.open(e.Room)}>
-                              {mine ? "Open room" : "Listen along"}
-                            </Btn>
-                          ) : (
-                            <T tone="muted" size={14}>
-                              This room has ended
-                            </T>
-                          ))}
                         {e.Kind === "finish" && (
                           <T>
                             {s.collection.length
@@ -811,13 +869,12 @@ export function Chat({
                               : "You didn’t swap any picks this time."}
                           </T>
                         )}
-                        <Meta tone="muted" label={mine ? "You" : peer.Name}>
-                          {clock(e.Created) +
-                            (e.Seq === readSeq
-                              ? " · Read"
-                              : e.Seq === ours[0]?.Seq
-                                ? " · Sent"
-                                : "")}
+                        <Meta
+                          tone="muted"
+                          label={mine ? "You" : peer.Name}
+                          tick={tick}
+                        >
+                          {clock(e.Created)}
                         </Meta>
                       </Animated.View>
                     </View>

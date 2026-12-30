@@ -22,7 +22,8 @@
 - A notification delivered while the app is open shows as a floating banner (src/Banner.tsx) instead of the suppressed system alert: tap opens it, swipe up dismisses it, and it waits out whatever room or chat the notice is itself about rather than interrupting it.
 - Message hold actions provide reactions, replies, copy, confirmed deletion for everyone and reporting. Replies retain their target on retry; attachments are shown as text placeholders.
 - Messages appear at once and send in the background, in order, with a retry that cannot send twice. Unsent messages and drafts survive leaving a chat but not closing the app.
-- Inbox sorted by newest message with times, unread counts and a tab badge. Chats show day headings, one Sent or Read mark and a box that grows. Starting a session takes a deliberate choice.
+- Inbox sorted by newest message with times, unread counts and a tab badge. Chats show day headings, one Sent or Read tick (src/Chat.tsx's `Meta`) and a box that grows. Starting a session takes a deliberate choice.
+- A session invitation or listening-room invite in a chat shows as its own card (src/SessionCard.tsx) — an icon, the room or category, and its one action — instead of the plain text and button it used to be.
 - Profiles open with what both people like. Report and block sit in a menu that says what each does. Blocks can be lifted in Settings. There is no mute or remove friend yet.
 - Explore searches everyone’s names, usernames and shared taste on the gateway. A tab badge counts connection requests, which sit above friends. Profile photos open whole, without pinch zoom.
 
