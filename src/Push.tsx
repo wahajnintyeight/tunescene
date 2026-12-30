@@ -61,15 +61,25 @@ async function turnOn(request: Request) {
   await register(request);
   return true;
 }
-// What the gateway says a notification is about.
-export type Tap = { kind?: string; peer?: string };
+// What the gateway says a notification is about. Title and body are only
+// ever set on one freshly delivered while the app is open (see `received`).
+export type Tap = {
+  kind?: string;
+  peer?: string;
+  title?: string;
+  body?: string;
+};
 // Keeps a signed-in member's device registered, offers alerts once for each
-// account and reports taps on them. `tapped` must not change between renders.
+// account, and reports taps on them. `tapped` and `received` must not change
+// between renders.
 export function usePush(
   request: Request,
   uid: string,
   ready: boolean,
   tapped: (about: Tap) => void,
+  // A notification delivered while the app is open, to show as a banner
+  // (see Banner.tsx) in place of the system alert this suppresses.
+  received?: (about: Tap) => void,
 ) {
   React.useEffect(() => {
     if (!ready || !pushBuilt()) return;
@@ -104,6 +114,16 @@ export function usePush(
       };
       const taps =
         Notifications.addNotificationResponseReceivedListener(opened);
+      const arrived = (n: import("expo-notifications").Notification | null) => {
+        if (!n) return;
+        const { title, body, data } = n.request.content;
+        received?.({
+          ...(data as Tap),
+          title: title ?? undefined,
+          body: body ?? undefined,
+        });
+      };
+      const shown = Notifications.addNotificationReceivedListener(arrived);
       // The push service can replace a token while the app is running.
       const tokens = Notifications.addPushTokenListener((token) => {
         Secure.getItemAsync(storage)
@@ -114,6 +134,7 @@ export function usePush(
       });
       stop = () => {
         taps.remove();
+        shown.remove();
         tokens.remove();
       };
       // The tap that started the app.

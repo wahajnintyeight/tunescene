@@ -14,8 +14,21 @@ jest.mock(
 );
 jest.mock("react-native-gesture-handler", () => ({
   GestureHandlerRootView: require("react-native").View,
+  GestureDetector: ({ children }) => children,
+  usePanGesture: () => ({}),
 }));
-jest.mock("react-native-reanimated", () => require("./motion"));
+jest.mock("react-native-reanimated", () => ({
+  ...require("./motion"),
+  Easing: { ...require("./motion").Easing, in: (x) => x },
+  runOnJS:
+    (fn) =>
+    (...a) =>
+      fn(...a),
+  withTiming: (value, _config, callback) => {
+    callback?.(true);
+    return value;
+  },
+}));
 jest.mock("expo-font", () => ({ useFonts: () => [true, null] }));
 jest.mock(
   "lucide-react-native",
@@ -49,6 +62,7 @@ jest.mock("expo-notifications", () => ({
     mockTap = fn;
     return { remove() {} };
   },
+  addNotificationReceivedListener: () => ({ remove() {} }),
   addPushTokenListener: () => ({ remove() {} }),
   getLastNotificationResponse: () => null,
   clearLastNotificationResponse: () => {},
@@ -91,6 +105,15 @@ global.WebSocket = class {
   close() {}
 };
 const App = require("../src/App").default;
+// Banner.tsx asks these on mount, regardless of whether a notice is showing.
+const { AccessibilityInfo } = require("react-native");
+jest.spyOn(AccessibilityInfo, "isReduceMotionEnabled").mockResolvedValue(false);
+jest
+  .spyOn(AccessibilityInfo, "addEventListener")
+  .mockReturnValue({ remove() {} });
+jest
+  .spyOn(AccessibilityInfo, "announceForAccessibility")
+  .mockImplementation(() => {});
 
 // The app keeps its query cache to itself. Left alone, its five minute timers
 // keep the test process open.

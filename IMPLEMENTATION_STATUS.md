@@ -19,6 +19,7 @@
 - Mutual requests, persisted messaging, read events, discovery invitations, reactions, shared recommendations and live refresh on a single gateway.
 - Reports, blocking, social profile deletion, export of profile and sent events, activity view, optional push queue and manual update UI.
 - Push in the app: one-time opt-in, registration kept current, a Settings switch, and a tap opens the chat it is about, or the activity list for a request.
+- A notification delivered while the app is open shows as a floating banner (src/Banner.tsx) instead of the suppressed system alert: tap opens it, swipe up dismisses it, and it waits out whatever room or chat the notice is itself about rather than interrupting it.
 - Message hold actions provide reactions, replies, copy, confirmed deletion for everyone and reporting. Replies retain their target on retry; attachments are shown as text placeholders.
 - Messages appear at once and send in the background, in order, with a retry that cannot send twice. Unsent messages and drafts survive leaving a chat but not closing the app.
 - Inbox sorted by newest message with times, unread counts and a tab badge. Chats show day headings, one Sent or Read mark and a box that grows. Starting a session takes a deliberate choice.

@@ -13,6 +13,8 @@ import { useFonts } from "expo-font";
 import { ask } from "./ask";
 import { faces } from "./text";
 import { Prompts } from "./Prompt";
+import { Banner } from "./Banner";
+import { notice } from "./notices";
 import { usePush, type Tap } from "./Push";
 import { useOutbox, type Outbox } from "./outbox";
 import { Safety } from "./Safety";
@@ -185,6 +187,7 @@ export default function App() {
           )}
         </SafeAreaView>
         <Prompts />
+        <Banner />
         <Rest />
         <StatusBar barStyle={light ? "dark-content" : "light-content"} />
       </SafeAreaProvider>
@@ -212,11 +215,24 @@ function Home({ session, exit }: { session: Session; exit: () => void }) {
   );
   // What a tapped notification is about, until its screen opens.
   const [target, aim] = useState<Tap>();
-  usePush(request, session.uid, !!q.data?.ID, (about) => {
+  // The chat open on screen right now, if any, so a banner for it is left
+  // out: its new message already lands in the open thread. Tabs reports
+  // this; must not itself trigger a render here.
+  const openPeer = React.useRef<string | undefined>(undefined);
+  function open(about: Tap) {
     void cache.invalidateQueries({
       predicate: (q) => q.queryKey[0] !== "me",
     });
     aim(about);
+  }
+  usePush(request, session.uid, !!q.data?.ID, open, (about) => {
+    if (about.peer && about.peer === openPeer.current) return;
+    notice({
+      title: about.title || "New activity",
+      body: about.body,
+      kind: about.kind,
+      tap: () => open(about),
+    });
   });
   // Screens with nothing to lose make way for it at once. Editors stay open.
   useEffect(() => {
@@ -384,6 +400,7 @@ function Home({ session, exit }: { session: Session; exit: () => void }) {
           outbox={outbox}
           target={target}
           reached={() => aim(undefined)}
+          reportOpen={(peer) => (openPeer.current = peer)}
         />
       )}
     </>
@@ -439,6 +456,7 @@ function Tabs({
   outbox,
   target,
   reached,
+  reportOpen,
 }: {
   session: Session;
   tab: number;
@@ -449,6 +467,8 @@ function Tabs({
   outbox: Outbox;
   target?: Tap;
   reached: () => void;
+  // The peer of the chat now open over the tabs, if any.
+  reportOpen: (peer?: string) => void;
 }) {
   const cache = useQueryClient(),
     c = useColors();
@@ -464,6 +484,9 @@ function Tabs({
   // Each screen only loads what it shows. The gateway allows 150 requests a
   // minute, and every message received asks for all of these again.
   const top = stack[stack.length - 1];
+  useEffect(() => {
+    reportOpen(top?.at === "chat" ? top.p.ID : undefined);
+  }, [top]);
   // Searches once typing pauses.
   useEffect(() => {
     const later = setTimeout(() => look(query.trim()), 350);

@@ -30,6 +30,7 @@ const mockNotifications = {
   getPermissionsAsync: jest.fn(),
   getExpoPushTokenAsync: jest.fn(),
   addNotificationResponseReceivedListener: jest.fn(),
+  addNotificationReceivedListener: jest.fn(),
   addPushTokenListener: jest.fn(),
   getLastNotificationResponse: jest.fn(),
   clearLastNotificationResponse: jest.fn(),
@@ -39,11 +40,12 @@ const { Push, usePush } = require("../src/Push");
 
 const h = React.createElement;
 const token = "ExpoPushToken[first_device]";
-let request, asked, tapped, onTap;
+let request, asked, tapped, received, onTap, onArrive;
 beforeEach(() => {
   mockStore.clear();
   request = jest.fn(async () => true);
   tapped = jest.fn();
+  received = jest.fn();
   asked = jest.spyOn(require("../src/ask"), "ask").mockImplementation(() => {});
   const n = mockNotifications;
   n.requestPermissionsAsync.mockResolvedValue({ granted: true });
@@ -54,6 +56,10 @@ beforeEach(() => {
     onTap = fn;
     return { remove() {} };
   });
+  n.addNotificationReceivedListener.mockImplementation((fn) => {
+    onArrive = fn;
+    return { remove() {} };
+  });
   n.addPushTokenListener.mockReturnValue({ remove() {} });
 });
 afterEach(() => {
@@ -61,7 +67,7 @@ afterEach(() => {
   jest.clearAllMocks();
 });
 function Member({ ready = true }) {
-  usePush(request, "uid1", ready, tapped);
+  usePush(request, "uid1", ready, tapped, received);
   return h(Text, null, "home");
 }
 // Lets the hook's chain of promises finish.
@@ -119,6 +125,30 @@ test("reports the tap that started the app and later ones, once each", async () 
   act(() => onTap({ notification: { request: { content: { data } } } }));
   expect(tapped).toHaveBeenCalledTimes(2);
   expect(tapped).toHaveBeenLastCalledWith(data);
+});
+test("reports a notification delivered while the app is open", async () => {
+  await start();
+  const data = { kind: "message", peer: "p1" };
+  act(() =>
+    onArrive({
+      request: { content: { title: "Maya", body: "Sent a photo.", data } },
+    }),
+  );
+  expect(received).toHaveBeenCalledWith({
+    kind: "message",
+    peer: "p1",
+    title: "Maya",
+    body: "Sent a photo.",
+  });
+});
+test("unmounting also drops the delivery listener", async () => {
+  const removed = jest.fn();
+  mockNotifications.addNotificationReceivedListener.mockReturnValueOnce({
+    remove: removed,
+  });
+  const screen = await start();
+  act(() => screen.unmount());
+  expect(removed).toHaveBeenCalledTimes(1);
 });
 test("shows no alerts while the app is open", async () => {
   await start();

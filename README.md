@@ -25,7 +25,7 @@ Tunescene is an Android and iOS app for meeting people through shared taste in m
 - **Discovery:** swipe through people ranked by the interests you share, or search everyone by name and taste.
 - **Listening rooms:** up to ten friends hear the same song in YouTube's player, with a shared queue of songs and albums. The host controls playback, and anyone can pin a remark to a second of a song.
 - **Chat and sessions:** message mutual connections, send a photo or PDF, reply and react. Sessions swap music or movie picks, including a blind swap where both picks are revealed together.
-- **Notifications:** messages and connection requests reach you on Android when the app is closed.
+- **Notifications:** messages and connection requests reach you on Android when the app is closed, and as a floating banner while it's open.
 - **Privacy:** hide sections or your whole profile, block and report people, export your data and delete your account.
 
 ## Install
@@ -90,3 +90,5 @@ GitHub Actions builds and signs the APK and Play bundle, checks the signature an
 - [Deployment and rollback](DEPLOYMENT.md)
 - [Sign-in and content providers](PROVIDERS.md)
 - [Implementation status](IMPLEMENTATION_STATUS.md)
+
+Email sign-up asks for password confirmation, a username and a birth date (18 or older). The username and birth date are carried into the profile setup draft; the profile is saved after onboarding is completed.
