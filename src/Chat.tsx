@@ -1,5 +1,4 @@
 import {
-  AttachmentView,
   LocalAttachment,
   AttachmentViewer,
   openAttachment,
@@ -13,7 +12,6 @@ import React, { useRef, useState } from "react";
 import Animated from "react-native-reanimated";
 import { arrive } from "./motion";
 import { Lift } from "./lift";
-import { Text } from "./text";
 import {
   View,
   TextInput,
@@ -23,18 +21,18 @@ import {
 } from "react-native";
 import { MoreHorizontal, Paperclip, X } from "lucide-react-native";
 import { emojis } from "./emoji";
-import { ReactionPop, ReactionSheet, type Box } from "./ReactionPicker";
+import { ReactionPop, ReactionSheet } from "./ReactionPicker";
 import { BlindSwap, SessionInvite } from "./SessionInvite";
+import { QuoteBlock, SelectionBar } from "./Bubble";
 import {
-  Meta,
-  QuoteBlock,
-  Reactions,
-  SelectionBar,
-  shape,
-  useBubble,
-} from "./Bubble";
-import { Avatar, eventTitle } from "./People";
-import { SessionCard } from "./SessionCard";
+  MessageRow,
+  options,
+  PendingRow,
+  useActs,
+  type Acts,
+  type Bubbles,
+} from "./MessageRow";
+import { Avatar } from "./People";
 import {
   useInfiniteQuery,
   useQueryClient,
@@ -42,7 +40,6 @@ import {
 } from "@tanstack/react-query";
 import {
   byteSize,
-  clock,
   dayName,
   messageLimit,
   messageText,
@@ -111,7 +108,6 @@ export function Chat({
     [busy, wait] = useState(false),
     [secret, hide] = useState(false);
   const c = useColors();
-  const looks = { mine: useBubble(true), theirs: useBubble(false) };
   const cache = useQueryClient();
   const rooms = useRooms();
   const [menu, setMenu] = useState<Event | null>(null);
@@ -119,24 +115,9 @@ export function Chat({
   const open = (e: Event) => void openAttachment(request, e, setPhoto);
   const hold = (e: Event) => {
     setMenu(e);
-    setSpot(undefined);
     void Haptics.selectionAsync().catch(() => {});
   };
-  // Where the held bubble is, for the reactions that pop out over it.
-  const page = useRef<React.ComponentRef<typeof View>>(null),
-    bubbles = useRef(new Map<number, React.ComponentRef<typeof View>>());
-  const [spot, setSpot] = useState<Box>();
   const [picker, setPicker] = useState<Event | null>(null);
-  const locate = () => {
-    const node = menu && bubbles.current.get(menu.Seq);
-    if (node)
-      page.current?.measureInWindow((_x, top, _w, room) =>
-        node.measureInWindow((_bx, y, _bw, height) =>
-          setSpot({ y: y - top, height, room }),
-        ),
-      );
-  };
-  React.useEffect(locate, [menu?.Seq]);
   const [reply, setReply] = useState<Event | null>(null);
   const [attachment, setAttachment] = useState<LocalFile>();
   const [attaching, setAttaching] = useState(false);
@@ -270,16 +251,6 @@ export function Chat({
         { text: "Delete", style: "destructive", onPress: () => void remove(e) },
       ]);
   }
-  function options(e: Event) {
-    return [
-      ...emojis,
-      "Reply",
-      ...(e.Attachment && !e.Deleted ? ["Open"] : []),
-      ...(e.Body ? ["Copy"] : []),
-      e.Sender === me.ID ? "Delete" : "Report",
-    ];
-  }
-
   const state = roomState(events, room);
   const category = events.find(
     (e) => e.Kind === "invite" && e.Room === room,
@@ -391,47 +362,32 @@ export function Chat({
   };
   // The gateway sends the quote. Until then it comes from what is loaded.
   const quoted = (
-    mine: boolean,
     seq: number,
     of: Quote | undefined = events.find((e) => e.Seq === seq),
-  ) =>
-    of && (
-      <QuoteBlock
-        mine={mine}
-        text={(of.Sender === me.ID ? "You: " : peer.Name + ": ") + content(of)}
-      />
-    );
-  const words = (mine: boolean) =>
-    ({
-      fontSize: 16,
-      lineHeight: 22,
-      color: (mine ? looks.mine : looks.theirs).ink,
-    }) as const;
-  const bubble = (mine: boolean, last: boolean) =>
-    ({
-      backgroundColor: (mine ? looks.mine : looks.theirs).fill,
-      paddingHorizontal: 12,
-      paddingTop: 8,
-      paddingBottom: 6,
-      alignSelf: mine ? "flex-end" : "flex-start",
-      maxWidth: "82%",
-      minWidth: 84,
-      gap: 3,
-      ...shape(mine, last),
-    }) as const;
+  ) => of && (of.Sender === me.ID ? "You: " : peer.Name + ": ") + content(of);
+  // Rows keep these for good and always reach the newest version, so drawing the
+  // screen again does not draw every message again.
+  const latest = useRef<Acts>(null!);
+  latest.current = {
+    request,
+    hold,
+    open,
+    react: (e, emoji) => void react(e, emoji),
+    choose,
+    recover,
+    join: (e) => void post("join", "", e.Room),
+    session: (e) => pick(e.Room),
+    room: (e) => rooms.open(e.Room),
+  };
+  const act = useActs(latest);
+  const bubbles = useRef<Bubbles>(new Map()).current;
   return (
     <KeyboardAvoidingView
       behavior="padding"
       keyboardVerticalOffset={React.useContext(Lift)}
       style={{ flex: 1 }}
     >
-      <Animated.View
-        ref={page}
-        style={{ flex: 1 }}
-        entering={arrive.push}
-        // The keyboard opening or closing moves the bubble.
-        onLayout={locate}
-      >
+      <Animated.View style={{ flex: 1 }} entering={arrive.push}>
         <Bar
           title={peer.Name}
           note={
@@ -580,256 +536,72 @@ export function Chat({
                 }
                 renderItem={({ item, index }) => {
                   const older = shown[index + 1];
-                  const gap = joined(item, older) ? 2 : 10;
-                  const last = !joined(item, shown[index - 1]);
-                  // The oldest loaded message may not be the first of its day.
-                  const heads = older
-                    ? !sameDay(older.Created, item.Created)
-                    : !q.hasNextPage;
-                  const day = heads && (
-                    <View style={{ alignSelf: "center", paddingVertical: 6 }}>
-                      <T size={13} tone="muted" bold>
-                        {dayName(item.Created)}
-                      </T>
-                    </View>
-                  );
-                  // Only a message that has just been sent moves.
-                  const entering =
-                    Date.now() - +new Date(item.Created) < 5000
-                      ? arrive.rise
-                      : undefined;
+                  const common = {
+                    act,
+                    bubbles,
+                    name: peer.Name,
+                    gap: joined(item, older) ? 2 : 10,
+                    last: !joined(item, shown[index - 1]),
+                    // The oldest loaded message may not be the first of its day.
+                    day: (
+                      older
+                        ? !sameDay(older.Created, item.Created)
+                        : !q.hasNextPage
+                    )
+                      ? dayName(item.Created)
+                      : undefined,
+                    quote: item.ReplyTo
+                      ? quoted(
+                          item.ReplyTo,
+                          "state" in item ? undefined : item.Quote,
+                        )
+                      : undefined,
+                  };
                   if ("state" in item)
-                    return (
-                      <View style={{ paddingTop: gap }}>
-                        {day}
-                        <Animated.View entering={entering}>
-                          <Pressable
-                            disabled={item.state !== "failed"}
-                            accessibilityRole={
-                              item.state === "failed" ? "button" : undefined
-                            }
-                            onPress={() => recover(item)}
-                            style={bubble(true, last)}
-                          >
-                            {!!item.ReplyTo && quoted(true, item.ReplyTo)}
-                            {item.File && (
-                              <LocalAttachment
-                                file={item.File}
-                                ink={looks.mine.ink}
-                              />
-                            )}
-                            {!!item.Body && (
-                              <Text style={words(true)}>{item.Body}</Text>
-                            )}
-                            <Meta
-                              color={
-                                item.state === "failed"
-                                  ? looks.mine.failed
-                                  : looks.mine.quiet
-                              }
-                              readColor={looks.mine.read}
-                              label="You"
-                            >
-                              {item.state === "failed"
-                                ? "Not sent. Tap to fix"
-                                : item.state === "sending"
-                                  ? "Sending…"
-                                  : clock(item.Created) + " · Sent"}
-                            </Meta>
-                          </Pressable>
-                        </Animated.View>
-                      </View>
-                    );
-                  const e = item;
-                  const mine = e.Sender === me.ID,
-                    s = roomState(events, e.Room);
-                  const tick: "sent" | "read" | undefined =
-                    e.Seq === readSeq
-                      ? "read"
-                      : e.Seq === ours[0]?.Seq
-                        ? "sent"
-                        : undefined;
-                  if (e.Kind === "invite" || e.Kind === "listen") {
-                    const action =
-                      e.Kind === "invite"
-                        ? !active && !s.finished && !s.joined && !mine
-                          ? {
-                              label: "Join",
-                              on: () => post("join", "", e.Room),
-                              disabled: busy,
-                            }
-                          : !active && !s.finished && s.joined
-                            ? { label: "Open session", on: () => pick(e.Room) }
-                            : undefined
-                        : rooms.active &&
-                            (rooms.active.includes(e.Room) ||
-                              // The invitation can arrive before the room list.
-                              Date.now() - Date.parse(e.Created) < 60000)
-                          ? {
-                              label: mine ? "Open room" : "Listen along",
-                              on: () => rooms.open(e.Room),
-                            }
-                          : undefined;
-                    const status =
-                      e.Kind === "invite"
-                        ? !active && !s.finished && !s.joined && mine
-                          ? "Waiting for " + peer.Name
-                          : undefined
-                        : rooms.active && !action
-                          ? "This room has ended"
-                          : undefined;
-                    return (
-                      <View style={{ paddingTop: gap }}>
-                        {day}
-                        <Animated.View
-                          entering={entering}
-                          style={{
-                            alignSelf: mine ? "flex-end" : "flex-start",
-                            gap: 6,
-                            maxWidth: "85%",
-                          }}
-                        >
-                          <SessionCard
-                            kind={e.Kind}
-                            title={eventTitle[e.Kind]}
-                            subtitle={e.Body}
-                            action={action}
-                            status={status}
-                          />
-                          <Meta
-                            color={c.muted}
-                            readColor={c.accent}
-                            start={!mine}
-                            label={mine ? "You" : peer.Name}
-                            tick={tick}
-                          >
-                            {clock(e.Created)}
-                          </Meta>
-                        </Animated.View>
-                      </View>
-                    );
-                  }
-                  const look = mine ? looks.mine : looks.theirs;
-                  const holds = e.Kind === "message" && !e.Deleted;
+                    return <PendingRow {...common} item={item} />;
+                  const mine = item.Sender === me.ID;
+                  const s =
+                    item.Kind === "invite" || item.Kind === "finish"
+                      ? roomState(events, item.Room)
+                      : undefined;
                   return (
-                    <View style={{ paddingTop: gap }}>
-                      {day}
-                      <Animated.View
-                        entering={entering}
-                        style={{
-                          marginHorizontal: -16,
-                          paddingHorizontal: 16,
-                          backgroundColor:
-                            selected?.Seq === e.Seq
-                              ? c.accent + "26"
-                              : undefined,
-                        }}
-                      >
-                        {/* Holding anywhere on the bubble works, not only the words. */}
-                        <Pressable
-                          ref={(node) => {
-                            if (node) bubbles.current.set(e.Seq, node);
-                            else bubbles.current.delete(e.Seq);
-                          }}
-                          accessible={false}
-                          disabled={!holds}
-                          onLongPress={() => hold(e)}
-                          style={bubble(mine, last)}
-                        >
-                          <Pressable
-                            disabled={!holds}
-                            onLongPress={() => hold(e)}
-                            accessibilityRole={holds ? "button" : undefined}
-                            accessibilityLabel={
-                              e.Kind === "message"
-                                ? (e.Quote
-                                    ? "Reply to " + content(e.Quote) + ". "
-                                    : "") + content(e)
-                                : undefined
-                            }
-                            accessibilityActions={
-                              holds
-                                ? options(e).map((name) => ({
-                                    name,
-                                    label: emojis.includes(name)
-                                      ? "React " + name
-                                      : name,
-                                  }))
-                                : undefined
-                            }
-                            onAccessibilityAction={(event) =>
-                              choose(e, event.nativeEvent.actionName)
-                            }
-                            style={{ gap: 4 }}
-                          >
-                            {e.Kind !== "message" && (
-                              <Text
-                                style={{
-                                  fontSize: 12,
-                                  fontWeight: "700",
-                                  color: look.title,
-                                }}
-                              >
-                                {eventTitle[e.Kind]}
-                              </Text>
-                            )}
-                            {!!e.ReplyTo && quoted(mine, e.ReplyTo, e.Quote)}
-                            {!!e.Attachment && !e.Deleted && (
-                              <AttachmentView
-                                event={e}
-                                request={request}
-                                name={mine ? "You" : peer.Name}
-                                ink={look.ink}
-                                quiet={look.quiet}
-                                open={() => open(e)}
-                                hold={() => hold(e)}
-                              />
-                            )}
-                            {!!(e.Attachment && !e.Deleted
-                              ? e.Body
-                              : content(e)) && (
-                              <Text
-                                style={[
-                                  words(mine),
-                                  e.Deleted && {
-                                    color: look.quiet,
-                                    fontStyle: "italic",
-                                  },
-                                ]}
-                              >
-                                {e.Attachment && !e.Deleted
-                                  ? e.Body
-                                  : content(e)}
-                              </Text>
-                            )}
-                          </Pressable>
-                          {e.Kind === "finish" && (
-                            <Text style={words(mine)}>
-                              {s.collection.length
-                                ? "Your picks\n" + s.collection.join("\n")
-                                : "You didn’t swap any picks this time."}
-                            </Text>
-                          )}
-                          <Meta
-                            color={look.quiet}
-                            readColor={look.read}
-                            label={mine ? "You" : peer.Name}
-                            tick={tick}
-                          >
-                            {clock(e.Created)}
-                          </Meta>
-                        </Pressable>
-                        {!e.Deleted &&
-                          !!Object.keys(e.Reactions ?? {}).length && (
-                            <Reactions
-                              of={e.Reactions!}
-                              me={me.ID}
-                              mine={mine}
-                              on={(emoji) => void react(e, emoji)}
-                            />
-                          )}
-                      </Animated.View>
-                    </View>
+                    <MessageRow
+                      {...common}
+                      item={item}
+                      mine={mine}
+                      me={me.ID}
+                      held={selected?.Seq === item.Seq}
+                      tick={
+                        item.Seq === readSeq
+                          ? "read"
+                          : item.Seq === ours[0]?.Seq
+                            ? "sent"
+                            : undefined
+                      }
+                      offer={
+                        item.Kind === "invite"
+                          ? active || s!.finished
+                            ? undefined
+                            : s!.joined
+                              ? "session"
+                              : mine
+                                ? "waiting"
+                                : "join"
+                          : item.Kind === "listen" && rooms.active
+                            ? rooms.active.includes(item.Room) ||
+                              // The invitation can arrive before the room list.
+                              Date.now() - Date.parse(item.Created) < 60000
+                              ? "room"
+                              : "ended"
+                            : undefined
+                      }
+                      busy={item.Kind === "invite" && busy}
+                      picks={
+                        item.Kind === "finish"
+                          ? s!.collection.join("\n")
+                          : undefined
+                      }
+                    />
                   );
                 }}
               />
@@ -842,7 +614,7 @@ export function Chat({
                   }}
                 >
                   <View style={{ flex: 1 }}>
-                    {quoted(false, reply.Seq, reply)}
+                    <QuoteBlock mine={false} text={quoted(reply.Seq, reply)!} />
                   </View>
                   <IconBtn
                     Icon={X}
@@ -957,7 +729,7 @@ export function Chat({
         {selected && (
           <ReactionPop
             key={selected.Seq}
-            at={spot}
+            bubble={bubbles.get(selected.Seq)}
             mine={selected.Sender === me.ID}
             chosen={selected.Reactions?.[me.ID]}
             on={(emoji) => {
@@ -983,7 +755,9 @@ export function Chat({
         )}
         {selected && (
           <SelectionBar
-            actions={options(selected).filter((x) => !emojis.includes(x))}
+            actions={options(selected, selected.Sender === me.ID).filter(
+              (x) => !emojis.includes(x),
+            )}
             on={(action) => choose(selected, action)}
             close={() => setMenu(null)}
           />

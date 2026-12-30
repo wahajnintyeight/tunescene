@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from "react";
+import React, { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { FlatList, Modal, Pressable, StyleSheet, View } from "react-native";
 import Animated, {
   useAnimatedStyle,
@@ -27,15 +27,15 @@ export function popTop({ y, height, room }: Box) {
 
 // Pops out of a held message.
 export function ReactionPop({
-  at,
+  bubble,
   mine,
   chosen,
   on,
   more,
   close,
 }: {
-  // Where the bubble is. Unknown until it has been measured.
-  at?: Box;
+  // The held one.
+  bubble?: React.ComponentRef<typeof View>;
   mine: boolean;
   chosen?: string;
   on: (emoji: string) => void;
@@ -44,6 +44,16 @@ export function ReactionPop({
 }) {
   const c = useColors();
   const size = useSharedValue(0.5);
+  // Measured here, so that finding the place draws nothing but this.
+  const root = useRef<React.ComponentRef<typeof View>>(null);
+  const [at, place] = useState<Box>();
+  const locate = () =>
+    root.current?.measureInWindow((_x, top, _w, room) =>
+      bubble?.measureInWindow((_bx, y, _bw, height) =>
+        place({ y: y - top, height, room }),
+      ),
+    );
+  useLayoutEffect(() => void locate(), [bubble]);
   const ready = !!at;
   useEffect(() => {
     if (ready) size.value = withSpring(1, settle);
@@ -62,7 +72,12 @@ export function ReactionPop({
     justifyContent: "center",
   } as const;
   return (
-    <View style={[StyleSheet.absoluteFill, { zIndex: 1 }]}>
+    <View
+      ref={root}
+      // The keyboard opening or closing moves the bubble.
+      onLayout={locate}
+      style={[StyleSheet.absoluteFill, { zIndex: 1 }]}
+    >
       <Pressable
         accessibilityLabel="Dismiss reactions"
         onPress={close}
@@ -202,7 +217,9 @@ export function ReactionSheet({
             key={at}
             data={groups[at].all}
             numColumns={across}
-            initialNumToRender={49}
+            // Counted in rows. As many as fit at first.
+            initialNumToRender={8}
+            windowSize={5}
             keyExtractor={(emoji) => emoji}
             contentContainerStyle={{ paddingBottom: 48 }}
             renderItem={({ item }) => (
