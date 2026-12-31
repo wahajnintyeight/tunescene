@@ -13,6 +13,7 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { Text } from "./text";
 import { useQuery, type QueryClient } from "@tanstack/react-query";
 import type { Request } from "./auth";
+import type { Profile } from "./model";
 
 const Access = createContext<Request | null>(null);
 export const RequestProvider = Access.Provider;
@@ -24,7 +25,8 @@ export function useRequest() {
 
 // Photos are immutable, so inline ones never refetch. Links expire after 15
 // minutes, so a photo shown again after 10 asks for a new one. Offscreen photos
-// are dropped after two minutes, or sooner once they exceed this many base64 characters.
+// are dropped by then too, or sooner once they exceed this many base64 characters.
+const fresh = 600_000;
 const idleBudget = 12_000_000;
 export function trimPhotos(client: QueryClient, budget = idleBudget) {
   const cache = client.getQueryCache();
@@ -37,6 +39,25 @@ export function trimPhotos(client: QueryClient, budget = idleBudget) {
       kept += (q.state.data as string).length;
       if (kept > budget) cache.remove(q);
     });
+}
+// Lists come with a link to each main photo. Keeps the ones this device lacks
+// and takes them off the people, because a new link is not a change to a person.
+export function keepPhotos(client: QueryClient, people: Profile[]) {
+  for (const p of people) {
+    const link = p.Photo,
+      id = p.Photos?.[0];
+    delete p.Photo;
+    if (!link || !id) continue;
+    const now = client.getQueryState<string>(["photo", id]);
+    // Another link would download a photo again that is already on screen.
+    if (
+      now?.fetchStatus === "fetching" ||
+      now?.data?.startsWith("data:") ||
+      (now?.data && Date.now() - now.dataUpdatedAt < fresh)
+    )
+      continue;
+    client.setQueryData(["photo", id], link);
+  }
 }
 // Up to four downloads at once. Requests scrolled away while queued are skipped.
 let running = 0;
@@ -70,10 +91,10 @@ export function usePhoto(id?: string) {
     // "static" also ignores the refresh that every live update triggers.
     staleTime: ({ state }) =>
       state.data?.startsWith("data:") ||
-      Date.now() - state.dataUpdatedAt < 600_000
+      Date.now() - state.dataUpdatedAt < fresh
         ? "static"
         : 0,
-    gcTime: 120_000,
+    gcTime: fresh,
     structuralSharing: false,
   }).data;
 }

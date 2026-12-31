@@ -96,7 +96,7 @@ const { PhotoManager } = require("../src/PhotoEditor");
 const { WidgetScreen, Widgets } = require("../src/Widgets");
 const { Editor } = require("../src/Profile");
 const { Card, Cover, Avatar } = require("../src/People");
-const { RequestProvider, trimPhotos } = require("../src/images");
+const { RequestProvider, keepPhotos, trimPhotos } = require("../src/images");
 const { encode } = require("../src/media");
 
 const h = React.createElement;
@@ -723,6 +723,37 @@ test("full profiles page through photos without refetching them", async () => {
   expect(
     request.mock.calls.filter((c) => c[0] === "/photos/a?link=1"),
   ).toHaveLength(1);
+});
+test("a link that came with a list shows the photo without asking for it", async () => {
+  const p = { ...server, Photo: "https://signed.test/a?1" };
+  keepPhotos(cache, [p]);
+  // A new link must not look like a change to the person.
+  expect(p).toEqual(server);
+  show(h(Avatar, { p }));
+  expect(screen.UNSAFE_getByType(Image).props.source.uri).toBe(
+    "https://signed.test/a?1",
+  );
+  // The next list must not make it download again.
+  act(() =>
+    keepPhotos(cache, [{ ...server, Photo: "https://signed.test/a?2" }]),
+  );
+  expect(screen.UNSAFE_getByType(Image).props.source.uri).toBe(
+    "https://signed.test/a?1",
+  );
+  expect(request).not.toHaveBeenCalled();
+});
+test("a newer link replaces one that is about to expire", () => {
+  cache.setQueryData(["photo", "a"], "https://signed.test/a?1", {
+    updatedAt: Date.now() - 601_000,
+  });
+  keepPhotos(cache, [{ ...server, Photo: "https://signed.test/a?2" }]);
+  expect(cache.getQueryData(["photo", "a"])).toBe("https://signed.test/a?2");
+  // Inline photos never expire.
+  cache.setQueryData(["photo", "b"], "data:image/jpeg;base64,x", {
+    updatedAt: 1,
+  });
+  keepPhotos(cache, [{ ...server, Photos: ["b"], Photo: "https://x.test" }]);
+  expect(cache.getQueryData(["photo", "b"])).toBe("data:image/jpeg;base64,x");
 });
 test("idle photos are evicted oldest first", () => {
   ["old", "mid", "new"].forEach((id, i) =>

@@ -22,6 +22,8 @@ jest.mock("react-native-gesture-handler", () => ({
   GestureHandlerRootView: require("react-native").View,
   PanGestureHandler: require("react-native").View,
   State: { END: 5, ACTIVE: 4 },
+  GestureDetector: ({ children }) => children,
+  usePanGesture: () => ({}),
 }));
 jest.mock("react-native-reanimated", () => require("./motion"));
 jest.mock("expo-font", () => ({ useFonts: () => [true, null] }));
@@ -237,7 +239,7 @@ test("adult onboarding, pass, undo, incoming request, live session, report, bloc
   fill("Message", "Hello Tala");
   await tap("Send");
   await shown("Hello Tala");
-  await screen.findByText(/· Sent$/);
+  await screen.findByLabelText(/, Sent$/);
   expect(screen.queryByText("Yesterday")).toBeNull();
   await shown("Today");
   await act(async () => {

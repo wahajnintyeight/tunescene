@@ -24,9 +24,7 @@ import {
   QueryClient,
   QueryClientProvider,
   useQuery,
-  useInfiniteQuery,
   type InfiniteData,
-  keepPreviousData,
   useQueryClient,
 } from "@tanstack/react-query";
 import * as Crypto from "expo-crypto";
@@ -68,13 +66,7 @@ import {
   useColors,
   failure,
 } from "./ui";
-import {
-  favorites,
-  type Page,
-  type Profile,
-  type Event,
-  type Talk,
-} from "./model";
+import { favorites, type Page, type Profile, type Event } from "./model";
 import { Editor } from "./Profile";
 import { PhotoManager } from "./PhotoEditor";
 import { WidgetScreen } from "./Widgets";
@@ -82,6 +74,7 @@ import { Me, type Screen } from "./Me";
 import { Landing } from "./Landing";
 import { EmailScreen } from "./EmailScreen";
 import { SettingsScreen } from "./Settings";
+import { askingList, chatList, usePeople } from "./lists";
 import { RequestProvider } from "./images";
 import type { Draft } from "./media";
 import { Card, PersonRow } from "./People";
@@ -430,22 +423,6 @@ function Preview({ me, back }: { me: Profile; back: () => void }) {
     </PageView>
   );
 }
-function usePeople(
-  request: Request,
-  path: string,
-  enabled: boolean,
-  // Leaves the last results up while the next search loads.
-  keep = false,
-) {
-  return useInfiniteQuery({
-    enabled,
-    placeholderData: keep ? keepPreviousData : undefined,
-    queryKey: ["people", path],
-    initialPageParam: "",
-    queryFn: ({ pageParam }) => request<Page>(path + "&after=" + pageParam),
-    getNextPageParam: (last) => last.Next || undefined,
-  });
-}
 function Tabs({
   session,
   tab,
@@ -505,20 +482,13 @@ function Tabs({
     "/connections?",
     !top && !alerts && tab === 2,
   );
-  const asking = useQuery({
-    enabled: !top,
-    queryKey: ["people", "/requests"],
-    queryFn: () => request<Profile[]>("/requests"),
-  });
+  const asking = useQuery({ ...askingList(request), enabled: !top });
   const inbox = useQuery({
     enabled: !top && alerts,
     queryKey: ["events"],
     queryFn: () => request<Event[]>("/events"),
   });
-  const chats = useQuery({
-    queryKey: ["chats"],
-    queryFn: () => request<Talk[]>("/chats"),
-  });
+  const chats = useQuery(chatList(request));
   const talks = useMemo(() => chats.data ?? [], [chats.data]);
   const talkByPerson = useMemo(
     () => new Map(talks.map((t) => [t.Person.ID, t])),

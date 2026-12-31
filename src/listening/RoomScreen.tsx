@@ -15,8 +15,8 @@ import {
 } from "lucide-react-native";
 import Animated from "react-native-reanimated";
 import type { Request } from "../auth";
-import type { Talk } from "../model";
 import { Lift } from "../lift";
+import { chatList } from "../lists";
 import { arrive } from "../motion";
 import { Avatar } from "../People";
 import { Text } from "../text";
@@ -99,8 +99,7 @@ export function RoomScreen({
   // What went wrong is no longer news once the room moves on.
   useEffect(() => fail(""), [room?.Version]);
   const friends = useQuery({
-    queryKey: ["chats"],
-    queryFn: () => request<Talk[]>("/chats"),
+    ...chatList(request),
     enabled: view === "invite",
   });
   if (!room) return null;

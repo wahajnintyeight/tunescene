@@ -36,6 +36,8 @@ export type Profile = {
   Relation?: string;
   // Opaque photo IDs. The first is the main photo. Go may send null.
   Photos?: string[] | null;
+  // A link to the main photo, only in lists. keepPhotos takes it off.
+  Photo?: string;
   Widgets?: Widget[] | null;
   // Set by the gateway only. Saving the profile leaves it unchanged.
   Spotify?: SpotifyTaste | null;
