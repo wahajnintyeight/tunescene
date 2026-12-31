@@ -114,6 +114,7 @@ export function AttachmentView({
           source={{ uri: q.data }}
           onError={imageError}
           resizeMode="cover"
+          fadeDuration={0}
           style={{ width: "100%", height: "100%" }}
         />
       ) : (
@@ -184,6 +185,7 @@ export function AttachmentViewer({
             source={{ uri: q.data }}
             onError={() => setFailed(true)}
             resizeMode="contain"
+            fadeDuration={0}
             style={{ flex: 1 }}
           />
         ) : (
@@ -234,6 +236,7 @@ export function LocalAttachment({
       accessibilityLabel="Selected photo"
       source={{ uri: file.uri }}
       resizeMode="cover"
+      fadeDuration={0}
       style={{
         width: compact ? 64 : 220,
         height: compact ? 64 : 180,

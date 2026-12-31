@@ -119,6 +119,8 @@ export function Photo({
       resizeMode={whole ? "contain" : "cover"}
       // Decode at display size rather than full size on Android.
       resizeMethod="resize"
+      // Android fades every picture in, even one it has already shown.
+      fadeDuration={0}
       accessible={!!label}
       accessibilityLabel={label}
       style={StyleSheet.absoluteFill}

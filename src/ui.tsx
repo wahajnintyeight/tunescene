@@ -17,7 +17,7 @@ import {
 import { ArrowLeft, ChevronRight, type LucideIcon } from "lucide-react-native";
 import Animated, { useAnimatedStyle } from "react-native-reanimated";
 import { ask } from "./ask";
-import { Lift } from "./lift";
+import { useLift } from "./lift";
 import { Text } from "./text";
 import { Press, arrive, useGlide } from "./motion";
 export function useColors() {
@@ -513,7 +513,7 @@ export function PageView<R extends { ID: string }>({
     <KeyboardAvoidingView
       style={{ flex: 1 }}
       behavior="padding"
-      keyboardVerticalOffset={React.useContext(Lift)}
+      keyboardVerticalOffset={useLift()}
     >
       <Animated.View
         style={{ flex: 1 }}

@@ -58,6 +58,7 @@ export function Art({
       {uri.startsWith("https://") && (
         <Image
           source={{ uri: sized }}
+          fadeDuration={0}
           accessibilityIgnoresInvertColors
           style={{ position: "absolute", width: size, height: size }}
         />

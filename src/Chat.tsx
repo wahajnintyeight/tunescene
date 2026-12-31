@@ -11,7 +11,7 @@ import { useRooms } from "./listening/Listening";
 import React, { useRef, useState } from "react";
 import Animated from "react-native-reanimated";
 import { arrive } from "./motion";
-import { Lift } from "./lift";
+import { useLift } from "./lift";
 import {
   View,
   TextInput,
@@ -384,7 +384,7 @@ export function Chat({
   return (
     <KeyboardAvoidingView
       behavior="padding"
-      keyboardVerticalOffset={React.useContext(Lift)}
+      keyboardVerticalOffset={useLift()}
       style={{ flex: 1 }}
     >
       <Animated.View style={{ flex: 1 }} entering={arrive.push}>

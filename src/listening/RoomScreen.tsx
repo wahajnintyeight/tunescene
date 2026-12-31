@@ -1,4 +1,4 @@
-import React, { useContext, useEffect, useRef, useState } from "react";
+import React, { useEffect, useRef, useState } from "react";
 import {
   ActivityIndicator,
   FlatList,
@@ -15,7 +15,7 @@ import {
 } from "lucide-react-native";
 import Animated from "react-native-reanimated";
 import type { Request } from "../auth";
-import { Lift } from "../lift";
+import { useLift } from "../lift";
 import { chatList } from "../lists";
 import { arrive } from "../motion";
 import { Avatar } from "../People";
@@ -75,7 +75,7 @@ export function RoomScreen({
   leaving: boolean;
 }) {
   const c = useColors();
-  const lift = useContext(Lift);
+  const lift = useLift();
   const { room, current, hosting, target, command } = live;
   const [open, expand] = useState("");
   // Tapped, whether or not the server has answered.
