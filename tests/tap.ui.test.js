@@ -168,7 +168,7 @@ test("a message shows at once, survives leaving, and can be sent again", async (
   fireEvent.changeText(await screen.findByLabelText("Message"), "  Hi there ");
   await act(async () => void fireEvent.press(screen.getByText("Send")));
   screen.getByText("Hi there");
-  screen.getByText("Sending…");
+  screen.getByLabelText(/, Sending$/);
   expect(screen.getByLabelText("Message").props.value).toBe("");
   await act(async () => settle.reject(Error("offline")));
   fireEvent.press(screen.getByLabelText("Back"));
@@ -176,9 +176,11 @@ test("a message shows at once, survives leaving, and can be sent again", async (
   fireEvent.press(await screen.findByText("Not sent. Tap to fix"));
   const again = ask.mock.calls.at(-1)[2].find((x) => x.text === "Try again");
   await act(async () => again.onPress());
-  screen.getByText("Sending…");
+  screen.getByLabelText(/, Sending$/);
   await act(async () => settle.resolve(true));
-  await screen.findByText(/· Sent$/);
+  await screen.findByLabelText(/, Sent$/);
+  // Shown by the tick alone, never in words.
+  expect(screen.queryByText(/Sent|Sending/)).toBeNull();
   // The same nonce both times, so the gateway keeps only one.
   const [first, second] = mockSend.mock.calls.map((c) => c[0]);
   expect(second).toEqual(first);

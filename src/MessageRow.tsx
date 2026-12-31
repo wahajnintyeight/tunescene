@@ -3,7 +3,14 @@ import { Pressable, View } from "react-native";
 import Animated from "react-native-reanimated";
 import { AttachmentView, LocalAttachment } from "./AttachmentView";
 import type { Request } from "./auth";
-import { Meta, QuoteBlock, Reactions, shape, useBubble } from "./Bubble";
+import {
+  Meta,
+  QuoteBlock,
+  Reactions,
+  shape,
+  useBubble,
+  type Tick,
+} from "./Bubble";
 import { emojis } from "./emoji";
 import { clock, messageText, type Event } from "./model";
 import { arrive } from "./motion";
@@ -116,12 +123,9 @@ export const PendingRow = memo(function PendingRow({
             color={failed ? look.failed : look.quiet}
             readColor={look.read}
             label="You"
+            tick={item.state === "failed" ? undefined : item.state}
           >
-            {failed
-              ? "Not sent. Tap to fix"
-              : item.state === "sending"
-                ? "Sending…"
-                : clock(item.Created) + " · Sent"}
+            {failed ? "Not sent. Tap to fix" : clock(item.Created)}
           </Meta>
         </Pressable>
       </Animated.View>
@@ -152,7 +156,7 @@ export const MessageRow = memo(function MessageRow({
   mine: boolean;
   me: string;
   held: boolean;
-  tick?: "sent" | "read";
+  tick?: Tick;
   // What an invitation can still do.
   offer?: "join" | "session" | "waiting" | "room" | "ended";
   busy: boolean;
@@ -217,7 +221,10 @@ export const MessageRow = memo(function MessageRow({
     <View style={{ paddingTop: gap }}>
       {!!day && <Day>{day}</Day>}
       <Animated.View
-        entering={entering(e.Created)}
+        // Your own already moved in while it was being sent.
+        entering={
+          mine && e.Kind === "message" ? undefined : entering(e.Created)
+        }
         style={{
           marginHorizontal: -16,
           paddingHorizontal: 16,

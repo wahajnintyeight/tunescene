@@ -1,14 +1,30 @@
 import React, { useEffect, useMemo, useRef, useState } from "react";
 import { ActivityIndicator } from "react-native";
-import { useQueryClient } from "@tanstack/react-query";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 import * as Crypto from "expo-crypto";
 import { Compass } from "lucide-react-native";
 import type { Request } from "./auth";
-import { Deck, type Swipe } from "./Deck";
-import { usePeople } from "./lists";
-import { steady, type Profile } from "./model";
+import { ask } from "./ask";
+import { Buttons, Deck, UndoBtn, type Swipe } from "./Deck";
+import { undoList, usePeople } from "./lists";
+import {
+  steady,
+  undosLeft,
+  untilNext,
+  type Profile,
+  type Undos,
+} from "./model";
 import { Btn, Empty, Segment, failure } from "./ui";
 
+function spent(next?: string) {
+  ask(
+    "No undos left",
+    "You get 2 every 24 hours. " +
+      (next
+        ? `The next one is back in ${untilNext(next)}.`
+        : "Please try again later."),
+  );
+}
 // Who to show next. A swipe counts at once and is sent in the background, so
 // nobody waits for the network between two cards.
 export function useDiscover(
@@ -30,6 +46,8 @@ export function useDiscover(
     "/people?country=" + encodeURIComponent((region && country) || ""),
     showing,
   );
+  // The server keeps count. This copy is only what the button shows.
+  const undos = useQuery({ ...undoList(request), enabled: showing });
   const shown = useRef<string[]>([]);
   const people = useMemo(() => {
     const all = (list.data?.pages.flatMap((x) => x.People) ?? []).map((p) =>
@@ -54,23 +72,25 @@ export function useDiscover(
 
   // In order, so an undo never overtakes its pass.
   const line = useRef(Promise.resolve());
-  function send(p: Profile, Kind: string, failed: () => void) {
+  function send(p: Profile, Kind: string, failed: (e: any) => void) {
     line.current = line.current.then(async () => {
       try {
-        await request("/action", "POST", {
+        const reply = await request<unknown>("/action", "POST", {
           Peer: p.ID,
           Kind,
           Body: "",
           Room: "",
           Nonce: Crypto.randomUUID(),
         });
+        // Gateways without a limit answer true.
+        if (Kind === "undo" && typeof reply === "object")
+          cache.setQueryData(undoList(request).queryKey, reply as Undos);
         if (Kind !== "connect" && p.Relation !== "incoming") return;
         void cache.invalidateQueries({ queryKey: ["people", "/connections?"] });
         void cache.invalidateQueries({ queryKey: ["people", "/requests"] });
         void cache.invalidateQueries({ queryKey: ["chats"] });
       } catch (e) {
-        failed();
-        failure(e);
+        failed(e);
       }
     });
   }
@@ -99,18 +119,31 @@ export function useDiscover(
     swipe(p: Profile, kind: Swipe) {
       drop(p);
       if (kind === "pass") remember(p);
-      send(p, kind, () => restore(p));
+      send(p, kind, (e) => {
+        restore(p);
+        failure(e);
+      });
     },
     // Decided somewhere else, such as on the open profile.
     settled(p: Profile, kind: string) {
       drop(p);
       if (kind === "pass") remember(p);
     },
+    undosLeft: undosLeft(undos.data),
     takeBack(p: Profile) {
+      const left = undosLeft(undos.data);
+      if (left === 0) return spent(undos.data?.Next);
+      const { queryKey } = undoList(request);
+      if (left) cache.setQueryData(queryKey, { ...undos.data, Left: left - 1 });
       restore(p);
-      send(p, "undo", () => {
+      send(p, "undo", async (e) => {
         drop(p);
         remember(p);
+        await cache.invalidateQueries({ queryKey });
+        // Used up on another phone, perhaps.
+        const now = cache.getQueryData(queryKey);
+        if (e?.status === 429 && undosLeft(now) === 0) spent(now?.Next);
+        else failure(e);
       });
     },
   };
@@ -128,7 +161,12 @@ export function Discover({
   open: (p: Profile) => void;
   addTaste: () => void;
 }) {
-  const { list, people, region, local, undo } = deck;
+  const { list, people, region, local } = deck;
+  const passed = deck.undo;
+  const undo = passed && {
+    left: deck.undosLeft,
+    on: () => deck.takeBack(passed),
+  };
   return (
     <>
       {!!country && (
@@ -139,12 +177,7 @@ export function Discover({
         />
       )}
       {people.length ? (
-        <Deck
-          people={people}
-          open={open}
-          swipe={deck.swipe}
-          undo={undo && (() => deck.takeBack(undo))}
-        />
+        <Deck people={people} open={open} swipe={deck.swipe} undo={undo} />
       ) : list.isError ? (
         <Btn on={() => void list.refetch()}>Retry loading</Btn>
       ) : list.isLoading || list.hasNextPage ? (
@@ -171,7 +204,9 @@ export function Discover({
         />
       )}
       {undo && !people.length && (
-        <Btn on={() => deck.takeBack(undo)}>Undo pass</Btn>
+        <Buttons>
+          <UndoBtn undo={undo} />
+        </Buttons>
       )}
     </>
   );

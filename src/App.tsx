@@ -54,7 +54,6 @@ import {
   Btn,
   Empty,
   IconBtn,
-  Row,
   TabBar,
   T,
   PageView,
@@ -75,6 +74,7 @@ import type { Draft } from "./media";
 import { Card, PersonRow } from "./People";
 import { useBack } from "./ui";
 import { Rest, rest } from "./Rest";
+import { Buttons, Choices } from "./Deck";
 import { Discover, useDiscover } from "./Discover";
 import { FindByUsername } from "./FindByUsername";
 import { Chat, type Send } from "./Chat";
@@ -662,16 +662,19 @@ function Tabs({
             Message
           </Btn>
         ) : (
-          <Row>
-            {detail.Relation !== "sent" && (
-              <Btn primary disabled={busy} on={() => choose(detail, "connect")}>
-                {detail.Relation === "incoming" ? "Accept" : "Connect"}
+          <Buttons>
+            {detail.Relation === "sent" ? (
+              <Btn disabled={busy} on={() => choose(detail, "pass")}>
+                Withdraw
               </Btn>
+            ) : (
+              <Choices
+                incoming={detail.Relation === "incoming"}
+                disabled={busy}
+                on={(kind) => void choose(detail, kind)}
+              />
             )}
-            <Btn disabled={busy} on={() => choose(detail, "pass")}>
-              {detail.Relation === "sent" ? "Withdraw" : "Pass"}
-            </Btn>
-          </Row>
+          </Buttons>
         )}
         {guard}
       </PageView>

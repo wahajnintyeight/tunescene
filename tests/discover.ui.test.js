@@ -35,9 +35,10 @@ const person = (Name, extra) => ({
   Tags: {},
   ...extra,
 });
-let screen, cache, sent, list, held;
+let screen, cache, sent, list, held, undos;
 // Answers /action only when told to, like a slow network.
 const request = jest.fn(async (path, method, body) => {
+  if (path === "/undos") return undos;
   if (path !== "/action") return { People: list(path), Next: "" };
   sent.push(body.Kind + " " + body.Peer);
   return new Promise((ok, no) => held.push({ ok, no }));
@@ -46,6 +47,7 @@ beforeEach(() => {
   cache = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   sent = [];
   held = [];
+  undos = { Left: 2 };
   list = () => ["Ana", "Bo", "Cy"].map((x) => person(x));
   mockAsk.mockClear();
   request.mockClear();
@@ -77,17 +79,19 @@ beforeEach(() => jest.spyOn(Date, "now").mockImplementation(() => now));
 afterEach(() => Date.now.mockRestore());
 async function press(text) {
   now += 1000;
-  await act(async () => fireEvent.press(screen.getByText(text)));
+  await act(async () => fireEvent.press(screen.getByLabelText(text)));
 }
+
+const find = () => act(async () => fireEvent.press(screen.getByText("Find")));
 
 test("swipes do not wait for the network, and are sent in order", async () => {
   show(h(Page));
   await front("Ana");
   // The next card is already drawn.
   screen.getByText("Bo", { includeHiddenElements: true });
-  await press("← Pass");
+  await press("Pass");
   await front("Bo");
-  await press("Connect →");
+  await press("Connect");
   await front("Cy");
   expect(sent).toEqual(["pass Ana"]);
   await act(async () => held[0].ok(true));
@@ -100,14 +104,14 @@ test("swipes do not wait for the network, and are sent in order", async () => {
 test("a double tap decides about one person", async () => {
   show(h(Page));
   await front("Ana");
-  await press("Connect →");
-  await act(async () => fireEvent.press(screen.getByText("Connect →")));
+  await press("Connect");
+  await act(async () => fireEvent.press(screen.getByLabelText("Connect")));
   await front("Bo");
 });
 test("a swipe that fails brings the card back", async () => {
   show(h(Page));
   await front("Ana");
-  await press("← Pass");
+  await press("Pass");
   await front("Bo");
   await act(async () => held[0].no(Error("Offline")));
   await front("Ana");
@@ -119,7 +123,7 @@ test("a swipe that fails brings the card back", async () => {
 test("an undo waits for its pass and returns the card", async () => {
   show(h(Page));
   await front("Ana");
-  await press("← Pass");
+  await press("Pass");
   await front("Bo");
   await act(async () => fireEvent.press(screen.getByLabelText("Undo pass")));
   await front("Ana");
@@ -127,10 +131,55 @@ test("an undo waits for its pass and returns the card", async () => {
   await act(async () => held[0].ok(true));
   expect(sent).toEqual(["pass Ana", "undo Ana"]);
 });
+test("undos run out, and the button says when the next is back", async () => {
+  undos = { Left: 1, Next: new Date(now + 9e6).toISOString() };
+  show(h(Page));
+  await front("Ana");
+  await press("Pass");
+  await front("Bo");
+  await press("Undo pass");
+  await front("Ana");
+  await act(async () => held[0].ok(true));
+  const Next = new Date(now + 5 * 36e5 - 1000).toISOString();
+  await act(async () => held[1].ok({ Left: 0, Next }));
+  await press("Pass");
+  await front("Bo");
+  await press("Undo pass");
+  await front("Bo");
+  expect(sent).toEqual(["pass Ana", "undo Ana", "pass Ana"]);
+  expect(mockAsk).toHaveBeenCalledWith(
+    "No undos left",
+    "You get 2 every 24 hours. The next one is back in about 5 hours.",
+  );
+  // A day later it works again without a reload.
+  now += 5 * 36e5;
+  await press("Undo pass");
+  await front("Ana");
+});
+test("an undo the server refuses puts the card away again", async () => {
+  show(h(Page));
+  await front("Ana");
+  await press("Pass");
+  await front("Bo");
+  await press("Undo pass");
+  await front("Ana");
+  await act(async () => held[0].ok(true));
+  // Both were used on another phone.
+  undos = { Left: 0, Next: new Date(now + 6e5).toISOString() };
+  await act(async () =>
+    held[1].no(Object.assign(Error("Wait"), { status: 429 })),
+  );
+  await front("Bo");
+  await waitFor(() =>
+    expect(mockAsk.mock.calls).toEqual([
+      ["No undos left", expect.stringContaining("back in 10 minutes")],
+    ]),
+  );
+});
 test("a reload keeps the front card and never returns a swiped one", async () => {
   show(h(Page));
   await front("Ana");
-  await press("← Pass");
+  await press("Pass");
   await front("Bo");
   list = () => ["Zed", "Ana", "Cy", "Bo"].map((x) => person(x));
   await act(async () => void (await cache.invalidateQueries()));
@@ -156,16 +205,16 @@ test("only a whole username finds someone", async () => {
   type("miam");
   // Nothing is looked up while typing.
   expect(request).not.toHaveBeenCalled();
-  await press("Find");
+  await find();
   await screen.findByText("No one has the username @miam.");
   type("a b");
-  await press("Find");
+  await find();
   screen.getByText("Enter their full username.");
   type("Myself");
-  await press("Find");
+  await find();
   screen.getByText("That’s your own username.");
   type("@Mia");
-  await press("Find");
+  await find();
   await screen.findByLabelText(/^Mia · @mia/);
   expect(screen.queryByText(/Miami/)).toBeNull();
   await act(async () => fireEvent.press(screen.getByLabelText("Connect Mia")));

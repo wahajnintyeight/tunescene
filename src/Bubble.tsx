@@ -3,6 +3,7 @@ import { Pressable, useColorScheme, View } from "react-native";
 import {
   Check,
   CheckCheck,
+  Clock,
   Copy,
   ExternalLink,
   Flag,
@@ -46,6 +47,8 @@ export const shape = (mine: boolean, last: boolean) =>
       (mine ? { borderBottomRightRadius: 6 } : { borderBottomLeftRadius: 6 })),
   }) as const;
 
+export type Tick = "sending" | "sent" | "read";
+const said = { sending: ", Sending", sent: ", Sent", read: ", Read" };
 // The time under or inside a message. Says who wrote it to screen readers,
 // because the side it sits on does not.
 export function Meta({
@@ -60,20 +63,16 @@ export function Meta({
   label: string;
   color: string;
   readColor: string;
-  // Read receipt, drawn as a tick instead of said aloud as a word.
-  tick?: "sent" | "read";
+  // How far it got: a clock, one tick or two. All are the same size, so the
+  // bubble never changes shape. Only screen readers hear the word.
+  tick?: Tick;
   // Sits left, under a card on their side.
   start?: boolean;
 }) {
   return (
     <View
       accessible
-      accessibilityLabel={
-        label +
-        ", " +
-        children +
-        (tick === "read" ? ", Read" : tick === "sent" ? ", Sent" : "")
-      }
+      accessibilityLabel={label + ", " + children + (tick ? said[tick] : "")}
       style={{
         flexDirection: "row",
         alignItems: "center",
@@ -86,6 +85,8 @@ export function Meta({
         <CheckCheck size={13} color={readColor} />
       ) : tick === "sent" ? (
         <Check size={13} color={color} />
+      ) : tick === "sending" ? (
+        <Clock size={13} color={color} />
       ) : null}
     </View>
   );

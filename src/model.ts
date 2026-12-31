@@ -281,3 +281,16 @@ export function steady<P extends { ID: string }>(shown: string[], people: P[]) {
   const kept = shown.flatMap((id) => people.find((p) => p.ID === id) ?? []);
   return [...kept, ...people.filter((p) => !shown.includes(p.ID))];
 }
+// Next is when the earliest used undo comes back.
+export type Undos = { Left: number; Next?: string };
+// Missing while unknown. The server has the last word.
+export const undosLeft = (undos?: Undos, now = Date.now()) =>
+  undos && !undos.Left && undos.Next && Date.parse(undos.Next) <= now
+    ? 1
+    : undos?.Left;
+export function untilNext(next: string, now = Date.now()) {
+  const minutes = Math.max(1, Math.ceil((Date.parse(next) - now) / 60000));
+  if (minutes < 60) return minutes === 1 ? "a minute" : `${minutes} minutes`;
+  const hours = Math.ceil(minutes / 60);
+  return hours === 1 ? "about an hour" : `about ${hours} hours`;
+}

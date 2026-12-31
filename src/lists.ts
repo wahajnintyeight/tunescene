@@ -1,7 +1,7 @@
 import { queryOptions, useInfiniteQuery } from "@tanstack/react-query";
 import type { Request } from "./auth";
 import { keepPhotos } from "./images";
-import type { Page, Profile, Talk } from "./model";
+import type { Page, Profile, Talk, Undos } from "./model";
 
 export const chatList = (request: Request) =>
   queryOptions({
@@ -14,6 +14,12 @@ export const chatList = (request: Request) =>
       );
       return talks;
     },
+  });
+// How many passes this member can still take back.
+export const undoList = (request: Request) =>
+  queryOptions({
+    queryKey: ["undos"],
+    queryFn: () => request<Undos>("/undos"),
   });
 // People waiting for this member to accept.
 export const askingList = (request: Request) =>

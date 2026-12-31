@@ -212,9 +212,9 @@ test("adult onboarding, pass, undo, incoming request, live session, report, bloc
   await screen.findByLabelText(/Tala · @qa01/);
   await tab("Discover");
   await shown("Tala");
-  await tap("← Pass");
+  await icon("Pass");
   await shown(/caught up/);
-  await tap("Undo pass");
+  await icon("Undo pass");
   await shown("Tala");
   const me = await account(mockPrimary)("/me");
   const send = (Kind, Body = "", Room = "") =>
@@ -231,7 +231,7 @@ test("adult onboarding, pass, undo, incoming request, live session, report, bloc
   // The request is marked on the tab before it is opened.
   await tab("Connections, 1 new");
   fireEvent.press(await screen.findByLabelText(/Tala · Wants to connect/));
-  await tap("Accept");
+  await icon("Accept");
   await screen.findByLabelText(/Tala · Friends/);
   // A username finds friends too.
   fill("Add by username", "qa01");

@@ -17,13 +17,16 @@ import Animated, {
   withTiming,
 } from "react-native-reanimated";
 import * as Haptics from "expo-haptics";
+import { Check, Undo2, UserPlus, X } from "lucide-react-native";
 import { ease, settle } from "./motion";
 import { Cover, place } from "./People";
 import { usePhoto } from "./images";
-import { Btn, Row } from "./ui";
+import { RoundBtn } from "./ui";
 import type { Profile } from "./model";
 
 export type Swipe = "connect" | "pass";
+// A pass that can be taken back. left is missing until the server has said.
+export type Undo = { left?: number; on: () => void };
 type Fling = { fling: (kind: Swipe) => void };
 
 // Downloads a photo that is still a few cards away.
@@ -161,6 +164,56 @@ const SwipeCard = memo(function SwipeCard({
     </GestureDetector>
   );
 });
+export const UndoBtn = ({ undo }: { undo?: Undo }) => (
+  <RoundBtn
+    Icon={Undo2}
+    small
+    label="Undo pass"
+    hint={
+      undo?.left === undefined
+        ? undefined
+        : `${undo.left} left. You get 2 every 24 hours.`
+    }
+    count={undo?.left}
+    // Still answers when none are left, to say when the next one is back.
+    dim={undo?.left === 0}
+    disabled={!undo}
+    on={() => undo?.on()}
+  />
+);
+// Pass and Connect, the same in Discover and on an open profile.
+export const Choices = ({
+  incoming,
+  disabled,
+  on,
+}: {
+  incoming: boolean;
+  disabled?: boolean;
+  on: (kind: Swipe) => void;
+}) => (
+  <>
+    <RoundBtn Icon={X} label="Pass" disabled={disabled} on={() => on("pass")} />
+    <RoundBtn
+      Icon={incoming ? Check : UserPlus}
+      label={incoming ? "Accept" : "Connect"}
+      primary
+      disabled={disabled}
+      on={() => on("connect")}
+    />
+  </>
+);
+export const Buttons = ({ children }: { children: React.ReactNode }) => (
+  <View
+    style={{
+      flexDirection: "row",
+      alignItems: "center",
+      justifyContent: "center",
+      gap: 24,
+    }}
+  >
+    {children}
+  </View>
+);
 // The first person is in front, the second is drawn behind them, and the photos
 // of the next two are on their way.
 export function Deck({
@@ -173,7 +226,7 @@ export function Deck({
   open: (p: Profile) => void;
   swipe: (p: Profile, kind: Swipe) => void;
   // Missing when there is nothing to undo.
-  undo?: () => void;
+  undo?: Undo;
 }) {
   const [leaving, leave] = useState<Profile[]>([]);
   const front = useRef<Fling>(null),
@@ -229,18 +282,13 @@ export function Deck({
         ))}
       </View>
       {!!p && (
-        <Row>
-          {/* Always there, so that the cards never change size mid-swipe. */}
-          <Btn label="Undo pass" disabled={!undo} on={() => undo?.()}>
-            Undo
-          </Btn>
-          <Btn grow on={() => press("pass")}>
-            ← Pass
-          </Btn>
-          <Btn grow primary on={() => press("connect")}>
-            {p.Relation === "incoming" ? "Accept" : "Connect"} →
-          </Btn>
-        </Row>
+        <Buttons>
+          {/* Always there, so that the others never move mid-swipe. */}
+          <UndoBtn undo={undo} />
+          <Choices incoming={p.Relation === "incoming"} on={press} />
+          {/* As wide as Undo, to keep the pair centered. */}
+          <View style={{ width: 48 }} />
+        </Buttons>
       )}
     </>
   );

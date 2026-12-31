@@ -113,6 +113,58 @@ export function IconBtn({
     </Press>
   );
 }
+// A large round button that is only an icon. label is read aloud.
+export function RoundBtn({
+  Icon,
+  label,
+  hint,
+  count,
+  small,
+  primary,
+  dim,
+  disabled,
+  on,
+}: {
+  Icon: LucideIcon;
+  label: string;
+  hint?: string;
+  // A small number in the corner. Nothing is drawn for zero.
+  count?: number;
+  small?: boolean;
+  primary?: boolean;
+  // Looks off, but still answers.
+  dim?: boolean;
+  disabled?: boolean;
+  on: () => void;
+}) {
+  const c = useColors();
+  const size = small ? 48 : 64;
+  return (
+    <Press
+      disabled={disabled}
+      dim={disabled || dim ? 0.45 : 1}
+      accessibilityRole="button"
+      accessibilityLabel={label}
+      accessibilityHint={hint}
+      onPress={on}
+      style={{
+        width: size,
+        height: size,
+        borderRadius: size / 2,
+        alignItems: "center",
+        justifyContent: "center",
+        backgroundColor: primary ? c.accent : c.soft,
+      }}
+    >
+      <Icon size={small ? 20 : 28} color={primary ? c.on : c.ink} />
+      {!!count && !disabled && (
+        <View style={{ position: "absolute", top: -4, right: -4 }}>
+          <Count n={count} />
+        </View>
+      )}
+    </Press>
+  );
+}
 // A short handwritten aside. Use one per screen at most, never for anything
 // people need to read.
 export function Note({ children }: { children: string }) {
@@ -228,7 +280,7 @@ export function Count({ n }: { n: number }) {
     </View>
   );
 }
-// The floating bar at the bottom.
+// The floating bar at the bottom. Only icons: the open page shows its title.
 export function TabBar({
   tabs,
   at,
@@ -262,31 +314,26 @@ export function TabBar({
           style={{
             flex: 1,
             minHeight: 60,
-            gap: 5,
             alignItems: "center",
             justifyContent: "center",
           }}
         >
-          <View>
-            <Icon size={22} color={at === i ? c.accent : c.muted} />
+          <View
+            style={{
+              paddingHorizontal: 18,
+              paddingVertical: 8,
+              borderRadius: 20,
+              // A shape as well as a color marks the open tab.
+              backgroundColor: at === i ? c.soft : "transparent",
+            }}
+          >
+            <Icon size={24} color={at === i ? c.accent : c.muted} />
             {!!count && (
-              <View style={{ position: "absolute", top: -7, left: 13 }}>
+              <View style={{ position: "absolute", top: 1, left: 32 }}>
                 <Count n={count} />
               </View>
             )}
           </View>
-          <Text
-            numberOfLines={1}
-            // The bar cannot grow, so its labels stop growing with it.
-            maxFontSizeMultiplier={1.2}
-            style={{
-              fontSize: 11,
-              fontWeight: at === i ? "700" : "500",
-              color: at === i ? c.accent : c.muted,
-            }}
-          >
-            {title}
-          </Text>
         </Press>
       ))}
     </View>
