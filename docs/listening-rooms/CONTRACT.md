@@ -10,7 +10,10 @@ Python catalogue service, one on the app. Change it only through the lead.
   returns, fetches or proxies stream URLs.
 - **Playback**: YouTube's official IFrame player, visible, at least 200x200,
   nothing drawn over it, controls and branding left alone. Each listener has
-  their own player. No audio extraction, no background or audio-only playback,
+  their own player. The player ignores touches: the room's own controls (progress
+  bar, play, skip) are the only way to move the song. It accepts a tap only while
+  the phone reports autoplay as blocked, so a blocked phone can still start.
+  No audio extraction, no background or audio-only playback,
   no lock-screen playback: YouTube's rules forbid them. The room stops playing
   on a phone whose app is hidden and catches up when it returns. Away from the
   room, but inside the app, the video stays at the top at 200x200.

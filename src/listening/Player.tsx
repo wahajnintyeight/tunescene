@@ -56,6 +56,9 @@ export function Player({
 }) {
   const view = useRef<Handle>(null);
   const window = useWindowDimensions();
+  // Touches never reach the player: the room's own controls move the song. The
+  // one exception is a phone that blocked autoplay, which needs a tap to start.
+  const [tappable, allowTap] = useState(false);
   // The page is made once, for the song playing when it opens.
   const [source, load] = useState(() => ({
     html: html(video, target(), playing),
@@ -90,6 +93,7 @@ export function Player({
   function hold(held: "" | "paused" | "tap") {
     if (self.held === held) return;
     self.held = held;
+    allowTap(held === "tap");
     now.current.onHeld(held);
   }
   function seek() {
@@ -196,6 +200,8 @@ export function Player({
   }
   return (
     <View
+      testID="player-frame"
+      pointerEvents={tappable ? "auto" : "none"}
       style={
         // 200 is the smallest YouTube allows.
         small

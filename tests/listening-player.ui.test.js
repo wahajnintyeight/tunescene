@@ -143,6 +143,17 @@ test("asks for a tap when the phone will not start by itself", async () => {
   await say({ type: "time", state: 5, at: 0 });
   expect(seen).toEqual(["held tap"]);
 });
+test("touches never reach the player, except to start a blocked phone", async () => {
+  const touch = () => screen.getByTestId("player-frame").props.pointerEvents;
+  await say({ type: "ready" });
+  expect(touch()).toBe("none");
+  await say({ type: "blocked" });
+  expect(seen).toEqual(["held tap"]);
+  expect(touch()).toBe("auto");
+  // Once it plays, the player is out of reach again.
+  await say({ type: "state", state: 1, at: 42 });
+  expect(touch()).toBe("none");
+});
 test("stops out of sight and returns to where the room is", async () => {
   await say({ type: "ready" });
   told();

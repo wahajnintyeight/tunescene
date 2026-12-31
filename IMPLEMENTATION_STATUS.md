@@ -65,3 +65,5 @@ Listening controls, queue additions and reactions update locally on tap and reco
 Email sign-up and sign-in use the API's own accounts and work in Expo Go, where Google and Apple cannot. Addresses are not confirmed and there is no password reset, because the API cannot send email yet.
 
 In a room, songs tapped in a row are all queued, invited friends keep their place on the invite page, the host can set a song to play next, and the app stays upright. Tried on one phone with four scripted guests on the live server. The fixes from that run are covered by tests and not yet repeated on a phone.
+
+The room's YouTube player no longer takes touches (`pointerEvents="none"` on its frame), so the progress bar and playback buttons are the only way to move a song. It accepts a tap only while the phone reports autoplay as blocked, so such a phone can still start. Covered by a test with the WebView mocked. Not yet tried on a phone, where it is still unknown whether any device refuses to autoplay without a tap on the video.
