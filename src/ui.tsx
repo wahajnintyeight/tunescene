@@ -413,6 +413,7 @@ export function Bar({
         alignItems: "center",
         gap: 8,
         minHeight: 56,
+        paddingTop: 24,
         paddingLeft: back ? 10 : 20,
         paddingRight: 16,
       }}
