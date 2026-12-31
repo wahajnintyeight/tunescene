@@ -1,6 +1,6 @@
 # Social API
 
-All paths are relative to HTTPS /v2/api/social. Use Authorization Bearer followed by a Firebase ID token, including on WebSocket upgrade. Send JSON with Content-Type application/json. These are new routes. Legacy /createSession, login, Google controller and clipboard rooms are unchanged and unused by the app.
+All paths are relative to HTTPS /v2/api/social. Use Authorization Bearer followed by a Firebase ID token, including on WebSocket upgrade. The server checks the token itself and asks Google whether the login was cancelled only for DELETE /me and, every four minutes, on open live connections, so elsewhere a cancelled login works until its token expires, within an hour. Send JSON with Content-Type application/json. These are new routes. Legacy /createSession, login, Google controller and clipboard rooms are unchanged and unused by the app.
 
 All social responses carry X-Social-API 1. GET /ready is an unauthenticated MongoDB ping returning 204 or 503. It does not verify sign-in, writes or notification delivery. Other successful calls return HTTP 200 and JSON. Errors have empty bodies. 400 indicates invalid fields, 401 invalid credentials, 403 denied access or stale deletion authentication, 404 missing resource, 409 duplicate handle or conflicting nonce, 429 rate limit and 503 service failure. Each authenticated UID has 150 requests per minute per process. Bodies are limited to 32 KiB, except photo uploads.
 
