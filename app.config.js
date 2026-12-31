@@ -1,7 +1,7 @@
 const { withGradleProperties } = require("expo/config-plugins");
 const env = process.env;
 const id = env.APP_ID?.trim() || "com.tunescene";
-const projectId = env.EAS_PROJECT_ID;
+const projectId = env.EAS_PROJECT_ID || "8f76f5ed-002d-498e-9500-797d9510bdff";
 // expo-updates holds back app start by default, and Expo drops a notification
 // tap that arrives while it waits. Updates are only checked by hand here.
 const withPromptStart = (config) =>
@@ -35,7 +35,13 @@ module.exports = {
       googleServicesFile: env.GOOGLE_SERVICES_JSON,
     }),
   },
-  ios: { bundleIdentifier: id, usesAppleSignIn: true },
+  ios: {
+    bundleIdentifier: id,
+    usesAppleSignIn: true,
+    ...(env.GOOGLE_SERVICES_PLIST && {
+      googleServicesFile: env.GOOGLE_SERVICES_PLIST,
+    }),
+  },
   plugins: [
     withPromptStart,
     "expo-secure-store",
