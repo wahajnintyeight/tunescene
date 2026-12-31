@@ -3,7 +3,6 @@ import { chatHistory } from "./chatHistory";
 import React, { useState, useEffect, useMemo } from "react";
 import {
   AppState,
-  Pressable,
   StatusBar,
   View,
   ActivityIndicator,
@@ -32,14 +31,12 @@ import * as Secure from "expo-secure-store";
 import Constants from "expo-constants";
 import {
   Compass,
-  Search,
   Users,
   MessageCircle,
   User,
   Bell,
   MoreHorizontal,
   Settings as Gear,
-  X,
 } from "lucide-react-native";
 import {
   base,
@@ -58,15 +55,13 @@ import {
   Empty,
   IconBtn,
   Row,
-  Segment,
   TabBar,
   T,
-  Field,
   PageView,
   useColors,
   failure,
 } from "./ui";
-import { favorites, type Page, type Profile, type Event } from "./model";
+import { type Page, type Profile, type Event } from "./model";
 import { Editor } from "./Profile";
 import { PhotoManager } from "./PhotoEditor";
 import { WidgetScreen } from "./Widgets";
@@ -80,20 +75,22 @@ import type { Draft } from "./media";
 import { Card, PersonRow } from "./People";
 import { useBack } from "./ui";
 import { Rest, rest } from "./Rest";
-import { Deck } from "./Deck";
+import { Discover, useDiscover } from "./Discover";
+import { FindByUsername } from "./FindByUsername";
 import { Chat, type Send } from "./Chat";
 import { ListeningProvider } from "./listening/Listening";
 type Editing = "" | Screen;
+const discovering = (key: readonly unknown[]) =>
+  key[0] === "people" && String(key[1]).startsWith("/people?");
 const name = Constants.expoConfig?.name;
-const tabs = ["Discover", "Explore", "Connections", "Messages", "Profile"];
+const tabs = ["Discover", "Connections", "Messages", "Profile"];
 const notes = [
   "People who share your taste",
-  "Search by artist, movie or interest",
   "Requests and friends",
   "Pick up where you left off",
   "What people see, and what they don’t",
 ];
-const icons = [Compass, Search, Users, MessageCircle, User];
+const icons = [Compass, Users, MessageCircle, User];
 export default function App() {
   const c = useColors(),
     light = useColorScheme() === "light";
@@ -245,7 +242,13 @@ function Home({ session, exit }: { session: Session; exit: () => void }) {
         predicate: (q) =>
           !["me", "events", "chats", "music", "room", "rooms"].includes(
             String(q.queryKey[0]),
-          ),
+          ) && !discovering(q.queryKey),
+      });
+      // Every swipe is news too. Discover reloads when it is next opened,
+      // rather than between two cards.
+      void cache.invalidateQueries({
+        predicate: (q) => discovering(q.queryKey),
+        refetchType: "none",
       });
     }
     async function connect() {
@@ -449,11 +452,7 @@ function Tabs({
 }) {
   const cache = useQueryClient(),
     c = useColors();
-  const [query, search] = useState(""),
-    [term, look] = useState(""),
-    [region, local] = useState(false),
-    [undo, remember] = useState<Profile>(),
-    // Profiles and chats opened over the tabs. Back closes the top one.
+  const // Profiles and chats opened over the tabs. Back closes the top one.
     [stack, show] = useState<{ at: "profile" | "chat"; p: Profile }[]>([]),
     [busy, wait] = useState(false),
     [safety, protect] = useState(false),
@@ -464,25 +463,18 @@ function Tabs({
   useEffect(() => {
     reportOpen(top?.at === "chat" ? top.p.ID : undefined);
   }, [top]);
-  // Searches once typing pauses.
-  useEffect(() => {
-    const later = setTimeout(() => look(query.trim()), 350);
-    return () => clearTimeout(later);
-  }, [query]);
-  const people = usePeople(
-    request,
-    "/people?country=" +
-      encodeURIComponent(region ? me.Country : "") +
-      (tab === 1 && term ? "&q=" + encodeURIComponent(term) : ""),
-    !top && !alerts && tab < 2,
-    tab === 1,
-  );
   const contacts = usePeople(
     request,
     "/connections?",
-    !top && !alerts && tab === 2,
+    !top && !alerts && tab === 1,
   );
   const asking = useQuery({ ...askingList(request), enabled: !top });
+  const deck = useDiscover(
+    request,
+    me.Country,
+    asking.data,
+    !top && !alerts && tab === 0,
+  );
   const inbox = useQuery({
     enabled: !top && alerts,
     queryKey: ["events"],
@@ -514,13 +506,16 @@ function Tabs({
   };
   const open = over("profile"),
     talk = over("chat");
-  // Requests refresh more often than this list, so they correct it.
-  const users = (people.data?.pages.flatMap((p) => p.People) ?? []).map((p) =>
-      p.Relation === "new" ? (asking.data?.find((x) => x.ID === p.ID) ?? p) : p,
-    ),
-    friends = contacts.data?.pages.flatMap((p) => p.People) ?? [];
-  const list = tab < 2 ? people : contacts,
-    loading = tab === 3 ? chats : list;
+  const friends = contacts.data?.pages.flatMap((p) => p.People) ?? [];
+  const loading = tab === 2 ? chats : contacts;
+  // The likeliest chats open with their messages already there.
+  const likely = talks
+    .slice(0, 3)
+    .map((t) => t.Person.ID)
+    .join();
+  useEffect(() => {
+    if (tab === 2 && !top && likely) likely.split(",").forEach(warmChat);
+  }, [tab, !top, likely]);
   const send: Send = async (p, Kind, Body = "", Room = "") => {
     const Nonce = Crypto.randomUUID();
     await request("/action", "POST", {
@@ -535,7 +530,6 @@ function Tabs({
   };
   // Shows the result in lists already on screen, ahead of the refresh.
   function settle(id: string, k: string) {
-    if (k === "undo") return;
     const change = (path: string, list: Profile[]) =>
       list.flatMap((p) =>
         p.ID !== id
@@ -587,8 +581,7 @@ function Tabs({
         ask("Report submitted", "Thank you. You can also block them.");
         return;
       }
-      if (k === "pass") remember(p);
-      else if (k === "undo") remember(undefined);
+      deck.settled(p, k);
       settle(p.ID, k);
       show([]);
       await cache.invalidateQueries({ queryKey: ["people"] });
@@ -606,7 +599,7 @@ function Tabs({
     if (peer && kind !== "request" && !who && chats.isFetching) return;
     protect(false);
     show(who ? [{ at: "chat", p: who }] : []);
-    if (who) go(3);
+    if (who) go(2);
     notify(!who);
     reached();
   }, [target, chats.data, chats.isFetching]);
@@ -688,18 +681,14 @@ function Tabs({
     asking.data ?? friends.filter((p) => p.Relation === "incoming");
   // Requests sit above this list, so they are left out of it.
   const rows =
-    tab === 1
-      ? users
-      : tab === 3
-        ? talks.map((t) => t.Person)
-        : friends.filter((p) => p.Relation !== "incoming");
-  const searching =
-    tab === 1 && (query.trim() !== term || people.isPlaceholderData);
+    tab === 2
+      ? talks.map((t) => t.Person)
+      : friends.filter((p) => p.Relation !== "incoming");
   const asks = requests.map((p) => (
     <PersonRow
       key={p.ID}
       p={p}
-      tab={2}
+      at="connections"
       quick={{
         text: "Accept",
         disabled: busy,
@@ -717,7 +706,7 @@ function Tabs({
   const tasted = Object.entries(me.Tags ?? {}).some(
     ([k, v]) => v.length && !["watched", "watchlist"].includes(k),
   );
-  const listing = !alerts && tab > 0 && tab < 4;
+  const listing = !alerts && (tab === 1 || tab === 2);
   return (
     <>
       <PageView
@@ -737,42 +726,44 @@ function Tabs({
         row={(p) => (
           <PersonRow
             p={p}
-            tab={tab}
-            talk={tab === 3 ? talkByPerson.get(p.ID) : undefined}
+            at={tab === 2 ? "chats" : "connections"}
+            talk={tab === 2 ? talkByPerson.get(p.ID) : undefined}
             unsent={
-              tab === 3
+              tab === 2
                 ? outbox.items.findLast(
                     (m) => m.Peer === p.ID && m.state !== "sent",
                   )
                 : undefined
             }
             quick={
-              tab !== 2
+              tab !== 1
                 ? undefined
                 : p.Relation === "friends"
                   ? { text: "Message", on: () => talk(p) }
                   : undefined
             }
-            on={() => (tab === 3 ? talk(p) : open(p))}
-            onPressIn={tab === 3 ? () => warmChat(p.ID) : undefined}
+            on={() => (tab === 2 ? talk(p) : open(p))}
+            onPressIn={tab === 2 ? () => warmChat(p.ID) : undefined}
           />
         )}
         refresh={() =>
           alerts
             ? Promise.all([inbox.refetch(), asking.refetch(), chats.refetch()])
-            : tab === 4
+            : tab === 3
               ? cache.refetchQueries({ queryKey: ["me"] })
-              : tab === 2
+              : tab === 1
                 ? Promise.all([contacts.refetch(), asking.refetch()])
-                : loading.refetch()
+                : tab === 0
+                  ? deck.list.refetch()
+                  : chats.refetch()
         }
         more={
-          tab !== 3 && list.hasNextPage && !list.isFetching
-            ? () => void list.fetchNextPage()
+          tab === 1 && contacts.hasNextPage && !contacts.isFetching
+            ? () => void contacts.fetchNextPage()
             : undefined
         }
         footer={
-          !listing || tab === 3 ? undefined : list.isFetchingNextPage ? (
+          tab === 1 && listing && contacts.isFetchingNextPage ? (
             <ActivityIndicator color={c.accent} />
           ) : undefined
         }
@@ -800,7 +791,7 @@ function Tabs({
                   notify(true);
                 }}
               />
-              {tab === 4 && (
+              {tab === 3 && (
                 <IconBtn
                   Icon={Gear}
                   label="Settings"
@@ -831,67 +822,35 @@ function Tabs({
               <PersonRow
                 key={e.Seq}
                 p={who}
-                tab={3}
+                at="chats"
                 talk={{ Person: who, Last: e, Unread: 0 }}
                 on={() => talk(who)}
               />
             ))}
           </>
-        ) : tab === 4 ? (
+        ) : tab === 3 ? (
           <Me me={me} open={edit} />
+        ) : tab === 0 ? (
+          <Discover
+            deck={deck}
+            country={me.Country}
+            tasted={tasted}
+            open={open}
+            addTaste={() => edit("taste")}
+          />
         ) : (
           <>
-            {tab < 2 && !!me.Country && (
-              <Segment
-                options={[{ text: "Worldwide" }, { text: me.Country }]}
-                at={region ? 1 : 0}
-                on={(i) => local(i === 1)}
+            {tab === 1 && (
+              <FindByUsername
+                request={request}
+                me={me}
+                busy={busy}
+                open={open}
+                connect={(p) => void choose(p, "connect")}
+                talk={talk}
               />
             )}
-            {tab === 1 && (
-              <View style={{ justifyContent: "center" }}>
-                <Field
-                  bare
-                  label="Search people and interests"
-                  placeholder="Search people and interests"
-                  value={query}
-                  onChangeText={search}
-                  maxLength={80}
-                />
-                {!!query && (
-                  <Pressable
-                    accessibilityRole="button"
-                    accessibilityLabel="Clear search"
-                    onPress={() => search("")}
-                    style={{
-                      position: "absolute",
-                      right: 4,
-                      width: 48,
-                      height: 48,
-                      alignItems: "center",
-                      justifyContent: "center",
-                    }}
-                  >
-                    <X size={20} color={c.muted} />
-                  </Pressable>
-                )}
-              </View>
-            )}
-            {tab === 1 && !query && !!favorites(me, 8).length && (
-              <View style={{ gap: 8 }}>
-                <T size={14} tone="muted">
-                  Who else likes…
-                </T>
-                <Row>
-                  {favorites(me, 8).map((x) => (
-                    <Btn small key={x} on={() => search(x)}>
-                      {x}
-                    </Btn>
-                  ))}
-                </Row>
-              </View>
-            )}
-            {tab === 2 && !!asks.length && (
+            {tab === 1 && !!asks.length && (
               <View style={{ gap: 8 }}>
                 <T size={14} tone="muted" bold>
                   Wants to connect
@@ -910,73 +869,16 @@ function Tabs({
               <ActivityIndicator />
             ) : loading.isError && !loading.data ? (
               <Btn on={() => void loading.refetch()}>Retry loading</Btn>
-            ) : tab === 0 ? (
-              <>
-                {users.length ? (
-                  <Deck
-                    key={users[0].ID}
-                    p={users[0]}
-                    next={users[1]}
-                    busy={busy}
-                    open={() => open(users[0])}
-                    choose={(k) => choose(users[0], k)}
-                  />
-                ) : (
-                  <Empty
-                    Icon={Compass}
-                    title={
-                      region
-                        ? `You’re caught up in ${me.Country}`
-                        : "You’re caught up"
-                    }
-                    detail={
-                      region
-                        ? "There may be more people elsewhere."
-                        : tasted
-                          ? "New people show up here as they join. More picks help us place you."
-                          : "Add what you love, so we can show who shares it."
-                    }
-                    action={
-                      region
-                        ? { text: "Look worldwide", on: () => local(false) }
-                        : tasted
-                          ? { text: "Add more taste", on: () => edit("taste") }
-                          : { text: "Add your taste", on: () => edit("taste") }
-                    }
-                  />
-                )}
-                {undo && (
-                  <Btn disabled={busy} on={() => choose(undo, "undo")}>
-                    Undo pass
-                  </Btn>
-                )}
-              </>
             ) : (
               !rows.length &&
-              (searching ? (
-                <ActivityIndicator color={c.accent} />
-              ) : tab === 1 ? (
+              !(tab === 1 && requests.length) && (
                 <Empty
-                  Icon={Search}
-                  title={
-                    term ? `No one matches “${term}”` : "No people here yet"
-                  }
-                  detail={
-                    term
-                      ? region
-                        ? "Try Worldwide, or another artist, movie or name."
-                        : "Try another artist, movie or name."
-                      : "New people show up here as they join."
-                  }
-                />
-              ) : tab === 2 && requests.length ? null : (
-                <Empty
-                  Icon={tab === 3 ? MessageCircle : Users}
-                  title={tab === 3 ? "No chats yet" : "No people here yet"}
+                  Icon={tab === 2 ? MessageCircle : Users}
+                  title={tab === 2 ? "No chats yet" : "No people here yet"}
                   detail="Connect with someone who shares your taste to start talking."
                   action={{ text: "Find people", on: () => go(0) }}
                 />
-              ))
+              )
             )}
           </>
         )}
@@ -985,8 +887,8 @@ function Tabs({
         tabs={tabs.map((title, i) => ({
           title,
           Icon: icons[i],
-          ...(i === 2 && { count: requests.length, unit: "new" }),
-          ...(i === 3 && { count: talks.reduce((n, t) => n + t.Unread, 0) }),
+          ...(i === 1 && { count: requests.length, unit: "new" }),
+          ...(i === 2 && { count: talks.reduce((n, t) => n + t.Unread, 0) }),
         }))}
         at={tab}
         on={(i) => {

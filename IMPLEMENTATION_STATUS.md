@@ -25,9 +25,11 @@
 - Inbox sorted by newest message with times, unread counts and a tab badge. Chats show day headings, one Sent or Read tick (src/Chat.tsx's `Meta`) and a box that grows. Starting a session takes a deliberate choice.
 - A session invitation or listening-room invite in a chat shows as its own card (src/SessionCard.tsx) — an icon, the room or category, and its one action — instead of the plain text and button it used to be.
 - Profiles open with what both people like. Report and block open a bottom sheet (src/Safety.tsx on the reusable src/Sheet.tsx) with one step at a time: the choice, a report with a reason list and optional details, or a block that lists what happens before it asks. Back steps to the choice, and nothing is sent until the last button. Covered by tests/safety.ui.test.js and the social journey; the layout, keyboard behaviour and safe-area padding have not been looked at on a phone. Blocks can be lifted in Settings. There is no mute or remove friend yet.
-- Explore searches everyone’s names, usernames and shared taste on the gateway. A tab badge counts connection requests, which sit above friends. Profile photos open whole, without pinch zoom.
+- There is no people search. Members meet in Discover, or add someone in Connections by their whole username (src/FindByUsername.tsx). The gateway enforces this too, and the app drops anyone else an older gateway returns. A tab badge counts connection requests, which sit above friends. Profile photos open whole, without pinch zoom.
 
-- Discover cards and requests show shared picks, and a request can be declined from its row. Explore suggests searches from the member’s own taste and clears with one tap, a new chat offers first lines, and a session shows its question before the invitation is sent. Report and block open from a chat too.
+- Discover cards and requests show shared picks, and a request can be declined from its row. A new chat offers first lines, and a session shows its question before the invitation is sent. Report and block open from a chat too.
+- Swipes in Discover count at once and are sent in the background, in order (src/Discover.tsx). A failed one brings the card back. The next card is already drawn behind the front one, the photos after it are downloaded ahead, dragging runs on the UI thread (src/Deck.tsx), and a reload never changes the card in front.
+- Opening Messages loads the history of the three newest chats.
 - A hidden text field keeps the Android back gesture working after typing (src/Rest.tsx).
 
 ## Verified locally

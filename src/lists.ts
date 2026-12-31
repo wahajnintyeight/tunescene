@@ -1,8 +1,4 @@
-import {
-  keepPreviousData,
-  queryOptions,
-  useInfiniteQuery,
-} from "@tanstack/react-query";
+import { queryOptions, useInfiniteQuery } from "@tanstack/react-query";
 import type { Request } from "./auth";
 import { keepPhotos } from "./images";
 import type { Page, Profile, Talk } from "./model";
@@ -29,16 +25,9 @@ export const askingList = (request: Request) =>
       return people;
     },
   });
-export function usePeople(
-  request: Request,
-  path: string,
-  enabled: boolean,
-  // Leaves the last results up while the next search loads.
-  keep = false,
-) {
+export function usePeople(request: Request, path: string, enabled: boolean) {
   return useInfiniteQuery({
     enabled,
-    placeholderData: keep ? keepPreviousData : undefined,
     queryKey: ["people", path],
     initialPageParam: "",
     queryFn: async ({ pageParam, client }) => {
@@ -49,3 +38,24 @@ export function usePeople(
     getNextPageParam: (last) => last.Next || undefined,
   });
 }
+// The one person with this username, if any. Gateways before this change match
+// parts of names and tastes too, so everyone else is left out here as well.
+export const findByUsername = (request: Request, handle: string) =>
+  queryOptions({
+    queryKey: ["people", "/people?country=&q=" + handle],
+    queryFn: async ({ client }) => {
+      let after = "";
+      for (let pages = 0; pages < 5; pages++) {
+        const page = await request<Page>(
+          "/people?country=&q=" + handle + "&after=" + after,
+        );
+        const people = page.People.filter((p) => p.Handle === handle);
+        if (people.length || !page.Next) {
+          keepPhotos(client, people);
+          return people;
+        }
+        after = page.Next;
+      }
+      return [];
+    },
+  });

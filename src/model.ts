@@ -275,3 +275,9 @@ export const cleanWidgets = (list?: Widget[] | null) =>
     .map((w) => ({ ...w, Title: w.Title.trim(), Body: w.Body.trim() }))
     .filter((w) => w.Title || w.Body)
     .slice(0, widgetLimit);
+// People already on screen keep their places when a list reloads in another
+// order. Anyone no longer in it is dropped.
+export function steady<P extends { ID: string }>(shown: string[], people: P[]) {
+  const kept = shown.flatMap((id) => people.find((p) => p.ID === id) ?? []);
+  return [...kept, ...people.filter((p) => !shown.includes(p.ID))];
+}

@@ -591,7 +591,7 @@ test("a request says what is shared and can be declined", () => {
     Tags: {},
   };
   const quick = { text: "Accept", on: accept };
-  show(h(PersonRow, { p, tab: 2, quick, decline, on() {} }));
+  show(h(PersonRow, { p, at: "connections", quick, decline, on() {} }));
   screen.getByText("You both like Mitski and Arrival");
   fireEvent.press(screen.getByLabelText("Decline Zoya"));
   expect(decline).toHaveBeenCalledTimes(1);

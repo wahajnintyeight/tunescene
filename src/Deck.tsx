@@ -1,140 +1,247 @@
-import React, { useRef } from "react";
-import { Pressable, View, useWindowDimensions } from "react-native";
-import { PanGestureHandler, State } from "react-native-gesture-handler";
+import React, {
+  memo,
+  useCallback,
+  useEffect,
+  useImperativeHandle,
+  useRef,
+  useState,
+} from "react";
+import { Image, Pressable, View, useWindowDimensions } from "react-native";
+import { GestureDetector, usePanGesture } from "react-native-gesture-handler";
 import Animated, {
-  useSharedValue,
-  useAnimatedStyle,
-  withSpring,
-  useReducedMotion,
-  withTiming,
   runOnJS,
-  interpolate,
+  useAnimatedStyle,
+  useReducedMotion,
+  useSharedValue,
+  withSpring,
+  withTiming,
 } from "react-native-reanimated";
-import { arrive, ease, settle } from "./motion";
 import * as Haptics from "expo-haptics";
+import { ease, settle } from "./motion";
 import { Cover, place } from "./People";
 import { usePhoto } from "./images";
-import { Row, Btn, useColors } from "./ui";
+import { Btn, Row } from "./ui";
 import type { Profile } from "./model";
-export function Deck({
+
+export type Swipe = "connect" | "pass";
+type Fling = { fling: (kind: Swipe) => void };
+
+// Downloads a photo that is still a few cards away.
+function Ready({ id }: { id?: string }) {
+  const link = usePhoto(id);
+  useEffect(() => {
+    if (link?.startsWith("http")) void Image.prefetch(link).catch(() => {});
+  }, [link]);
+  return null;
+}
+// One card, from waiting at the back until it has flown off. It keeps its place
+// in the tree throughout, so coming to the front draws nothing again. Dragging
+// runs on the UI thread and stays smooth while the app is busy.
+const SwipeCard = memo(function SwipeCard({
   p,
+  at,
   open,
-  choose,
-  busy,
-  next,
+  swiped,
+  cleared,
+  ref,
 }: {
   p: Profile;
-  open: () => void;
-  choose: (kind: string) => Promise<void>;
-  busy: boolean;
-  next?: Profile;
+  at: "behind" | "front" | "gone";
+  open: (p: Profile) => void;
+  swiped: (p: Profile, kind: Swipe) => void;
+  cleared: (id: string) => void;
+  ref?: React.Ref<Fling>;
 }) {
-  // Have the following card's photo ready before this one is dismissed.
-  usePhoto(next?.Photos?.[0]);
-  const x = useSharedValue(0),
-    reduce = useReducedMotion(),
-    c = useColors();
   const { width } = useWindowDimensions();
-  const moving = useRef(false);
+  const reduce = useReducedMotion();
+  const front = at === "front";
+  const x = useSharedValue(0),
+    // 1 while waiting behind, 0 once in front.
+    depth = useSharedValue(at === "behind" ? 1 : 0);
+  useEffect(() => {
+    const to = at === "behind" ? 1 : 0;
+    depth.value = reduce ? to : withTiming(to, { duration: 180, easing: ease });
+    // An undone pass brings the card back, even halfway out.
+    if (at !== "gone") x.value = reduce ? 0 : withSpring(0, settle);
+  }, [at]);
   const style = useAnimatedStyle(() => ({
     transform: [
       { translateX: x.value },
+      { translateY: depth.value * 10 },
       { rotate: (reduce ? 0 : x.value / 24) + "deg" },
+      { scale: 1 - depth.value * 0.06 },
     ],
   }));
-  // The card behind rises as the front one leaves.
-  const behind = useAnimatedStyle(() => {
-    const gone = Math.min(1, Math.abs(x.value) / (width * 0.6));
-    return {
-      transform: [
-        { translateY: interpolate(gone, [0, 1], [0, -8]) },
-        { scaleX: interpolate(gone, [0, 1], [1, 1.05]) },
-      ],
-    };
-  });
-  async function submit(kind: string) {
-    try {
-      await choose(kind);
-    } finally {
-      x.value = reduce ? 0 : withSpring(0, settle);
-      moving.current = false;
-    }
-  }
-  function act(kind: string) {
-    if (busy || moving.current) return;
-    moving.current = true;
+  function leave(kind: Swipe) {
     void Haptics.selectionAsync().catch(() => {});
-    if (reduce) {
-      void submit(kind);
-      return;
-    }
-    x.value = withTiming(
-      kind === "connect" ? width * 1.5 : -width * 1.5,
-      { duration: 280, easing: ease },
-      (finished) => {
-        if (finished) runOnJS(submit)(kind);
-      },
-    );
+    swiped(p, kind);
+    if (reduce) cleared(p.ID);
   }
+  useImperativeHandle(ref, () => ({
+    fling(kind) {
+      if (!reduce)
+        x.value = withTiming(
+          (kind === "connect" ? 1.5 : -1.5) * width,
+          { duration: 260, easing: ease },
+          (done) => {
+            "worklet";
+            if (done) runOnJS(cleared)(p.ID);
+          },
+        );
+      leave(kind);
+    },
+  }));
+  const pan = usePanGesture({
+    enabled: front,
+    activeOffsetX: [-14, 14],
+    failOffsetY: [-15, 15],
+    onUpdate: (e) => {
+      "worklet";
+      x.value = e.translationX;
+    },
+    onDeactivate: (e) => {
+      "worklet";
+      const flicked =
+        Math.abs(e.velocityX) > 700 &&
+        Math.abs(e.translationX) > 30 &&
+        e.velocityX > 0 === e.translationX > 0;
+      if (e.canceled || (Math.abs(e.translationX) < 110 && !flicked)) {
+        x.value = reduce ? 0 : withSpring(0, settle);
+        return;
+      }
+      const right = e.translationX > 0;
+      if (!reduce)
+        x.value = withTiming(
+          (right ? 1.5 : -1.5) * width,
+          // A quick flick leaves quicker.
+          { duration: flicked ? 180 : 240, easing: ease },
+          (done) => {
+            "worklet";
+            if (done) runOnJS(cleared)(p.ID);
+          },
+        );
+      runOnJS(leave)(right ? "connect" : "pass");
+    },
+  });
+  return (
+    <GestureDetector gesture={pan}>
+      <Animated.View
+        pointerEvents={front ? "auto" : "none"}
+        accessibilityElementsHidden={!front}
+        importantForAccessibility={front ? "auto" : "no-hide-descendants"}
+        style={[
+          {
+            position: "absolute",
+            top: 0,
+            left: 0,
+            right: 0,
+            bottom: 0,
+            transformOrigin: "bottom",
+          },
+          style,
+        ]}
+      >
+        <Pressable
+          accessibilityRole="button"
+          accessibilityLabel={[
+            "Open profile for " + p.Name,
+            place(p),
+            p.Shared?.length &&
+              "You both like " + p.Shared.slice(0, 3).join(", "),
+            p.Score && p.Score + "% taste overlap",
+          ]
+            .filter(Boolean)
+            .join(", ")}
+          onPress={() => open(p)}
+          style={{ flex: 1 }}
+        >
+          <Cover p={p} />
+        </Pressable>
+      </Animated.View>
+    </GestureDetector>
+  );
+});
+// The first person is in front, the second is drawn behind them, and the photos
+// of the next two are on their way.
+export function Deck({
+  people,
+  open,
+  swipe,
+  undo,
+}: {
+  people: Profile[];
+  open: (p: Profile) => void;
+  swipe: (p: Profile, kind: Swipe) => void;
+  // Missing when there is nothing to undo.
+  undo?: () => void;
+}) {
+  const [leaving, leave] = useState<Profile[]>([]);
+  const front = useRef<Fling>(null),
+    last = useRef(0);
+  const [p, next] = people;
+  const latest = useRef({ open, swipe });
+  latest.current = { open, swipe };
+  const show = useCallback((who: Profile) => latest.current.open(who), []);
+  const swiped = useCallback((who: Profile, kind: Swipe) => {
+    leave((all) => [...all.filter((x) => x.ID !== who.ID), who]);
+    latest.current.swipe(who, kind);
+  }, []);
+  const cleared = useCallback(
+    (id: string) => leave((all) => all.filter((x) => x.ID !== id)),
+    [],
+  );
+  function press(kind: Swipe) {
+    // A double tap must not also decide about the next person.
+    if (Date.now() - last.current < 300) return;
+    last.current = Date.now();
+    front.current?.fling(kind);
+  }
+  const waiting = [next, p].filter((x) => !!x);
+  // One brought back mid-flight is no longer leaving.
+  useEffect(() => {
+    leave((all) =>
+      all.some((x) => x === p || x === next)
+        ? all.filter((x) => x !== p && x !== next)
+        : all,
+    );
+  }, [p, next]);
+  // Drawn back to front, with those flying off on top.
+  const cards = [
+    ...waiting,
+    ...leaving.filter((x) => !waiting.some((w) => w.ID === x.ID)),
+  ];
   return (
     <>
       <View style={{ flex: 1, minHeight: 300, marginBottom: 8 }}>
-        <Animated.View
-          style={[
-            {
-              position: "absolute",
-              left: 14,
-              right: 14,
-              bottom: -8,
-              height: 80,
-              borderRadius: 28,
-              backgroundColor: c.soft,
-            },
-            behind,
-          ]}
-        />
-        <PanGestureHandler
-          enabled={!busy}
-          activeOffsetX={[-18, 18]}
-          failOffsetY={[-15, 15]}
-          onGestureEvent={(e) => {
-            x.value = e.nativeEvent.translationX * 0.8;
-          }}
-          onHandlerStateChange={({ nativeEvent: e }) => {
-            if (e.state === State.END && Math.abs(e.translationX) > 100) {
-              act(e.translationX > 0 ? "connect" : "pass");
-            } else if (e.state !== State.ACTIVE && !moving.current)
-              x.value = reduce ? 0 : withSpring(0, settle);
-          }}
-        >
-          <Animated.View entering={arrive.fade} style={[{ flex: 1 }, style]}>
-            <Pressable
-              accessibilityRole="button"
-              accessibilityLabel={[
-                "Open profile for " + p.Name,
-                place(p),
-                p.Shared?.length &&
-                  "You both like " + p.Shared.slice(0, 3).join(", "),
-                p.Score && p.Score + "% taste overlap",
-              ]
-                .filter(Boolean)
-                .join(", ")}
-              onPress={open}
-              style={{ flex: 1 }}
-            >
-              <Cover p={p} />
-            </Pressable>
-          </Animated.View>
-        </PanGestureHandler>
+        {cards.map((x) => (
+          <SwipeCard
+            key={x.ID}
+            ref={x === p ? front : undefined}
+            p={x}
+            at={x === p ? "front" : x === next ? "behind" : "gone"}
+            open={show}
+            swiped={swiped}
+            cleared={cleared}
+          />
+        ))}
+        {people.slice(2, 4).map((x) => (
+          <Ready key={x.ID} id={x.Photos?.[0]} />
+        ))}
       </View>
-      <Row>
-        <Btn grow disabled={busy} on={() => act("pass")}>
-          ← Pass
-        </Btn>
-        <Btn grow primary disabled={busy} on={() => act("connect")}>
-          {p.Relation === "incoming" ? "Accept" : "Connect"} →
-        </Btn>
-      </Row>
+      {!!p && (
+        <Row>
+          {/* Always there, so that the cards never change size mid-swipe. */}
+          <Btn label="Undo pass" disabled={!undo} on={() => undo?.()}>
+            Undo
+          </Btn>
+          <Btn grow on={() => press("pass")}>
+            ← Pass
+          </Btn>
+          <Btn grow primary on={() => press("connect")}>
+            {p.Relation === "incoming" ? "Accept" : "Connect"} →
+          </Btn>
+        </Row>
+      )}
     </>
   );
 }

@@ -1,4 +1,4 @@
-import React from "react";
+import React, { memo } from "react";
 import { View, useWindowDimensions } from "react-native";
 import { Text } from "./text";
 import { Press } from "./motion";
@@ -67,7 +67,7 @@ export const place = (p: Profile) =>
   [p.City, p.Country].filter(Boolean).join(", ");
 // First look in Discover: a face, and what there is to talk about. The rest
 // waits until the member opens the profile.
-export function Cover({ p }: { p: Profile }) {
+export const Cover = memo(function Cover({ p }: { p: Profile }) {
   const shared = p.Shared ?? [];
   const picks = shared.length ? shared.slice(0, 3) : favorites(p, 3);
   return (
@@ -197,7 +197,7 @@ export function Cover({ p }: { p: Profile }) {
       </View>
     </LinearGradient>
   );
-}
+});
 export const eventTitle: Record<string, string> = {
   message: "Message",
   invite: "Session invitation",
@@ -210,7 +210,7 @@ export const eventTitle: Record<string, string> = {
 };
 export function PersonRow({
   p,
-  tab,
+  at,
   talk,
   unsent,
   quick,
@@ -219,7 +219,8 @@ export function PersonRow({
   onPressIn,
 }: {
   p: Profile;
-  tab: number;
+  // The list it is in.
+  at: "search" | "connections" | "chats";
   talk?: Talk;
   // The newest message still on its way, or that failed.
   unsent?: Pending;
@@ -243,7 +244,7 @@ export function PersonRow({
     unread = talk?.Unread ?? 0;
   const day = last && dayName(last.Created);
   const detail =
-    tab === 3
+    at === "chats"
       ? unsent
         ? (unsent.state === "failed" ? "Not sent: " : "You: ") +
           (unsent.Body ||
@@ -256,7 +257,7 @@ export function PersonRow({
               ? messageText(last)
               : eventTitle[last.Kind] + (last.Body ? " · " + last.Body : ""))
           : "Start chatting"
-      : tab === 2
+      : at === "connections"
         ? p.Relation === "incoming"
           ? p.Shared?.length
             ? "You both like " + p.Shared.slice(0, 2).join(" and ")
@@ -283,10 +284,11 @@ export function PersonRow({
         accessibilityLabel={
           p.Name +
           " · " +
-          (tab === 1
+          (at === "search"
             ? "@" + p.Handle
-            : (tab === 2 && p.Relation === "incoming" ? status + " · " : "") +
-              detail) +
+            : (at === "connections" && p.Relation === "incoming"
+                ? status + " · "
+                : "") + detail) +
           (unread ? ` · ${unread} unread` : "")
         }
         onPress={on}
@@ -307,7 +309,7 @@ export function PersonRow({
             style={{ fontSize: 18, color: c.ink, fontWeight: "600" }}
           >
             {p.Name}
-            {tab === 1 && (
+            {at === "search" && (
               <Text style={{ color: c.muted, fontWeight: "400", fontSize: 14 }}>
                 {" "}
                 @{p.Handle}
@@ -315,7 +317,7 @@ export function PersonRow({
             )}
           </Text>
           <Text
-            numberOfLines={tab === 3 ? 1 : 2}
+            numberOfLines={at === "chats" ? 1 : 2}
             style={{
               fontSize: 15,
               lineHeight: 21,
@@ -333,7 +335,7 @@ export function PersonRow({
             {detail || "View profile"}
           </Text>
         </View>
-        {tab === 1 && !!p.Score && (
+        {at === "search" && !!p.Score && (
           <T tone="mint" size={14} bold>
             {p.Score}%
           </T>

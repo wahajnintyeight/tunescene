@@ -16,6 +16,7 @@ import {
   favorites,
   openers,
   messageText,
+  steady,
 } from "../src/model.ts";
 test("attachment previews prefer captions and hide deleted content", () => {
   const photo = { ID: "1", Name: "image.jpg", Type: "image/jpeg", Size: 10 };
@@ -178,4 +179,12 @@ test("first lines come from shared taste, then the other person's own", () => {
   assert.match(openers({ ...p, Shared: null })[0], /IU/);
   assert.equal(openers({ Prompt: "", Tags: {} }).length, 1);
   assert.deepEqual(favorites(p, 5), ["IU", "K-pop"]);
+});
+test("a reload keeps the cards on screen in place", () => {
+  const ids = (list) => list.map((p) => p.ID).join("");
+  const people = [..."xbya"].map((ID) => ({ ID }));
+  assert.equal(ids(steady(["a", "b"], people)), "abxy");
+  // Someone who left the list is gone from the screen too.
+  assert.equal(ids(steady(["q", "b"], people)), "bxya");
+  assert.equal(ids(steady([], people)), "xbya");
 });

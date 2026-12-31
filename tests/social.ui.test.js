@@ -200,10 +200,15 @@ test("adult onboarding, pass, undo, incoming request, live session, report, bloc
   await shown("Worldwide");
   await tap("Spain");
   await shown("Tala");
-  await tab("Explore");
-  fill("Search people and interests", "missing term");
-  await shown("No one matches “missing term”");
-  fill("Search people and interests", "west");
+  // People are only found by their whole username, never by taste or part of it.
+  await tab("Connections");
+  for (const part of ["west", "qa0"]) {
+    fill("Add by username", part);
+    await tap("Find");
+    await shown(`No one has the username @${part}.`);
+  }
+  fill("Add by username", "@qa01");
+  await tap("Find");
   await screen.findByLabelText(/Tala · @qa01/);
   await tab("Discover");
   await shown("Tala");
@@ -228,9 +233,9 @@ test("adult onboarding, pass, undo, incoming request, live session, report, bloc
   fireEvent.press(await screen.findByLabelText(/Tala · Wants to connect/));
   await tap("Accept");
   await screen.findByLabelText(/Tala · Friends/);
-  // Searching finds friends too.
-  await tab("Explore");
-  fill("Search people and interests", "tala");
+  // A username finds friends too.
+  fill("Add by username", "qa01");
+  await tap("Find");
   await screen.findByLabelText(/Tala · @qa01/);
   await shown(/^Friends · Spain/);
   await tab("Messages");

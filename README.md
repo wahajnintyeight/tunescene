@@ -22,7 +22,7 @@ Tunescene is an Android and iOS app for meeting people through shared taste in m
 - **Sign-in:** email and password, Google, or Apple on iOS.
 - **Profiles:** up to six photos with captions, an in-app camera and cropper, and up to four cards for a song, film, show, playlist, quote or question.
 - **Music and film taste:** search Apple's catalog and add picks to your profile. You can also connect Spotify to show your top artists and songs ([limits](PROVIDERS.md)).
-- **Discovery:** swipe through people ranked by the interests you share, or search everyone by name and taste.
+- **Discovery:** swipe through people ranked by the interests you share, or add someone by their exact username.
 - **Listening rooms:** up to ten friends hear the same song in YouTube's player, with a shared queue of songs and albums. The host controls playback, and anyone can pin a remark to a second of a song.
 - **Chat and sessions:** message mutual connections, send a photo or PDF, reply and react. Sessions swap music or movie picks, including a blind swap where both picks are revealed together.
 - **Notifications:** messages and connection requests reach you on Android when the app is closed, and as a floating banner while it's open.
