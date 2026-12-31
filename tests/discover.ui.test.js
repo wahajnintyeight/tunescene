@@ -82,7 +82,8 @@ async function press(text) {
   await act(async () => fireEvent.press(screen.getByLabelText(text)));
 }
 
-const find = () => act(async () => fireEvent.press(screen.getByText("Find")));
+const find = () =>
+  act(async () => fireEvent.press(screen.getByLabelText("Find")));
 
 test("swipes do not wait for the network, and are sent in order", async () => {
   show(h(Page));

@@ -12,6 +12,8 @@ import {
   Play,
   SkipBack,
   SkipForward,
+  Plus,
+  UserPlus,
 } from "lucide-react-native";
 import Animated from "react-native-reanimated";
 import type { Request } from "../auth";
@@ -239,6 +241,7 @@ export function RoomScreen({
                       <Btn
                         small
                         primary
+                        Icon={UserPlus}
                         label={"Invite " + p.Name}
                         on={() => {
                           ask((all) => [...all, p.ID]);
@@ -390,7 +393,7 @@ export function RoomScreen({
                     </T>
                   </View>
                   {hosting && room.Members.length < most && (
-                    <Btn small on={() => turn("invite")}>
+                    <Btn small Icon={UserPlus} on={() => turn("invite")}>
                       Invite
                     </Btn>
                   )}
@@ -419,7 +422,7 @@ export function RoomScreen({
                       (room.Queue.length ? ` · ${room.Queue.length}` : "")}
                   </T>
                   {hosting && (
-                    <Btn small primary on={() => turn("add")}>
+                    <Btn small primary Icon={Plus} on={() => turn("add")}>
                       Add music
                     </Btn>
                   )}

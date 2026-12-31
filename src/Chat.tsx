@@ -19,7 +19,19 @@ import {
   KeyboardAvoidingView,
   Pressable,
 } from "react-native";
-import { MoreHorizontal, Paperclip, X } from "lucide-react-native";
+import {
+  MoreHorizontal,
+  Paperclip,
+  X,
+  Camera,
+  FileText,
+  Headphones,
+  Heart,
+  Images,
+  Lock,
+  MessageCircle,
+  SendHorizontal,
+} from "lucide-react-native";
 import { emojis } from "./emoji";
 import { ReactionPop, ReactionSheet } from "./ReactionPicker";
 import { BlindSwap, SessionInvite } from "./SessionInvite";
@@ -72,7 +84,8 @@ import {
 } from "./ui";
 import { browse, systemCamera, pickPDF } from "./media";
 import { prepareImage, checkFile, type LocalFile } from "./attach";
-const kinds = ["Music", "Movies", "Mixed"];
+import { Sheet } from "./Sheet";
+import { LinkPreview } from "./LinkPreview";
 export type Send = (
   p: Profile,
   k: string,
@@ -103,7 +116,6 @@ export function Chat({
 }) {
   const [body, write] = useState(outbox.drafts[peer.ID] ?? ""),
     [inviting, invite] = useState(false),
-    [kind, about] = useState(2),
     [room, pick] = useState(""),
     [busy, wait] = useState(false),
     [secret, hide] = useState(false);
@@ -401,6 +413,7 @@ export function Chat({
               ? undefined
               : {
                   text: "Session",
+                  Icon: Headphones,
                   label: "Start a session",
                   disabled: busy,
                   on: () => invite(true),
@@ -420,30 +433,58 @@ export function Chat({
           />
         )}
         {attachMenu && (
-          <Dialog onClose={() => setAttachMenu(false)}>
-            <T size={20}>Attach</T>
-            <Row>
-              <Btn on={() => void selectFile("library")}>Photo library</Btn>
-              <Btn on={() => void selectFile("camera")}>Camera</Btn>
-              <Btn on={() => void selectFile("pdf")}>PDF</Btn>
-            </Row>
-          </Dialog>
+          <Sheet onClose={() => setAttachMenu(false)}>
+            <View
+              style={{
+                flexDirection: "row",
+                alignItems: "center",
+                justifyContent: "space-between",
+              }}
+            >
+              <T size={20}>Attach</T>
+              <IconBtn
+                Icon={X}
+                label="Close attachments"
+                on={() => setAttachMenu(false)}
+              />
+            </View>
+            <View
+              style={{ flexDirection: "row", justifyContent: "space-around" }}
+            >
+              {(
+                [
+                  [Images, "Photo library", "library"],
+                  [Camera, "Camera", "camera"],
+                  [FileText, "PDF", "pdf"],
+                ] as const
+              ).map(([Icon, label, kind]) => (
+                <Pressable
+                  key={kind}
+                  accessibilityRole="button"
+                  accessibilityLabel={label}
+                  onPress={() => void selectFile(kind)}
+                  style={{
+                    width: 64,
+                    height: 64,
+                    borderRadius: 22,
+                    backgroundColor: c.soft,
+                    alignItems: "center",
+                    justifyContent: "center",
+                  }}
+                >
+                  <Icon size={26} color={c.accent} />
+                </Pressable>
+              ))}
+            </View>
+          </Sheet>
         )}
         {inviting && (
           <SessionInvite
             name={peer.Name}
-            kinds={kinds}
-            at={kind}
-            on={about}
-            busy={busy}
             close={() => invite(false)}
             listen={() => {
               invite(false);
               rooms.start(peer);
-            }}
-            swap={() => {
-              invite(false);
-              void post("invite", kinds[kind]);
             }}
           />
         )}
@@ -459,13 +500,19 @@ export function Chat({
                   <T tone="accent">Your question</T>
                   <T>{questions[category ?? ""] ?? questions.Mixed}</T>
                   <Row>
-                    <Btn on={() => post("react", "♥", room)} disabled={busy}>
-                      ♥ React
+                    <Btn
+                      Icon={Heart}
+                      on={() => post("react", "♥", room)}
+                      disabled={busy}
+                    >
+                      React
                     </Btn>
                     <Btn on={() => post("finish", "", room)} disabled={busy}>
                       Finish
                     </Btn>
-                    <Btn on={() => pick("")}>Chat</Btn>
+                    <Btn Icon={MessageCircle} on={() => pick("")}>
+                      Chat
+                    </Btn>
                   </Row>
                   <BlindSwap
                     swap={swap}
@@ -637,6 +684,7 @@ export function Chat({
                   <LocalAttachment file={attachment} compact />
                   <Btn
                     small
+                    Icon={X}
                     label="Remove attachment"
                     on={() => setAttachment(undefined)}
                   >
@@ -647,6 +695,7 @@ export function Chat({
               {!active && attaching && (
                 <T tone="muted">Preparing attachment…</T>
               )}
+              {!active && <LinkPreview body={body} />}
               {over && (
                 <T size={13} tone="rose">
                   That’s too long to send. Shorten it a little.
@@ -712,6 +761,7 @@ export function Chat({
                 />
                 <Btn
                   primary
+                  Icon={active && secret ? Lock : SendHorizontal}
                   disabled={
                     (!text && (active || !attachment)) ||
                     over ||

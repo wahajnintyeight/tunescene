@@ -166,7 +166,7 @@ test("a message shows at once, survives leaving, and can be sent again", async (
   await act(async () => mockTap(about({ kind: "message", peer: "tala" })));
   await screen.findByLabelText("View Tala’s profile");
   fireEvent.changeText(await screen.findByLabelText("Message"), "  Hi there ");
-  await act(async () => void fireEvent.press(screen.getByText("Send")));
+  await act(async () => void fireEvent.press(screen.getByLabelText("Send")));
   screen.getByText("Hi there");
   screen.getByLabelText(/, Sending$/);
   expect(screen.getByLabelText("Message").props.value).toBe("");

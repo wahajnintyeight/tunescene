@@ -1,5 +1,6 @@
 import React, { useState } from "react";
 import { ActivityIndicator, View } from "react-native";
+import { Check, MessageCircle, Search, UserPlus } from "lucide-react-native";
 import { useQuery } from "@tanstack/react-query";
 import type { Request } from "./auth";
 import { findByUsername } from "./lists";
@@ -63,7 +64,7 @@ export function FindByUsername({
             maxLength={25}
           />
         </View>
-        <Btn disabled={!text.trim()} on={find}>
+        <Btn Icon={Search} disabled={!text.trim()} on={find}>
           Find
         </Btn>
       </View>
@@ -87,11 +88,12 @@ export function FindByUsername({
           at="search"
           quick={
             p.Relation === "friends"
-              ? { text: "Message", on: () => talk(p) }
+              ? { text: "Message", Icon: MessageCircle, on: () => talk(p) }
               : p.Relation === "sent"
                 ? undefined
                 : {
                     text: p.Relation === "incoming" ? "Accept" : "Connect",
+                    Icon: p.Relation === "incoming" ? Check : UserPlus,
                     disabled: busy,
                     on: () => connect(p),
                   }

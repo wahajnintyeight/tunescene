@@ -1,3 +1,4 @@
+import { fixedColors } from "./theme";
 import React, { useState } from "react";
 import { View } from "react-native";
 import { Text } from "./text";
@@ -10,6 +11,10 @@ import {
   Quote,
   Ticket,
   Tv,
+  ArrowDown,
+  ArrowUp,
+  Lightbulb,
+  Trash2,
 } from "lucide-react-native";
 import {
   cleanWidgets,
@@ -37,7 +42,7 @@ const styles = {
     name: "Song",
     tag: "On repeat",
     Icon: Disc3,
-    colors: ["#5B3FA0", "#2A1F55"],
+    colors: [fixedColors.hex5B3FA0, fixedColors.hex2A1F55],
     title: "Song and artist",
     body: "Why it’s on repeat",
   },
@@ -45,7 +50,7 @@ const styles = {
     name: "Film",
     tag: "Now showing",
     Icon: Ticket,
-    colors: ["#8A2F4B", "#3B1B3F"],
+    colors: [fixedColors.hex8A2F4B, fixedColors.hex3B1B3F],
     title: "Film title",
     body: "Your one-line review",
   },
@@ -53,7 +58,7 @@ const styles = {
     name: "Show",
     tag: "One more episode",
     Icon: Tv,
-    colors: ["#1D5A73", "#1B264B"],
+    colors: [fixedColors.hex1D5A73, fixedColors.hex1B264B],
     title: "Show title",
     body: "The episode or character you love",
   },
@@ -61,7 +66,7 @@ const styles = {
     name: "Playlist",
     tag: "The mix",
     Icon: ListMusic,
-    colors: ["#14665E", "#17304A"],
+    colors: [fixedColors.hex14665E, fixedColors.hex17304A],
     title: "Playlist name",
     body: "Tracks, one per line",
   },
@@ -69,7 +74,7 @@ const styles = {
     name: "Quote",
     tag: "Words to keep",
     Icon: Quote,
-    colors: ["#6B4A1F", "#3A2438"],
+    colors: [fixedColors.hex6B4A1F, fixedColors.hex3A2438],
     title: "Who said it",
     body: "The quote",
   },
@@ -77,7 +82,7 @@ const styles = {
     name: "Question",
     tag: "Let’s talk",
     Icon: MessagesSquare,
-    colors: ["#424990", "#233456"],
+    colors: [fixedColors.hex424990, fixedColors.hex233456],
     title: "Your question",
     body: "Your own answer",
   },
@@ -95,8 +100,8 @@ const known = (list?: Widget[] | null) =>
 
 function WidgetCard({ w }: { w: Widget }) {
   const s = styles[w.Kind];
-  const light = { color: "#FFFFFF" },
-    soft = { color: "#E9E6F8" };
+  const light = { color: fixedColors.hexFFFFFF },
+    soft = { color: fixedColors.hexE9E6F8 };
   const heading = !!w.Title && (
     <Text style={[light, { fontSize: 21, lineHeight: 27, fontWeight: "700" }]}>
       {w.Title}
@@ -125,12 +130,12 @@ function WidgetCard({ w }: { w: Widget }) {
               height: size,
               borderRadius: size / 2,
               borderWidth: 1.5,
-              borderColor: "#FFFFFF2E",
+              borderColor: fixedColors.hexFFFFFF2E,
             }}
           />
         ))}
       <View style={{ flexDirection: "row", alignItems: "center", gap: 8 }}>
-        <s.Icon size={18} color="#FFFFFF" />
+        <s.Icon size={18} color={fixedColors.hexFFFFFF} />
         <Text style={[light, { fontSize: 13, fontWeight: "600" }]}>
           {s.tag}
         </Text>
@@ -176,7 +181,7 @@ function WidgetCard({ w }: { w: Widget }) {
               style={{
                 borderTopWidth: 1.5,
                 borderStyle: "dashed",
-                borderColor: "#FFFFFF59",
+                borderColor: fixedColors.hexFFFFFF59,
                 paddingTop: 10,
               }}
             >
@@ -240,6 +245,7 @@ export function WidgetFields({
             />
             {w.Kind === "prompt" && (
               <Btn
+                Icon={Lightbulb}
                 on={() =>
                   edit(i, {
                     Title: ideas[(ideas.indexOf(w.Title) + 1) % ideas.length],
@@ -259,12 +265,20 @@ export function WidgetFields({
             {!!(w.Title || w.Body) && <WidgetCard w={w} />}
             <Row>
               {i > 0 && (
-                <Btn on={() => set(shift(widgets, i, i - 1))}>Move up</Btn>
+                <Btn Icon={ArrowUp} on={() => set(shift(widgets, i, i - 1))}>
+                  Move up
+                </Btn>
               )}
               {i < widgets.length - 1 && (
-                <Btn on={() => set(shift(widgets, i, i + 1))}>Move down</Btn>
+                <Btn Icon={ArrowDown} on={() => set(shift(widgets, i, i + 1))}>
+                  Move down
+                </Btn>
               )}
-              <Btn danger on={() => set(widgets.filter((_, at) => at !== i))}>
+              <Btn
+                danger
+                Icon={Trash2}
+                on={() => set(widgets.filter((_, at) => at !== i))}
+              >
                 Remove widget
               </Btn>
             </Row>
@@ -292,8 +306,10 @@ export function WidgetFields({
                     gap: 8,
                   }}
                 >
-                  <Icon size={24} color="#FFFFFF" />
-                  <Text style={{ color: "#FFFFFF", fontSize: 14 }}>{name}</Text>
+                  <Icon size={24} color={fixedColors.hexFFFFFF} />
+                  <Text style={{ color: fixedColors.hexFFFFFF, fontSize: 14 }}>
+                    {name}
+                  </Text>
                 </LinearGradient>
               </Press>
             );

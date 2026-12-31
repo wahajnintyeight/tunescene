@@ -1,3 +1,4 @@
+import { fixedColors } from "../theme";
 import React, { useEffect, useRef, useState } from "react";
 import { AppState, Linking, useWindowDimensions, View } from "react-native";
 import { WebView } from "react-native-webview";
@@ -205,7 +206,7 @@ export function Player({
       style={
         // 200 is the smallest YouTube allows.
         small
-          ? { width: 200, height: 200, backgroundColor: "#000" }
+          ? { width: 200, height: 200, backgroundColor: fixedColors.hex000 }
           : {
               width: "100%",
               // On its side the phone still needs room for the controls.
@@ -214,7 +215,7 @@ export function Player({
                 Math.min((window.width * 9) / 16, window.height * 0.45),
               ),
               minWidth: 200,
-              backgroundColor: "#000",
+              backgroundColor: fixedColors.hex000,
             }
       }
     >
@@ -241,7 +242,7 @@ export function Player({
         // Phones short of memory may stop the page. Start again where the room is.
         onRenderProcessGone={reload}
         onContentProcessDidTerminate={reload}
-        style={{ flex: 1, backgroundColor: "#000" }}
+        style={{ flex: 1, backgroundColor: fixedColors.hex000 }}
       />
     </View>
   );

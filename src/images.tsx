@@ -1,3 +1,4 @@
+import { fixedColors } from "./theme";
 import React, { createContext, useContext, useState } from "react";
 import {
   Image,
@@ -153,7 +154,7 @@ function Viewer({
     >
       <View
         accessibilityViewIsModal
-        style={{ flex: 1, backgroundColor: "#000000" }}
+        style={{ flex: 1, backgroundColor: fixedColors.hex000000 }}
       >
         <ScrollView
           horizontal
@@ -195,10 +196,10 @@ function Viewer({
             borderRadius: 24,
             alignItems: "center",
             justifyContent: "center",
-            backgroundColor: "#0B0D12B3",
+            backgroundColor: fixedColors.hex0B0D12B3,
           }}
         >
-          <X size={22} color="#FFFFFF" />
+          <X size={22} color={fixedColors.hexFFFFFF} />
         </Pressable>
         {items.length > 1 && (
           <Text
@@ -206,7 +207,7 @@ function Viewer({
               position: "absolute",
               top: inset.top + 22,
               right: 20,
-              color: "#FFFFFF",
+              color: fixedColors.hexFFFFFF,
               fontSize: 15,
               fontWeight: "600",
             }}
@@ -224,10 +225,16 @@ function Viewer({
               bottom: 0,
               padding: 20,
               paddingBottom: inset.bottom + 24,
-              backgroundColor: "#0B0D12B3",
+              backgroundColor: fixedColors.hex0B0D12B3,
             }}
           >
-            <Text style={{ color: "#FFFFFF", fontSize: 16, lineHeight: 23 }}>
+            <Text
+              style={{
+                color: fixedColors.hexFFFFFF,
+                fontSize: 16,
+                lineHeight: 23,
+              }}
+            >
               {caption}
             </Text>
           </View>
@@ -290,10 +297,16 @@ export function Gallery({ items, name }: { items: Picture[]; name: string }) {
             borderRadius: 14,
             paddingHorizontal: 12,
             paddingVertical: 8,
-            backgroundColor: "#0B0D12B3",
+            backgroundColor: fixedColors.hex0B0D12B3,
           }}
         >
-          <Text style={{ color: "#FFFFFF", fontSize: 14, lineHeight: 19 }}>
+          <Text
+            style={{
+              color: fixedColors.hexFFFFFF,
+              fontSize: 14,
+              lineHeight: 19,
+            }}
+          >
             {items[current].caption}
           </Text>
         </View>
@@ -308,10 +321,16 @@ export function Gallery({ items, name }: { items: Picture[]; name: string }) {
             borderRadius: 12,
             paddingHorizontal: 10,
             paddingVertical: 4,
-            backgroundColor: "#0B0D12B3",
+            backgroundColor: fixedColors.hex0B0D12B3,
           }}
         >
-          <Text style={{ color: "#FFFFFF", fontSize: 13, fontWeight: "600" }}>
+          <Text
+            style={{
+              color: fixedColors.hexFFFFFF,
+              fontSize: 13,
+              fontWeight: "600",
+            }}
+          >
             {current + 1} / {items.length}
           </Text>
         </View>

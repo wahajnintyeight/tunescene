@@ -40,6 +40,13 @@ Message actions may include ReplyTo (the sequence of an earlier message). Histor
 
 Chat attachments: members can send one photo or PDF with an optional caption and reply. Photos are prepared as JPEG before upload; JPEG, PNG and PDF uploads are limited to 10 MiB. Uploads use the existing outbox and can be retried. A new native build is required for expo-document-picker and expo-clipboard. Real S3 uploads and phone testing remain unverified.
 
+Links remain ordinary message text. The client can show a card derived from the first HTTP(S) URL without fetching it or changing the message API; site titles, descriptions and images are not retrieved.
+
+Theme palette configuration is local to the client and does not change the API.
+The profile header gradient and selected-tab contrast are client presentation only.
+
+The chat's session entry point currently offers music listening rooms only. Existing swap invitations remain supported by the API and client.
+
 Listening rooms: GET /music/search, /music/albums/{id} and /music/artists/{id} read the song catalogue. GET and POST /rooms, GET /rooms/{id} and POST /rooms/{id}/join, /leave, /invite, /commands and /moments run a room. Fields, rules and errors are in docs/listening-rooms/CONTRACT.md. A room also writes one chat event of Kind listen, with Room set to its ID and Body to its first title. Reading a room has its own allowance of 60 requests per minute.
 
 Email members use the API's own accounts, not Firebase: PUT /createSession, POST /register and POST /login under /v2/api, each with the header project-type: tunescene and, after the first, sessionId. Replies are {code, message, result}. Codes the app reads: 1007 session, 1015 registered, 1016 address taken, 1014 weak password, 1097 bad address, 1001 logged in (result has token and id), 1013 and 1019 wrong email or password, 1096 wait a minute. The token is then the Bearer token for /social. It lasts 60 days and using it renews it. POST /social/logout ends it. Account deletion still requires a login within five minutes.

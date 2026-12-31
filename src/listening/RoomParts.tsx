@@ -1,6 +1,13 @@
 import React, { useEffect, useRef, useState } from "react";
 import { Pressable, View, type AccessibilityActionEvent } from "react-native";
-import { MoreHorizontal, type LucideIcon } from "lucide-react-native";
+import {
+  MoreHorizontal,
+  type LucideIcon,
+  ArrowDown,
+  ArrowUp,
+  ListStart,
+  Trash2,
+} from "lucide-react-native";
 import { Press } from "../motion";
 import { Text } from "../text";
 import { Btn, Row, T, useColors } from "../ui";
@@ -249,6 +256,7 @@ export function Queued({
             {next !== undefined && (
               <Btn
                 small
+                Icon={ListStart}
                 on={() => order({ Command: "move", Entry: id, To: next })}
               >
                 Play next
@@ -256,6 +264,7 @@ export function Queued({
             )}
             <Btn
               small
+              Icon={ArrowUp}
               disabled={!index}
               on={() => order({ Command: "move", Entry: id, To: index - 1 })}
             >
@@ -263,6 +272,7 @@ export function Queued({
             </Btn>
             <Btn
               small
+              Icon={ArrowDown}
               disabled={last}
               on={() => order({ Command: "move", Entry: id, To: index + 1 })}
             >
@@ -270,6 +280,7 @@ export function Queued({
             </Btn>
             <Btn
               small
+              Icon={Trash2}
               danger
               on={() => order({ Command: "remove", Entry: id })}
             >

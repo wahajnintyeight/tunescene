@@ -204,11 +204,11 @@ test("adult onboarding, pass, undo, incoming request, live session, report, bloc
   await tab("Connections");
   for (const part of ["west", "qa0"]) {
     fill("Add by username", part);
-    await tap("Find");
+    await icon("Find");
     await shown(`No one has the username @${part}.`);
   }
   fill("Add by username", "@qa01");
-  await tap("Find");
+  await icon("Find");
   await screen.findByLabelText(/Tala · @qa01/);
   await tab("Discover");
   await shown("Tala");
@@ -235,14 +235,14 @@ test("adult onboarding, pass, undo, incoming request, live session, report, bloc
   await screen.findByLabelText(/Tala · Friends/);
   // A username finds friends too.
   fill("Add by username", "qa01");
-  await tap("Find");
+  await icon("Find");
   await screen.findByLabelText(/Tala · @qa01/);
   await shown(/^Friends · Spain/);
   await tab("Messages");
   fireEvent.press(await screen.findByLabelText(/Tala · Start chatting/));
   await shown("Send");
   fill("Message", "Hello Tala");
-  await tap("Send");
+  await icon("Send");
   await shown("Hello Tala");
   await screen.findByLabelText(/, Sent$/);
   expect(screen.queryByText("Yesterday")).toBeNull();
@@ -272,36 +272,9 @@ test("adult onboarding, pass, undo, incoming request, live session, report, bloc
   expect(
     (await peer("/events")).filter((e) => e.Kind === "invite"),
   ).toHaveLength(0);
-  await icon("Movies");
-  await shown(/see again for the first time/);
-  await icon("Mixed");
-  await shown(/ending of your favorite movie/);
-  await tap("Send invitation");
-  await shown(/Waiting for Tala/);
-  const invite = (await peer("/events")).find((e) => e.Kind === "invite");
-  await act(async () => {
-    await send("join", "", invite.Room);
-  });
-  await tap("Open session");
-  // Blind swap: neither pick shows until both are in.
-  await tap("Make a blind pick");
-  fill("Secret pick", "Heat");
-  await tap("Lock in");
-  await shown(/Locked in: Heat/);
-  expect((await peer("/events")).some((e) => e.Kind === "pick")).toBe(false);
-  await act(async () => {
-    await send("pick", "Arrival", invite.Room);
-  });
-  await shown("Tala picked: Arrival");
-  await shown("You picked: Heat");
-  expect((await peer("/events")).filter((e) => e.Kind === "pick")).toHaveLength(
-    2,
-  );
-  fill("Recommend something", "Past Lives");
-  await tap("Send");
-  await shown("Past Lives");
-  await tap("Finish");
-  await shown(/Your picks .*Past Lives/);
+  await shown(/Choose a song to start/);
+  expect(screen.queryByLabelText("Movies")).toBeNull();
+  await tap("Cancel");
   await icon("Back");
   await tab("Connections");
   fireEvent.press(await screen.findByLabelText(/Tala · Friends/));
@@ -374,10 +347,10 @@ test("adult onboarding, pass, undo, incoming request, live session, report, bloc
   await icon("Back");
   await shown("Top artists on Spotify");
   screen.getByLabelText("Open Heartbreak Anniversary by GIVĒON in Spotify");
-  await tap("Preview");
+  await icon("Preview");
   await shown(/what people see/);
   await icon("Back");
-  await tap("Edit profile");
+  await icon("Edit profile");
   await shown("Basics");
   fill("About you", "Updated bio");
   await tap("Sharing");

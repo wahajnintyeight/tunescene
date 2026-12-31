@@ -23,7 +23,9 @@ test("searches the movie catalog and adds the selected title", async () => {
     React.createElement(MovieSearch, { onChoose, isAdded: () => false }),
   );
   fireEvent.changeText(ui.getByLabelText("Search movies"), "Arrival");
-  fireEvent.press(await ui.findByText("+ Add movie", {}, { timeout: 3000 }));
+  fireEvent.press(
+    await ui.findByLabelText("Add movie Arrival", {}, { timeout: 3000 }),
+  );
   expect(onChoose).toHaveBeenCalledWith("Arrival");
   expect(global.fetch.mock.calls[0][0]).toContain("media=movie");
 });

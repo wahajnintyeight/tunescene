@@ -1,58 +1,45 @@
 import React from "react";
 import { View } from "react-native";
-import { questions, type swapState } from "./model";
-import { actions, Btn, Dialog, Note, Segment, T, useColors } from "./ui";
+import { type swapState } from "./model";
+import { actions, Btn, Dialog, Note, T, useColors } from "./ui";
+import { Headphones } from "lucide-react-native";
 
-// Two things to do together: listen to a song, or swap secret picks.
 export function SessionInvite({
   name,
-  kinds,
-  at,
-  on,
-  busy,
   close,
   listen,
-  swap,
 }: {
   name: string;
-  kinds: string[];
-  at: number;
-  on: (i: number) => void;
-  busy: boolean;
   close: () => void;
   listen: () => void;
-  swap: () => void;
 }) {
+  const c = useColors();
   return (
     <Dialog onClose={close}>
+      <View
+        style={{
+          width: 56,
+          height: 56,
+          borderRadius: 20,
+          backgroundColor: c.soft,
+          alignItems: "center",
+          justifyContent: "center",
+        }}
+      >
+        <Headphones size={26} color={c.accent} />
+      </View>
       <T size={20}>Listen together</T>
       <T tone="muted" size={15}>
-        {"Play the same song at the same moment. You pick the music and " +
+        {"Share a listening room with " +
           name +
-          " gets an invitation."}
-      </T>
-      <View style={actions}>
-        <Btn small primary on={listen}>
-          Choose a song
-        </Btn>
-      </View>
-      <T size={20}>Or swap secret picks</T>
-      <Segment options={kinds.map((text) => ({ text }))} at={at} on={on} />
-      <T tone="muted" size={14}>
-        You’ll both answer
-      </T>
-      <T bold>{questions[kinds[at]]}</T>
-      <T tone="muted" size={15}>
-        {"1. " +
-          name +
-          " gets an invitation and joins.\n2. You each lock in a secret pick.\n3. Both picks are revealed together."}
+          ". Choose a song to start, then listen together and add music to the queue."}
       </T>
       <View style={actions}>
         <Btn small on={close}>
           Cancel
         </Btn>
-        <Btn small primary disabled={busy} on={swap}>
-          Send invitation
+        <Btn small primary on={listen}>
+          Choose a song
         </Btn>
       </View>
     </Dialog>

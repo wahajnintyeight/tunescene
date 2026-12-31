@@ -150,7 +150,7 @@ test("host a room from a chat, steer it, then leave", async () => {
   await ben("/rooms/" + room.ID + "/join", "POST");
   await see("Ben is here");
   // Friends keep their place on the page once invited.
-  await press("Invite");
+  await tap("Invite");
   await see("In the room");
   await tap("Back");
   await tap("Pause for everyone");
@@ -172,7 +172,7 @@ test("host a room from a chat, steer it, then leave", async () => {
   await tap(/^Pin this at/);
   await see("ooh the bass");
   // Add a song without leaving the room. The player stays.
-  await press("Add music");
+  await tap("Add music");
   await act(async () =>
     fireEvent.changeText(await screen.findByLabelText("Search music"), "more"),
   );
@@ -209,11 +209,11 @@ test("join a friend’s room late, follow along, then take over", async () => {
   await phone(ada);
   await see("Song 2");
   // The newest invitation comes first; the ended room offers no button.
-  const buttons = await screen.findAllByText("Listen along", {}, slow);
+  const buttons = await screen.findAllByLabelText("Listen along", {}, slow);
   await act(async () => void fireEvent.press(buttons[0]));
   await see("Ben is the host");
   expect(screen.queryByLabelText("Next song")).toBeNull();
-  expect(screen.queryByText("Add music")).toBeNull();
+  expect(screen.queryByLabelText("Add music")).toBeNull();
   let r = await ben("/rooms/" + made.ID);
   await ben("/rooms/" + made.ID + "/commands", "POST", {
     Command: "pause",

@@ -21,7 +21,7 @@ import {
   Users,
   type LucideIcon,
 } from "lucide-react-native";
-import { current, dismiss, subscribe, type Notice } from "./notices";
+import { current, dismiss, subscribe } from "./notices";
 import { settle } from "./motion";
 import { T, useColors } from "./ui";
 
@@ -50,7 +50,7 @@ export function Banner() {
   const c = useColors();
   const y = useSharedValue(offscreen);
   const o = useSharedValue(0);
-  const shown = useRef<Notice | undefined>(undefined);
+  const shown = useRef<number | undefined>(undefined);
   const timer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
   const reduced = useRef(false);
   useEffect(() => {
@@ -63,15 +63,19 @@ export function Banner() {
     );
     return () => sub.remove();
   }, []);
-  function arm(it: Notice) {
+  function arm() {
     clearTimeout(timer.current);
-    timer.current = setTimeout(() => leave(it), hold(it.body));
+    const it = current();
+    if (it) timer.current = setTimeout(() => leave(it.id), hold(it.body));
   }
-  function leave(it: Notice) {
+  function leave(id: number) {
+    // Already gone, and the next one must not be sent off in its place.
+    if (current()?.id !== id) return;
     clearTimeout(timer.current);
-    const after = (done?: boolean) => {
+    // Even if something cut the movement short, or it would block the queue.
+    const after = () => {
       "worklet";
-      if (done) runOnJS(dismiss)(it);
+      runOnJS(dismiss)(id);
     };
     if (reduced.current) o.value = withTiming(0, { duration: 150 }, after);
     else
@@ -87,8 +91,8 @@ export function Banner() {
       return;
     }
     // Already animating in, or showing, this exact notice.
-    if (shown.current === n) return;
-    shown.current = n;
+    if (shown.current === n.id) return;
+    shown.current = n.id;
     if (reduced.current) {
       y.value = 0;
       o.value = withTiming(1, { duration: 150 });
@@ -100,8 +104,9 @@ export function Banner() {
     AccessibilityInfo.announceForAccessibility(
       [n.title, n.body].filter(Boolean).join(". "),
     );
-    arm(n);
+    arm();
   }, [n]);
+  const id = n?.id;
   const style = useAnimatedStyle(() => ({
     opacity: o.value,
     transform: [{ translateY: y.value }],
@@ -122,12 +127,14 @@ export function Banner() {
     },
     onDeactivate: (e) => {
       "worklet";
-      if (!n) return;
-      if (e.translationY < -40 || e.velocityY < -800) runOnJS(leave)(n);
-      else {
-        y.value = withSpring(0, settle);
-        runOnJS(arm)(n);
-      }
+      if (id === undefined) return;
+      if (e.translationY < -40 || e.velocityY < -800) runOnJS(leave)(id);
+      else y.value = withSpring(0, settle);
+    },
+    // Also after a touch that never became a swipe.
+    onFinalize: () => {
+      "worklet";
+      runOnJS(arm)();
     },
   });
   if (!n) return null;
@@ -153,7 +160,7 @@ export function Banner() {
           accessibilityHint="Opens it. Swipe up to dismiss."
           onPress={() => {
             n.tap?.();
-            leave(n);
+            leave(n.id);
           }}
           style={{
             flexDirection: "row",

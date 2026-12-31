@@ -1,5 +1,7 @@
+import { fixedColors } from "./theme";
+import { earth } from "./theme";
 import React from "react";
-import { Pressable, useColorScheme, View } from "react-native";
+import { Pressable, View } from "react-native";
 import {
   Check,
   CheckCheck,
@@ -19,15 +21,14 @@ import { IconBtn, useColors } from "./ui";
 // thing telling them apart.
 export function useBubble(mine: boolean) {
   const c = useColors();
-  const light = useColorScheme() === "light";
   return mine
     ? {
-        fill: light ? "#6442AF" : "#563FA8",
-        ink: "#FFFFFF",
-        quiet: "#DCD3FA",
-        title: "#DCD3FA",
-        read: "#7FF0DD",
-        failed: "#FFC9D1",
+        fill: earth.olive,
+        ink: fixedColors.hexFFFFFF,
+        quiet: earth.cream,
+        title: earth.cream,
+        read: fixedColors.hex7FF0DD,
+        failed: fixedColors.hexFFC9D1,
       }
     : {
         fill: c.panel,
@@ -101,7 +102,7 @@ export function QuoteBlock({ mine, text }: { mine: boolean; text: string }) {
         borderLeftWidth: 3,
         borderLeftColor: look.title,
         borderRadius: 8,
-        backgroundColor: mine ? "#FFFFFF1F" : "#8884",
+        backgroundColor: mine ? fixedColors.hexFFFFFF1F : fixedColors.hex8884,
         paddingHorizontal: 9,
         paddingVertical: 5,
       }}
@@ -223,19 +224,16 @@ export function SelectionBar({
             <Pressable
               key={action}
               accessibilityRole="button"
+              accessibilityLabel={action}
               onPress={() => on(action)}
               style={{
-                minWidth: 60,
+                width: 52,
                 height: 50,
                 alignItems: "center",
                 justifyContent: "center",
-                gap: 3,
               }}
             >
-              <Icon size={20} color={color} />
-              <Text maxFontSizeMultiplier={1.2} style={{ fontSize: 11, color }}>
-                {action}
-              </Text>
+              <Icon size={22} color={color} />
             </Pressable>
           );
         })}

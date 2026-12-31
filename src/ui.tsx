@@ -14,39 +14,20 @@ import {
   KeyboardAvoidingView,
   type TextInputProps,
 } from "react-native";
-import { ArrowLeft, ChevronRight, type LucideIcon } from "lucide-react-native";
+import {
+  ArrowLeft,
+  ChevronRight,
+  type LucideIcon,
+  Pencil,
+} from "lucide-react-native";
 import Animated, { useAnimatedStyle } from "react-native-reanimated";
 import { ask } from "./ask";
 import { useLift } from "./lift";
 import { Text } from "./text";
 import { Press, arrive, useGlide } from "./motion";
+import { theme } from "./theme";
 export function useColors() {
-  return useColorScheme() === "light"
-    ? {
-        bg: "#F3F1F8",
-        panel: "#FFFFFF",
-        // Quiet buttons, readable on both the page and a card.
-        soft: "#E6E0F3",
-        ink: "#191729",
-        muted: "#565369",
-        accent: "#6442AF",
-        mint: "#006957",
-        rose: "#AE2944",
-        on: "#FFFFFF",
-        line: "#DAD5E6",
-      }
-    : {
-        bg: "#0B0D12",
-        panel: "#191C27",
-        soft: "#282D3D",
-        ink: "#F5F5F7",
-        muted: "#ABB1C1",
-        accent: "#B9A1FF",
-        mint: "#5EEAD4",
-        rose: "#FB8798",
-        on: "#130E22",
-        line: "#303544",
-      };
+  return theme[useColorScheme() === "light" ? "light" : "dark"];
 }
 type Kids = { children: React.ReactNode };
 export function T({
@@ -322,12 +303,24 @@ export function TabBar({
             style={{
               paddingHorizontal: 18,
               paddingVertical: 8,
-              borderRadius: 20,
-              // A shape as well as a color marks the open tab.
-              backgroundColor: at === i ? c.soft : "transparent",
             }}
           >
-            <Icon size={24} color={at === i ? c.accent : c.muted} />
+            {/* A shape as well as a color marks the open tab. Drawn afresh,
+                because Android squares the corners when only the fill changes. */}
+            {at === i && (
+              <View
+                style={{
+                  position: "absolute",
+                  top: 0,
+                  bottom: 0,
+                  left: 0,
+                  right: 0,
+                  borderRadius: 20,
+                  backgroundColor: c.soft,
+                }}
+              />
+            )}
+            <Icon size={24} color={at === i ? c.ink : c.muted} />
             {!!count && (
               <View style={{ position: "absolute", top: 1, left: 32 }}>
                 <Count n={count} />
@@ -381,7 +374,13 @@ export function Bar({
   // Makes the title and what leads it a button.
   open?: { label: string; on: () => void };
   menu?: { Icon: LucideIcon; label: string; on: () => void };
-  action?: { text: string; label?: string; disabled?: boolean; on: () => void };
+  action?: {
+    text: string;
+    Icon?: LucideIcon;
+    label?: string;
+    disabled?: boolean;
+    on: () => void;
+  };
 }) {
   const c = useColors();
   const heading = {
@@ -439,6 +438,7 @@ export function Bar({
         <Btn
           primary
           small
+          Icon={action.Icon}
           label={action.label}
           disabled={action.disabled}
           on={action.on}
@@ -629,8 +629,13 @@ export function Btn({
   small,
   label,
   disabled,
-}: Kids & {
+  Icon,
+}: Omit<Kids, "children"> & {
+  children: string;
   on: () => void;
+  // Drawn instead of the text, which is then only read aloud. For actions whose
+  // picture is plain. Anything costly to get wrong keeps its words.
+  Icon?: LucideIcon;
   // Drawn shorter, but still 48 points to the touch.
   small?: boolean;
   // Read aloud when the text alone is too brief.
@@ -641,32 +646,34 @@ export function Btn({
   disabled?: boolean;
 }) {
   const c = useColors();
+  const tone = danger ? "rose" : primary ? "on" : "ink";
   return (
     <Press
       disabled={disabled}
       dim={disabled ? 0.45 : 1}
       accessibilityRole="button"
-      accessibilityLabel={label}
+      accessibilityLabel={label ?? (Icon && children)}
       hitSlop={small ? 6 : 2}
       onPress={on}
       style={{
         flexGrow: grow ? 1 : 0,
         backgroundColor: primary ? c.accent : c.soft,
-        paddingHorizontal: small ? 14 : 18,
+        paddingHorizontal: Icon ? 0 : small ? 14 : 18,
         paddingVertical: small ? 6 : 10,
         minHeight: small ? 36 : 44,
+        minWidth: small ? 36 : 44,
         justifyContent: "center",
         alignItems: "center",
         borderRadius: 22,
       }}
     >
-      <T
-        bold
-        size={small ? 14 : 15}
-        tone={danger ? "rose" : primary ? "on" : "ink"}
-      >
-        {children}
-      </T>
+      {Icon ? (
+        <Icon size={small ? 18 : 20} color={c[tone]} />
+      ) : (
+        <T bold size={small ? 14 : 15} tone={tone}>
+          {children}
+        </T>
+      )}
     </Press>
   );
 }
@@ -678,6 +685,7 @@ export function Section({
   on,
   children,
 }: Kids & { title: string; note?: string; action: string; on: () => void }) {
+  const c = useColors();
   return (
     <View style={{ gap: 12 }}>
       <View style={{ flexDirection: "row", alignItems: "center", gap: 10 }}>
@@ -701,9 +709,7 @@ export function Section({
             opacity: pressed ? 0.6 : 1,
           })}
         >
-          <T bold tone="accent">
-            {action.split(" ")[0]}
-          </T>
+          <Pencil size={18} color={c.accent} />
         </Pressable>
       </View>
       {children}

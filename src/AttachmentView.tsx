@@ -1,3 +1,4 @@
+import { fixedColors } from "./theme";
 import React, { useEffect, useState } from "react";
 import {
   ActivityIndicator,
@@ -165,7 +166,7 @@ export function AttachmentViewer({
     <Modal visible animationType="fade" onRequestClose={close}>
       <View
         accessibilityViewIsModal
-        style={{ flex: 1, backgroundColor: "#000" }}
+        style={{ flex: 1, backgroundColor: fixedColors.hex000 }}
       >
         {broken ? (
           <Pressable
@@ -175,7 +176,7 @@ export function AttachmentViewer({
             }}
             style={{ flex: 1, alignItems: "center", justifyContent: "center" }}
           >
-            <Text style={{ color: "#fff", fontSize: 16 }}>
+            <Text style={{ color: fixedColors.hexfff, fontSize: 16 }}>
               Photo unavailable · Tap to retry
             </Text>
           </Pressable>
@@ -189,7 +190,7 @@ export function AttachmentViewer({
             style={{ flex: 1 }}
           />
         ) : (
-          <ActivityIndicator style={{ flex: 1 }} color="#fff" />
+          <ActivityIndicator style={{ flex: 1 }} color={fixedColors.hexfff} />
         )}
         <Pressable
           accessibilityRole="button"
@@ -203,11 +204,11 @@ export function AttachmentViewer({
             height: 48,
             alignItems: "center",
             justifyContent: "center",
-            backgroundColor: "#222",
+            backgroundColor: fixedColors.hex222,
             borderRadius: 24,
           }}
         >
-          <X color="#fff" size={22} />
+          <X color={fixedColors.hexfff} size={22} />
         </Pressable>
       </View>
     </Modal>

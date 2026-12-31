@@ -8,7 +8,14 @@ import {
   View,
 } from "react-native";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { Check, ChevronRight, Disc3, Music2, Plus } from "lucide-react-native";
+import {
+  Check,
+  ChevronRight,
+  Disc3,
+  Music2,
+  Plus,
+  ListPlus,
+} from "lucide-react-native";
 import type { Request } from "../auth";
 import { Press } from "../motion";
 import { Bar, Btn, Empty, Segment, T, useBack, useColors } from "../ui";
@@ -399,6 +406,12 @@ export function Browse({
                 <Btn
                   small
                   primary
+                  Icon={
+                    added.includes(top.id) ||
+                    (previewAdd && busy.includes(top.id))
+                      ? Check
+                      : ListPlus
+                  }
                   disabled={
                     !playable || locked(top.id) || added.includes(top.id)
                   }

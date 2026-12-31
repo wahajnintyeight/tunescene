@@ -1,3 +1,4 @@
+import { fixedColors } from "./theme";
 import React, { useEffect, useMemo, useState } from "react";
 import {
   ActivityIndicator,
@@ -65,11 +66,11 @@ export function Tool({
         borderRadius: 26,
         alignItems: "center",
         justifyContent: "center",
-        backgroundColor: "#262A38",
+        backgroundColor: fixedColors.hex262A38,
         opacity: disabled ? 0.4 : pressed ? 0.7 : 1,
       })}
     >
-      <Icon size={22} color="#FFFFFF" />
+      <Icon size={22} color={fixedColors.hexFFFFFF} />
     </Pressable>
   );
 }
@@ -95,7 +96,7 @@ export function Action({
         paddingHorizontal: 20,
         alignItems: "center",
         justifyContent: "center",
-        backgroundColor: quiet ? "#262A38" : "#B9A1FF",
+        backgroundColor: quiet ? fixedColors.hex262A38 : fixedColors.hexB9A1FF,
         opacity: disabled ? 0.45 : pressed ? 0.75 : 1,
       })}
     >
@@ -103,7 +104,7 @@ export function Action({
         style={{
           fontSize: 17,
           fontWeight: "700",
-          color: quiet ? "#FFFFFF" : "#130E22",
+          color: quiet ? fixedColors.hexFFFFFF : fixedColors.hex130E22,
         }}
       >
         {children}
@@ -249,7 +250,7 @@ function Stage({
             ...frame,
             overflow: "hidden",
             borderRadius: 20,
-            backgroundColor: "#191C27",
+            backgroundColor: fixedColors.hex191C27,
           }}
         >
           <Animated.View
@@ -281,7 +282,7 @@ function Stage({
                     top: 0,
                     bottom: 0,
                     width: 1,
-                    backgroundColor: "#FFFFFF",
+                    backgroundColor: fixedColors.hexFFFFFF,
                   }}
                 />
                 <View
@@ -291,7 +292,7 @@ function Stage({
                     left: 0,
                     right: 0,
                     height: 1,
-                    backgroundColor: "#FFFFFF",
+                    backgroundColor: fixedColors.hexFFFFFF,
                   }}
                 />
               </React.Fragment>
@@ -366,19 +367,23 @@ export function Cropper({
             justifyContent: "center",
             borderRadius: 20,
             padding: 24,
-            backgroundColor: "#191C27",
+            backgroundColor: fixedColors.hex191C27,
           }}
         >
           {broken ? (
             <Text
-              style={{ color: "#FFFFFF", fontSize: 17, textAlign: "center" }}
+              style={{
+                color: fixedColors.hexFFFFFF,
+                fontSize: 17,
+                textAlign: "center",
+              }}
             >
               This photo couldn’t be opened. Try a different one.
             </Text>
           ) : (
             <ActivityIndicator
               accessibilityLabel="Preparing photo"
-              color="#B9A1FF"
+              color={fixedColors.hexB9A1FF}
             />
           )}
         </View>

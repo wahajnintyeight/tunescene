@@ -15,6 +15,7 @@ import { Prompts } from "./Prompt";
 import { Banner } from "./Banner";
 import { notice } from "./notices";
 import { usePush, type Tap } from "./Push";
+import { pushOnly, useLiveNotices } from "./liveNotices";
 import { useOutbox, type Outbox } from "./outbox";
 import { Safety } from "./Safety";
 import { SafeAreaProvider, SafeAreaView } from "react-native-safe-area-context";
@@ -37,6 +38,7 @@ import {
   Bell,
   MoreHorizontal,
   Settings as Gear,
+  Check,
 } from "lucide-react-native";
 import {
   base,
@@ -215,7 +217,7 @@ function Home({ session, exit }: { session: Session; exit: () => void }) {
     });
     aim(about);
   }
-  usePush(request, session.uid, !!q.data?.ID, open, (about) => {
+  function tell(about: Tap) {
     if (about.peer && about.peer === openPeer.current) return;
     notice({
       title: about.title || "New activity",
@@ -223,7 +225,13 @@ function Home({ session, exit }: { session: Session; exit: () => void }) {
       kind: about.kind,
       tap: () => open(about),
     });
+  }
+  // The live connection is quicker, and works with alerts off. A push for the
+  // same thing would only repeat it.
+  usePush(request, session.uid, !!q.data?.ID, open, (about) => {
+    if (pushOnly(about)) tell(about);
   });
+  useLiveNotices(request, !!q.data?.ID, tell, () => !!openPeer.current);
   // Screens with nothing to lose make way for it at once. Editors stay open.
   useEffect(() => {
     if (target && (editing === "settings" || editing === "preview")) edit("");
@@ -658,7 +666,7 @@ function Tabs({
       >
         <Card p={detail} />
         {detail.Relation === "friends" ? (
-          <Btn primary on={() => talk(detail)}>
+          <Btn primary Icon={MessageCircle} on={() => talk(detail)}>
             Message
           </Btn>
         ) : (
@@ -694,6 +702,7 @@ function Tabs({
       at="connections"
       quick={{
         text: "Accept",
+        Icon: Check,
         disabled: busy,
         on: () => choose(p, "connect"),
       }}
@@ -742,7 +751,7 @@ function Tabs({
               tab !== 1
                 ? undefined
                 : p.Relation === "friends"
-                  ? { text: "Message", on: () => talk(p) }
+                  ? { text: "Message", Icon: MessageCircle, on: () => talk(p) }
                   : undefined
             }
             on={() => (tab === 2 ? talk(p) : open(p))}

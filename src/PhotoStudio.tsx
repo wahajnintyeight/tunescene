@@ -1,3 +1,4 @@
+import { fixedColors } from "./theme";
 import React, { useEffect, useRef, useState } from "react";
 import {
   ActivityIndicator,
@@ -90,7 +91,9 @@ export function PhotoStudio({
     >
       <StatusBar barStyle="light-content" />
       {/* Android modals sit outside the app's own gesture root. */}
-      <GestureHandlerRootView style={{ flex: 1, backgroundColor: "#0B0D12" }}>
+      <GestureHandlerRootView
+        style={{ flex: 1, backgroundColor: fixedColors.hex0B0D12 }}
+      >
         <SafeAreaProvider>
           <SafeAreaView style={{ flex: 1 }}>
             <View
@@ -109,7 +112,11 @@ export function PhotoStudio({
               />
               <Text
                 accessibilityRole="header"
-                style={{ color: "#FFFFFF", fontSize: 20, fontWeight: "700" }}
+                style={{
+                  color: fixedColors.hexFFFFFF,
+                  fontSize: 20,
+                  fontWeight: "700",
+                }}
               >
                 {many
                   ? `Crop photo ${at + 1} of ${files.length}`
@@ -149,7 +156,7 @@ export function PhotoStudio({
                     browse={() => load(() => browse(room))}
                   />
                 ) : (
-                  <ActivityIndicator color="#B9A1FF" />
+                  <ActivityIndicator color={fixedColors.hexB9A1FF} />
                 )}
               </View>
             )}

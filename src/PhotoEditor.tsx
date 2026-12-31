@@ -1,5 +1,15 @@
+import { fixedColors } from "./theme";
 import React, { useEffect, useRef, useState } from "react";
 import { ActivityIndicator, Pressable, View } from "react-native";
+import {
+  ArrowLeft,
+  ArrowRight,
+  Camera,
+  Crop,
+  Images,
+  Star,
+  Trash2,
+} from "lucide-react-native";
 import { Text } from "./text";
 import { useQueryClient } from "@tanstack/react-query";
 import { captionLimit, photoLimit, shift, type Profile } from "./model";
@@ -123,10 +133,10 @@ function PhotoGrid({
                   borderRadius: 8,
                   paddingHorizontal: 8,
                   paddingVertical: 3,
-                  backgroundColor: "#0B0D12CC",
+                  backgroundColor: fixedColors.hex0B0D12CC,
                 }}
               >
-                <Text style={{ color: "#FFFFFF", fontSize: 12 }}>
+                <Text style={{ color: fixedColors.hexFFFFFF, fontSize: 12 }}>
                   {t.uploading ? (busy ? "Uploading" : "Waiting") : "Main"}
                 </Text>
               </View>
@@ -161,25 +171,25 @@ function PhotoGrid({
         <Row>
           {!chosen.uploading && index > 0 && (
             <>
-              <Btn disabled={busy} on={() => move(key, "first")}>
+              <Btn Icon={Star} disabled={busy} on={() => move(key, "first")}>
                 Make main
               </Btn>
-              <Btn disabled={busy} on={() => move(key, -1)}>
+              <Btn Icon={ArrowLeft} disabled={busy} on={() => move(key, -1)}>
                 Move earlier
               </Btn>
             </>
           )}
           {!chosen.uploading && index < last && (
-            <Btn disabled={busy} on={() => move(key, 1)}>
+            <Btn Icon={ArrowRight} disabled={busy} on={() => move(key, 1)}>
               Move later
             </Btn>
           )}
           {crop && (
-            <Btn disabled={busy} on={() => crop(key)}>
+            <Btn Icon={Crop} disabled={busy} on={() => crop(key)}>
               Crop
             </Btn>
           )}
-          <Btn danger disabled={busy} on={() => remove(key)}>
+          <Btn danger Icon={Trash2} disabled={busy} on={() => remove(key)}>
             Remove photo
           </Btn>
         </Row>
@@ -193,10 +203,10 @@ function PhotoGrid({
         />
       )}
       <Row>
-        <Btn disabled={busy || full} on={() => add(false)}>
+        <Btn Icon={Images} disabled={busy || full} on={() => add(false)}>
           Choose photos
         </Btn>
-        <Btn disabled={busy || full} on={() => add(true)}>
+        <Btn Icon={Camera} disabled={busy || full} on={() => add(true)}>
           Take photo
         </Btn>
         {busy && <ActivityIndicator color={c.accent} />}

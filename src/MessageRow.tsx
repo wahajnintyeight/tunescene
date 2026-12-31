@@ -1,5 +1,6 @@
 import React, { memo, useState } from "react";
 import { Pressable, View } from "react-native";
+import { ArrowRight, Headphones, LogIn } from "lucide-react-native";
 import Animated from "react-native-reanimated";
 import { AttachmentView, LocalAttachment } from "./AttachmentView";
 import type { Request } from "./auth";
@@ -19,6 +20,7 @@ import { eventTitle } from "./People";
 import { SessionCard } from "./SessionCard";
 import { Text } from "./text";
 import { T, useColors } from "./ui";
+import { LinkPreview } from "./LinkPreview";
 
 // What a row can ask the chat to do.
 export type Acts = {
@@ -119,6 +121,7 @@ export const PendingRow = memo(function PendingRow({
           {!!item.Body && (
             <Text style={[words, { color: look.ink }]}>{item.Body}</Text>
           )}
+          {!!item.Body && <LinkPreview body={item.Body} />}
           <Meta
             color={failed ? look.failed : look.quiet}
             readColor={look.read}
@@ -184,12 +187,22 @@ export const MessageRow = memo(function MessageRow({
             subtitle={e.Body}
             action={
               offer === "join"
-                ? { label: "Join", on: () => act.join(e), disabled: busy }
+                ? {
+                    label: "Join",
+                    Icon: LogIn,
+                    on: () => act.join(e),
+                    disabled: busy,
+                  }
                 : offer === "session"
-                  ? { label: "Open session", on: () => act.session(e) }
+                  ? {
+                      label: "Open session",
+                      Icon: ArrowRight,
+                      on: () => act.session(e),
+                    }
                   : offer === "room"
                     ? {
                         label: mine ? "Open room" : "Listen along",
+                        Icon: mine ? ArrowRight : Headphones,
                         on: () => act.room(e),
                       }
                     : undefined
@@ -296,6 +309,9 @@ export const MessageRow = memo(function MessageRow({
               >
                 {text}
               </Text>
+            )}
+            {e.Kind === "message" && !e.Deleted && !!e.Body && (
+              <LinkPreview body={e.Body} />
             )}
           </Pressable>
           {picks !== undefined && (

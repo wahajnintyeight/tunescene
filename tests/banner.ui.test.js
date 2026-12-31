@@ -1,5 +1,6 @@
 // A still stand-in for reanimated, with the pieces Banner.tsx itself needs
-// beyond tests/motion.js: an Easing.in, a runOnJS that just calls through,
+// beyond tests/motion.js: an Easing.in, a runOnJS that copies objects, as
+// crossing between threads really does,
 // and a withTiming whose completion callback fires at once.
 const base = require("./motion");
 jest.mock("react-native-reanimated", () => ({
@@ -8,7 +9,7 @@ jest.mock("react-native-reanimated", () => ({
   runOnJS:
     (fn) =>
     (...a) =>
-      fn(...a),
+      fn(...a.map((x) => (x && typeof x === "object" ? { ...x } : x))),
   withTiming: (value, _config, callback) => {
     callback?.(true);
     return value;
@@ -38,7 +39,7 @@ const {
 } = require("@testing-library/react-native");
 const { AccessibilityInfo } = require("react-native");
 const { Banner } = require("../src/Banner");
-const { notice, dismiss } = require("../src/notices");
+const { current, notice, dismiss } = require("../src/notices");
 
 const h = React.createElement;
 
@@ -60,8 +61,7 @@ afterEach(() => {
   jest.restoreAllMocks();
   // Nothing should carry a notice over between tests.
   let left;
-  while ((left = require("../src/notices").current()))
-    require("../src/notices").dismiss(left);
+  while ((left = current())) dismiss(left.id);
 });
 const settle = () => act(() => Promise.resolve());
 
@@ -115,9 +115,26 @@ test("a small swipe down snaps back and keeps the hold running", async () => {
   const screen = render(h(Banner));
   act(() => notice({ title: "Maya", kind: "message" }));
   await settle();
-  act(() => mockGestures.pan.onDeactivate({ translationY: 10, velocityY: 0 }));
+  act(() => {
+    mockGestures.pan.onBegin({});
+    mockGestures.pan.onDeactivate({ translationY: 10, velocityY: 0 });
+    mockGestures.pan.onFinalize({});
+  });
   await settle();
   expect(screen.getByText("Maya")).toBeTruthy();
+  act(() => jest.advanceTimersByTime(4000));
+  await settle();
+  expect(screen.queryByText("Maya")).toBeNull();
+});
+test("a touch that never becomes a swipe does not keep it there", async () => {
+  const screen = render(h(Banner));
+  act(() => notice({ title: "Maya", kind: "message" }));
+  await settle();
+  act(() => mockGestures.pan.onBegin({}));
+  act(() => jest.advanceTimersByTime(9000));
+  await settle();
+  expect(screen.getByText("Maya")).toBeTruthy();
+  act(() => mockGestures.pan.onFinalize({}));
   act(() => jest.advanceTimersByTime(4000));
   await settle();
   expect(screen.queryByText("Maya")).toBeNull();

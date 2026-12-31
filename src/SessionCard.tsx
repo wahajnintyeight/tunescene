@@ -19,7 +19,12 @@ export function SessionCard({
   title: string;
   subtitle?: string;
   status?: string;
-  action?: { label: string; on: () => void; disabled?: boolean };
+  action?: {
+    label: string;
+    Icon: LucideIcon;
+    on: () => void;
+    disabled?: boolean;
+  };
 }) {
   const c = useColors();
   const Icon = icon[kind];
@@ -58,7 +63,13 @@ export function SessionCard({
         </View>
       </View>
       {action ? (
-        <Btn grow primary disabled={action.disabled} on={action.on}>
+        <Btn
+          grow
+          primary
+          Icon={action.Icon}
+          disabled={action.disabled}
+          on={action.on}
+        >
           {action.label}
         </Btn>
       ) : (

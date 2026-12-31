@@ -1,11 +1,12 @@
+import { fixedColors, profileGradient } from "./theme";
 import React from "react";
 import { ScrollView, View } from "react-native";
 import { Text } from "./text";
 import { Press } from "./motion";
 import { LinearGradient } from "expo-linear-gradient";
-import { Eye, EyeOff, Lock, Plus } from "lucide-react-native";
+import { Eye, EyeOff, Lock, Plus, Pencil } from "lucide-react-native";
 import { photoLimit, widgetLimit, type Profile } from "./model";
-import { Avatar, TagSection, colors, place, tagSections } from "./People";
+import { Avatar, TagSection, place, tagSections } from "./People";
 import { Photo } from "./images";
 import { SpotifyPicks } from "./Spotify";
 import { Widgets } from "./Widgets";
@@ -52,7 +53,7 @@ export function Me({ me, open }: { me: Profile; open: (s: Screen) => void }) {
   return (
     <View style={{ gap: 28 }}>
       <LinearGradient
-        colors={colors(me)}
+        colors={profileGradient}
         start={{ x: 0, y: 0 }}
         end={{ x: 1, y: 1 }}
         style={{ borderRadius: 28, padding: 20, gap: 18 }}
@@ -62,7 +63,7 @@ export function Me({ me, open }: { me: Profile; open: (s: Screen) => void }) {
           <View style={{ flex: 1, gap: 2 }}>
             <Text
               style={{
-                color: "#FFFFFF",
+                color: fixedColors.hexFFFFFF,
                 fontSize: 26,
                 fontWeight: "700",
                 letterSpacing: -0.8,
@@ -70,26 +71,28 @@ export function Me({ me, open }: { me: Profile; open: (s: Screen) => void }) {
             >
               {me.Name}
             </Text>
-            <Text style={{ color: "#E5E2FB", fontSize: 15 }}>@{me.Handle}</Text>
+            <Text style={{ color: fixedColors.hexE5E2FB, fontSize: 15 }}>
+              @{me.Handle}
+            </Text>
             {!!place(me) && (
-              <Text style={{ color: "#E5E2FB", fontSize: 15 }}>
+              <Text style={{ color: fixedColors.hexE5E2FB, fontSize: 15 }}>
                 {place(me)}
               </Text>
             )}
           </View>
         </View>
         <View style={{ flexDirection: "row", alignItems: "center", gap: 8 }}>
-          <Seen color="#FFFFFF" size={16} />
-          <Text style={{ color: "#FFFFFF", fontSize: 14, flex: 1 }}>
+          <Seen color={fixedColors.hexFFFFFF} size={16} />
+          <Text style={{ color: fixedColors.hexFFFFFF, fontSize: 14, flex: 1 }}>
             {me.Visible ? "Visible in Discover" : "Hidden from Discover"}
           </Text>
         </View>
       </LinearGradient>
       <Row>
-        <Btn primary grow on={() => open("profile")}>
+        <Btn primary grow Icon={Pencil} on={() => open("profile")}>
           Edit profile
         </Btn>
-        <Btn grow on={() => open("preview")}>
+        <Btn grow Icon={Eye} on={() => open("preview")}>
           Preview
         </Btn>
       </Row>

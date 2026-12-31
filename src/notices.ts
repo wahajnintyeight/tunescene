@@ -9,16 +9,19 @@ export type Notice = {
   // Runs, then dismisses the banner, when it is pressed.
   tap?: () => void;
 };
-let queue: Notice[] = [];
+// Told apart by number: an animation hands back a copy, never the same object.
+export type Shown = Notice & { id: number };
+let queue: Shown[] = [];
+let last = 0;
 const listeners = new Set<() => void>();
 const changed = () => listeners.forEach((f) => f());
 export function notice(n: Notice) {
-  queue = [...queue, n];
+  queue = [...queue, { ...n, id: ++last }];
   changed();
 }
 // Closes the banner only if it is still the one showing.
-export function dismiss(n: Notice) {
-  if (queue[0] !== n) return;
+export function dismiss(id: number) {
+  if (queue[0]?.id !== id) return;
   queue = queue.slice(1);
   changed();
 }

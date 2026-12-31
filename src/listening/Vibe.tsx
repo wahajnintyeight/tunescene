@@ -1,3 +1,4 @@
+import { fixedColors } from "../theme";
 import React from "react";
 import { StyleSheet, View, useColorScheme } from "react-native";
 import Animated, { useAnimatedStyle } from "react-native-reanimated";
@@ -7,7 +8,12 @@ import { Avatar } from "../People";
 import { barAt, bpm, type Groove } from "./groove";
 
 // The lamp-lit colours of a room with music on.
-export const warm = ["#FFB067", "#FF7A6B", "#E86BA0", "#B46CFF"];
+export const warm = [
+  fixedColors.hexFFB067,
+  fixedColors.hexFF7A6B,
+  fixedColors.hexE86BA0,
+  fixedColors.hexB46CFF,
+];
 
 function Light({
   color,

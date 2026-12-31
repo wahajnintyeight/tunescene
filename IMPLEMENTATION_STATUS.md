@@ -2,6 +2,10 @@
 
 ## Implemented
 
+- Light and dark semantic theme palettes and fixed artwork and media color values are configured in `src/theme.ts`; platform-brand colors remain independent of the main theme.
+- The main interface and outgoing chat bubbles use a cream and olive palette with gold and sand accents; decorative artwork and provider branding retain their fixed colors.
+- The profile header uses the olive theme gradient and selected tab icons use the theme text color for contrast against their highlight.
+
 - Configurable native name, independent identifiers, themes, five destinations and gated Google and iOS Apple login with Secure Store restoration.
 - Adult onboarding, local drafts between steps, profile editing, visibility controls, manual selections, private lists, shared interest explanations, regional filtering, swipe and button actions.
 - Profile setup marks required fields, shows each problem beside its field, and confirms the birth date before the first save, because it can’t be changed afterwards. There is no correction route yet. The birth date is picked by year, month and day in an in-app picker, and every question or notice uses the app’s own themed prompt instead of the system dialog.
@@ -19,11 +23,13 @@
 - Mutual requests, persisted messaging, read events, discovery invitations, reactions, shared recommendations and live refresh on a single gateway.
 - Reports, blocking, social profile deletion, export of profile and sent events, activity view, optional push queue and manual update UI.
 - Push in the app: one-time opt-in, registration kept current, a Settings switch, and a tap opens the chat it is about, or the activity list for a request.
-- A notification delivered while the app is open shows as a floating banner (src/Banner.tsx) instead of the suppressed system alert: tap opens it, swipe up dismisses it, and it waits out whatever room or chat the notice is itself about rather than interrupting it.
+- News that arrives while the app is open shows as a floating banner (src/Banner.tsx): tap opens it, swipe up dismisses it, and none shows for the chat already on screen. It comes from comparing the chat and request lists each time the live connection refreshes them (src/liveNotices.ts), so it works with Activity alerts off. A push arriving in the open app is ignored, except for a hidden blind pick, which the lists leave out. Checked on 2026-12-31 between a Pixel 4 and a Redmi in both directions with alerts off, and once with them on, where the push added no second banner. Connection request banners are only covered by tests.
 - Message hold actions provide reactions, replies, copy, confirmed deletion for everyone and reporting. Replies retain their target on retry; attachments are shown as text placeholders.
 - Messages appear at once and send in the background, in order, with a retry that cannot send twice. Unsent messages and drafts survive leaving a chat but not closing the app.
+- Chat attachments open in a bottom drawer with library, camera and PDF icons. The composer and message bubbles show a tappable card for the first HTTP(S) link, derived locally without fetching site metadata; link cards and the drawer have not yet been checked on a device.
 - Inbox sorted by newest message with times, unread counts and a tab badge. Chats show day headings, one Sent or Read tick (src/Chat.tsx's `Meta`) and a box that grows. Starting a session takes a deliberate choice.
 - A session invitation or listening-room invite in a chat shows as its own card (src/SessionCard.tsx) — an icon, the room or category, and its one action — instead of the plain text and button it used to be.
+- Starting a session from chat now introduces the music listening room and song picker. The former secret-pick invitation options are no longer offered there; existing invitations remain readable.
 - Profiles open with what both people like. Report and block open a bottom sheet (src/Safety.tsx on the reusable src/Sheet.tsx) with one step at a time: the choice, a report with a reason list and optional details, or a block that lists what happens before it asks. Back steps to the choice, and nothing is sent until the last button. Covered by tests/safety.ui.test.js and the social journey; the layout, keyboard behaviour and safe-area padding have not been looked at on a phone. Blocks can be lifted in Settings. There is no mute or remove friend yet.
 - There is no people search. Members meet in Discover, or add someone in Connections by their whole username (src/FindByUsername.tsx). The gateway enforces this too, and the app drops anyone else an older gateway returns. A tab badge counts connection requests, which sit above friends. Profile photos open whole, without pinch zoom.
 

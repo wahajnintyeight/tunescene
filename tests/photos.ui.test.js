@@ -205,7 +205,7 @@ const chosen = (...uris) => ({
 });
 // The studio waits for its modal to appear before opening system screens.
 const choose = async () => {
-  await press("Choose photos");
+  await tile("Choose photos");
   await act(async () => void fireEvent(screen.UNSAFE_getByType(Modal), "show"));
 };
 const posts = () =>
@@ -216,12 +216,12 @@ test("reorders, sets the main photo and removes against the latest order", async
   await tile("Photo 3");
   // Another device added a photo since this screen opened.
   server = { ...server, Photos: ["a", "b", "c", "d"] };
-  await press("Make main");
+  await tile("Make main");
   await waitFor(() => expect(server.Photos).toEqual(["c", "a", "b", "d"]));
   await tile("Photo 2");
-  await press("Move later");
+  await tile("Move later");
   await waitFor(() => expect(server.Photos).toEqual(["c", "b", "a", "d"]));
-  await press("Remove photo");
+  await tile("Remove photo");
   expect(server.Photos).toHaveLength(4);
   await act(async () => asked.mock.calls.at(-1)[2][1].onPress());
   await waitFor(() => expect(server.Photos).toEqual(["c", "b", "d"]));
@@ -259,7 +259,7 @@ test("saves a photo story on top of the latest stories and clears it", async () 
   await waitFor(() => expect(server.Captions.b).toBeUndefined());
   expect(server.Captions.a).toBe("Old story");
   // Reordering leaves stories alone and moving a photo away does not lose them.
-  await press("Make main");
+  await tile("Make main");
   await waitFor(() => expect(server.Photos).toEqual(["b", "a", "c"]));
   expect(server.Captions).toEqual({ a: "Old story", c: "From my phone" });
 });
@@ -322,7 +322,7 @@ test("cancelling the library closes the studio without changes", async () => {
 });
 test("camera captures, retakes, then uploads the crop", async () => {
   show(h(Manager));
-  await press("Take photo");
+  await tile("Take photo");
   expect(mockCameraProps).toMatchObject({ facing: "front", mirror: true });
   await tile("Use back camera");
   await tile("Flash off");
@@ -343,7 +343,7 @@ test("a blocked camera offers settings and the library", async () => {
   mockAccess.now = { granted: false, canAskAgain: false };
   mockPicker.launchImageLibraryAsync.mockResolvedValue(chosen("1"));
   show(h(Manager));
-  await press("Take photo");
+  await tile("Take photo");
   await screen.findByText("Open settings");
   expect(mockAccess.ask).not.toHaveBeenCalled();
   await press("Choose from library");
@@ -353,7 +353,7 @@ test("clients without the camera module use the system camera", async () => {
   mockMissing.add("ExpoCamera");
   mockPicker.launchCameraAsync.mockResolvedValue(chosen("1"));
   show(h(Manager));
-  await press("Take photo");
+  await tile("Take photo");
   await act(async () => void fireEvent(screen.UNSAFE_getByType(Modal), "show"));
   await press("Use photo");
   await waitFor(() => expect(server.Photos).toHaveLength(4));
@@ -450,10 +450,10 @@ test("new members can pick photos and widgets before the profile is saved", asyn
   await press("Use photo");
   // Crop the first one again before saving.
   await tile("Photo 1, main photo");
-  await press("Crop");
+  await tile("Crop");
   await press("Use photo");
   await tile("Photo 2");
-  await press("Make main");
+  await tile("Make main");
   expect(request).not.toHaveBeenCalled();
   const fill = (label, value) =>
     fireEvent.changeText(screen.getByLabelText(label), value);
@@ -590,7 +590,7 @@ test("a request says what is shared and can be declined", () => {
     Shared: ["Mitski", "Arrival", "IU"],
     Tags: {},
   };
-  const quick = { text: "Accept", on: accept };
+  const quick = { text: "Accept", Icon: () => null, on: accept };
   show(h(PersonRow, { p, at: "connections", quick, decline, on() {} }));
   screen.getByText("You both like Mitski and Arrival");
   fireEvent.press(screen.getByLabelText("Decline Zoya"));
@@ -670,7 +670,7 @@ test("widget screen edits, reorders and saves the whole profile", async () => {
     { Kind: "playlist", Title: "Two", Body: "A\nB" },
   ];
   show(h(WidgetScreen, { me: { ...server, Widgets }, save, back() {} }));
-  await press("Move down");
+  await tile("Move down");
   await tile("Add film widget");
   await tile("Add question widget");
   await screen.findByText(/That’s all/);

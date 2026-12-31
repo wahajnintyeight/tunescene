@@ -1,5 +1,6 @@
 import React, { useEffect, useState } from "react";
 import { ActivityIndicator, View } from "react-native";
+import { Check, Plus } from "lucide-react-native";
 import { musicMarket, tagName } from "./music";
 import { Btn, Field, T, useColors } from "./ui";
 
@@ -94,8 +95,13 @@ export function MovieSearch({
               {item.trackName}
               {item.releaseDate ? ` (${item.releaseDate.slice(0, 4)})` : ""}
             </T>
-            <Btn disabled={!name || isAdded(name)} on={() => onChoose(name)}>
-              {isAdded(name) ? "Added" : "+ Add movie"}
+            <Btn
+              Icon={isAdded(name) ? Check : Plus}
+              label={(isAdded(name) ? "Added " : "Add movie ") + item.trackName}
+              disabled={!name || isAdded(name)}
+              on={() => onChoose(name)}
+            >
+              {isAdded(name) ? "Added" : "Add movie"}
             </Btn>
           </View>
         );

@@ -1,3 +1,4 @@
+import { fixedColors } from "./theme";
 import React, { memo } from "react";
 import { View, useWindowDimensions } from "react-native";
 import { Text } from "./text";
@@ -11,6 +12,7 @@ import {
   Languages,
   HeartHandshake,
   X,
+  type LucideIcon,
 } from "lucide-react-native";
 import { Btn, Count, T, useColors } from "./ui";
 import {
@@ -27,10 +29,10 @@ import { Widgets } from "./Widgets";
 import { SpotifyPicks } from "./Spotify";
 
 const covers = [
-  ["#48347C", "#21234A"],
-  ["#185A60", "#1B264B"],
-  ["#773553", "#402B63"],
-  ["#424990", "#233456"],
+  [fixedColors.hex48347C, fixedColors.hex21234A],
+  [fixedColors.hex185A60, fixedColors.hex1B264B],
+  [fixedColors.hex773553, fixedColors.hex402B63],
+  [fixedColors.hex424990, fixedColors.hex233456],
 ] as const;
 export function colors(p: Profile) {
   return covers[(p.Name.codePointAt(0) ?? 0) % covers.length];
@@ -55,7 +57,11 @@ export function Avatar({ p, size = 48 }: { p: Profile; size?: number }) {
       }}
     >
       <Text
-        style={{ fontSize: size * 0.4, color: "#F8F7FF", fontWeight: "700" }}
+        style={{
+          fontSize: size * 0.4,
+          color: fixedColors.hexF8F7FF,
+          fontWeight: "700",
+        }}
       >
         {initials(p)}
       </Text>
@@ -94,13 +100,19 @@ export const Cover = memo(function Cover({ p }: { p: Profile }) {
           justifyContent: "center",
         }}
       >
-        <Text style={{ fontSize: 120, fontWeight: "700", color: "#FFFFFF40" }}>
+        <Text
+          style={{
+            fontSize: 120,
+            fontWeight: "700",
+            color: fixedColors.hexFFFFFF40,
+          }}
+        >
           {initials(p)}
         </Text>
       </View>
       <Photo id={p.Photos?.[0]} />
       <LinearGradient
-        colors={["#0B0D1200", "#0B0D12E6"]}
+        colors={[fixedColors.hex0B0D1200, fixedColors.hex0B0D12E6]}
         style={{
           position: "absolute",
           left: 0,
@@ -121,7 +133,7 @@ export const Cover = memo(function Cover({ p }: { p: Profile }) {
           <Text
             numberOfLines={2}
             style={{
-              color: "#FFFFFF",
+              color: fixedColors.hexFFFFFF,
               fontSize: 32,
               letterSpacing: -1,
               fontWeight: "700",
@@ -132,13 +144,23 @@ export const Cover = memo(function Cover({ p }: { p: Profile }) {
           {!!place(p) && (
             <Text
               numberOfLines={1}
-              style={{ fontSize: 16, lineHeight: 23, color: "#E5E2FB" }}
+              style={{
+                fontSize: 16,
+                lineHeight: 23,
+                color: fixedColors.hexE5E2FB,
+              }}
             >
               {place(p)}
             </Text>
           )}
           {p.Relation === "incoming" && (
-            <Text style={{ fontSize: 15, fontWeight: "600", color: "#5EEAD4" }}>
+            <Text
+              style={{
+                fontSize: 15,
+                fontWeight: "600",
+                color: fixedColors.hex5EEAD4,
+              }}
+            >
               Wants to connect
             </Text>
           )}
@@ -148,7 +170,9 @@ export const Cover = memo(function Cover({ p }: { p: Profile }) {
                 style={{
                   fontSize: 14,
                   fontWeight: "600",
-                  color: shared.length ? "#5EEAD4" : "#E5E2FB",
+                  color: shared.length
+                    ? fixedColors.hex5EEAD4
+                    : fixedColors.hexE5E2FB,
                 }}
               >
                 {shared.length
@@ -169,10 +193,10 @@ export const Cover = memo(function Cover({ p }: { p: Profile }) {
                       paddingHorizontal: 12,
                       paddingVertical: 6,
                       borderRadius: 16,
-                      backgroundColor: "#FFFFFF2E",
+                      backgroundColor: fixedColors.hexFFFFFF2E,
                       fontSize: 15,
                       fontWeight: "600",
-                      color: "#FFFFFF",
+                      color: fixedColors.hexFFFFFF,
                     }}
                   >
                     {x}
@@ -189,10 +213,10 @@ export const Cover = memo(function Cover({ p }: { p: Profile }) {
             borderRadius: 22,
             alignItems: "center",
             justifyContent: "center",
-            backgroundColor: "#FFFFFF2E",
+            backgroundColor: fixedColors.hexFFFFFF2E,
           }}
         >
-          <ChevronUp color="#FFFFFF" size={24} />
+          <ChevronUp color={fixedColors.hexFFFFFF} size={24} />
         </View>
       </View>
     </LinearGradient>
@@ -225,7 +249,12 @@ export function PersonRow({
   // The newest message still on its way, or that failed.
   unsent?: Pending;
   // The likeliest next step, without opening the profile.
-  quick?: { text: string; disabled?: boolean; on: () => void };
+  quick?: {
+    text: string;
+    Icon: LucideIcon;
+    disabled?: boolean;
+    on: () => void;
+  };
   // Turns down a request.
   decline?: () => void;
   on: () => void;
@@ -355,6 +384,7 @@ export function PersonRow({
         <Btn
           small
           primary
+          Icon={quick.Icon}
           label={quick.text + " " + p.Name}
           disabled={quick.disabled}
           on={quick.on}
@@ -515,7 +545,7 @@ export function Card({
               height: size,
               borderWidth: 1.5,
               borderRadius: size / 2,
-              borderColor: "#FFFFFF22",
+              borderColor: fixedColors.hexFFFFFF22,
             }}
           />
         ))}
@@ -524,7 +554,7 @@ export function Card({
             <Gallery items={photos} name={p.Name} />
             <LinearGradient
               pointerEvents="none"
-              colors={["#0B0D1200", "#0B0D12E6"]}
+              colors={[fixedColors.hex0B0D1200, fixedColors.hex0B0D12E6]}
               style={{
                 position: "absolute",
                 left: 0,
@@ -541,7 +571,7 @@ export function Card({
             adjustsFontSizeToFit
             minimumFontScale={0.6}
             style={{
-              color: "#FFFFFF",
+              color: fixedColors.hexFFFFFF,
               fontSize: 32,
               letterSpacing: -1,
               fontWeight: "700",
@@ -549,7 +579,13 @@ export function Card({
           >
             {p.Name}
           </Text>
-          <Text style={{ fontSize: 16, lineHeight: 23, color: "#E5E2FB" }}>
+          <Text
+            style={{
+              fontSize: 16,
+              lineHeight: 23,
+              color: fixedColors.hexE5E2FB,
+            }}
+          >
             {["@" + p.Handle, p.City, p.Country].filter(Boolean).join("  ·  ")}
           </Text>
         </View>

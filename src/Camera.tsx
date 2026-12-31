@@ -1,3 +1,4 @@
+import { fixedColors } from "./theme";
 import React, { useEffect, useRef, useState } from "react";
 import {
   AppState,
@@ -65,7 +66,7 @@ export function Camera({
     height: (width * 4) / 3,
     borderRadius: 24,
     overflow: "hidden",
-    backgroundColor: "#191C27",
+    backgroundColor: fixedColors.hex191C27,
   } as const;
   if (!access?.granted || broken)
     return (
@@ -75,7 +76,11 @@ export function Camera({
         >
           {(broken || access) && (
             <Text
-              style={{ color: "#FFFFFF", fontSize: 18, textAlign: "center" }}
+              style={{
+                color: fixedColors.hexFFFFFF,
+                fontSize: 18,
+                textAlign: "center",
+              }}
             >
               {broken
                 ? "The camera isn’t available right now."
@@ -126,7 +131,11 @@ export function Camera({
             />
             {flash === "auto" && (
               <Text
-                style={{ color: "#FFFFFF", fontSize: 13, textAlign: "center" }}
+                style={{
+                  color: fixedColors.hexFFFFFF,
+                  fontSize: 13,
+                  textAlign: "center",
+                }}
               >
                 Auto
               </Text>
@@ -152,8 +161,8 @@ export function Camera({
             height: 80,
             borderRadius: 40,
             borderWidth: 5,
-            borderColor: "#B9A1FF",
-            backgroundColor: "#FFFFFF",
+            borderColor: fixedColors.hexB9A1FF,
+            backgroundColor: fixedColors.hexFFFFFF,
             opacity: !ready || busy ? 0.45 : 1,
             transform: [{ scale: pressed ? 0.93 : 1 }],
           })}
