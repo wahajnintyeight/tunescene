@@ -786,6 +786,7 @@ function Tabs({
               flexDirection: "row",
               justifyContent: "space-between",
               alignItems: "center",
+              marginTop: 16,
             }}
           >
             <View style={{ flex: 1 }}>
