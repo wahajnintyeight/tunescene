@@ -38,8 +38,12 @@ rest of the gateway.
 - `GET /music/search?q=&type=songs|albums|artists&limit=20` (max 40)
   -> `{Items: Music[], More: bool}`. Ask again with a larger limit for more.
 - `GET /music/albums/{id}` -> `{ID, Title, Artists, Artwork, Year, Tracks: Music[]}`
+- `GET /music/charts?country=PK` -> `{Items: Music[], More: false}`, the artists
+  played most in a country. Without a country, or where there is no chart, it is
+  the global one.
 - `GET /music/artists/{id}` -> `{ID, Name, Artwork, About, Songs: Music[],
-Albums: Music[], Singles: Music[], Partial: bool}`. Partial is true when the
+Albums: Music[], Singles: Music[], Related: Music[], Partial: bool}`. Related
+lists similar artists. Partial is true when the
   provider gave only some releases.
 
 `Music = {ID, Type: "song"|"album"|"artist", Title, Artists: [{ID, Name}],

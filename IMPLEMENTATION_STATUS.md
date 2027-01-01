@@ -16,7 +16,7 @@
 - While a live connection cannot open, the app asks for new messages and requests every five seconds.
 - A new profile starts with the Google display name and a suggested username, both editable, and offers the Google photo as a button. Only blanks are filled. Birth date is always entered by hand.
 - Up to six ordered profile photos from an in-app camera or the library, with a 4:5 cropper (drag, pinch, rotate, flip), upload progress, main photo, removal, retry and onboarding selection. Photos appear on discovery cards, people lists, chats and full profiles. Up to four editable profile widgets.
-- Artist, song and album search in the “On repeat” profile step, using the public iTunes Search API directly from the app. Results can be added to profile taste tags and opened in Apple Music.
+- Cover picker for artists, songs and albums in the “On repeat” profile step, using the listening room catalogue (ytmusicapi). It starts with similar artists to earlier picks and the artists popular in the member’s country, adds similar artists under each pick, and lists songs and albums by picked artists. Results mount in rows over successive frames to show the first rows sooner. Anything missing can be typed. Profiles show the covers, shared ones first.
 - Movie search in the “On screen” profile step uses the same public catalog and adds selected titles to movie tags.
 - Connect, update and disconnect Spotify from Settings when the build enables it. Top artists and songs appear on the full profile.
 - Photos load from short-lived signed S3 links issued after the gateway's visibility and block checks, or inline from gateways without S3.
@@ -47,7 +47,7 @@
 - Go gateway compilation and disposable MongoDB replica-set tests with simulated authentication. Includes privacy, age gate, pagination, access before mutual consent, duplicate events, live signal, room membership, block enforcement, deletion and simulated Expo tickets.
 
 - Android and iOS Jest presets ran React Native flows with 37 local profiles per run over HTTP and WebSockets. Tests cover profile edits, discovery, privacy, search, undo, acceptance, chat, recommendations, reports, blocking, account deletion and return sign-in. Native controls, storage and identity providers are simulated.
-- Music search result grouping, store fallback, caching, rate-limit and error messages are covered with canned iTunes responses.
+- The music picker, its similar artists, same-titled songs, typed picks, errors and saving to an older gateway are covered with canned catalogue responses.
 - Connect Spotify is covered with a stand-in Spotify in gateway and UI tests, and on a Pixel 4 through Expo Go. It has not run against the real Spotify.
 
 - Photo and widget UI tests on both Jest presets against an in-memory stand-in with a simulated picker and image encoder.

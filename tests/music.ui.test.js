@@ -1,47 +1,123 @@
 const React = require("react");
+const { Text } = require("react-native");
 const {
   render,
+  act,
   fireEvent,
-  waitFor,
   cleanup,
 } = require("@testing-library/react-native");
+const { QueryClient, QueryClientProvider } = require("@tanstack/react-query");
 jest.mock("react-native-reanimated", () => require("./motion"));
 jest.mock(
   "lucide-react-native",
   () => new Proxy({}, { get: () => () => null }),
 );
-const { MusicSearch } = require("../src/MusicSearch");
-const {
-  musicMarket,
-  musicResults,
-  searchMusic,
-  tagName,
-} = require("../src/music");
-const h = React.createElement;
-const song = (artist, track, album, id = 1) => ({
-  artistId: id,
-  artistName: artist,
-  collectionId: album.length,
-  collectionName: album,
-  trackId: track.length,
-  trackName: track,
-  trackViewUrl: "https://music.apple.com/us/album/1",
+const { MusicTaste, grow } = require("../src/MusicTaste");
+const { TagSection } = require("../src/People");
+const { RequestProvider } = require("../src/images");
+const { musicMarket, putProfile, tagName } = require("../src/music");
+const { addTags, setPick } = require("../src/model");
+
+const item = (Type, ID, Title, by) => ({
+  ID,
+  Type,
+  Title,
+  Artists: by ? [{ ID: "x", Name: by }] : null,
+  Album: null,
+  Artwork: `https://lh3.googleusercontent.com/${ID}=w600-h600`,
+  Playable: true,
 });
-const reply = (results, status = 200) => ({
-  ok: status === 200,
-  status,
-  json: async () => ({ results }),
+const star = (ID) => item("artist", ID, "Star " + ID);
+const fail = (status) => Object.assign(Error("no"), { status });
+const similar = { A: ["S1", "S2", "S3", "S4"], M: ["N1", "N2"] };
+let cache, screen, asked, answer, taste;
+beforeEach(() => {
+  asked = [];
+  answer = (path) => {
+    if (path.startsWith("/music/charts"))
+      return { Items: ["A", "B", "C", "D"].map(star), More: false };
+    const id = path.match(/^\/music\/artists\/(.+)/)?.[1];
+    if (id)
+      return {
+        ID: id,
+        Name: "Star " + id,
+        Songs: [
+          item("song", "song" + id, "Hello", "Star " + id),
+          item("song", "more" + id, "Only " + id, "Star " + id),
+        ],
+        Albums: [item("album", "album" + id, "Album " + id, "Star " + id)],
+        Singles: [],
+        Related: (similar[id] ?? []).map(star),
+      };
+    throw fail(404);
+  };
 });
-const names = (items, type) =>
-  items.filter((i) => i.type === type).map((i) => i.name);
-beforeEach(() => (global.fetch = jest.fn()));
-afterEach(cleanup);
-function show(props = {}) {
-  const onChoose = jest.fn();
-  return { ...render(h(MusicSearch, { onChoose, ...props })), onChoose };
+afterEach(() => {
+  cleanup();
+  cache?.clear();
+});
+function Form({ start, country = "Pakistan" }) {
+  const [v, set] = React.useState(start);
+  taste = v;
+  return (
+    <MusicTaste
+      tags={v.tags}
+      picks={v.picks}
+      country={country}
+      set={(kind, name, pick) =>
+        set((v) => ({
+          tags: {
+            ...v.tags,
+            [kind]: pick
+              ? addTags(v.tags[kind] ?? [], [name])
+              : v.tags[kind].filter((x) => x !== name),
+          },
+          picks: setPick(v.picks, kind, name, pick?.ID ? pick : undefined),
+        }))
+      }
+    >
+      <Text>Genre list</Text>
+    </MusicTaste>
+  );
 }
-const type = (ui, text) =>
-  fireEvent.changeText(ui.getByLabelText("Search music"), text);
+async function open(start = { tags: {}, picks: [] }, props) {
+  cache = new QueryClient({ defaultOptions: { queries: { gcTime: 0 } } });
+  const request = async (path) => {
+    asked.push(path);
+    return answer(path);
+  };
+  screen = render(
+    <QueryClientProvider client={cache}>
+      <RequestProvider value={request}>
+        <Form start={start} {...props} />
+      </RequestProvider>
+    </QueryClientProvider>,
+  );
+  await settle();
+}
+// React Query tells the screen about replies a moment later.
+const settle = () => act(() => new Promise((r) => setTimeout(r, 30)));
+async function tap(label) {
+  fireEvent.press(screen.getByLabelText(label));
+  await settle();
+}
+const type = (text) =>
+  fireEvent.changeText(screen.getByLabelText("Search music"), text);
+const stars = () =>
+  screen.queryAllByLabelText(/^Star /).map((x) => x.props.accessibilityLabel);
+const on = (label) =>
+  screen.getByLabelText(label).props.accessibilityState.selected;
+
+test("genres have a tab of their own", async () => {
+  await open({ tags: { genres: ["Pop"] }, picks: [] });
+  expect(screen.queryByText("Genre list")).toBeNull();
+  screen.getByText("Genres 1");
+  await tap("Genres");
+  screen.getByText("Genre list");
+  expect(screen.queryByLabelText("Search music")).toBeNull();
+  await tap("Artists");
+  screen.getByLabelText("Star A");
+});
 
 test("market comes from the device locale", () => {
   expect(musicMarket("es-ES")).toBe("ES");
@@ -54,109 +130,176 @@ test("names become a single tag the gateway accepts", () => {
   expect(tagName({ name: "é".repeat(80) })).toBe("é".repeat(60));
 });
 
-test("one song search yields artists, songs and albums", () => {
-  const items = musicResults(
-    [
-      song("Björk & ROSALÍA", "Oral", "Oral - Single"),
-      song("Björk", "Army of Me", "Post"),
-      song("Björk", "Army of Me", "Greatest Hits"),
-      song("Someone Else", "Jóga", "Covers - EP", 2),
-    ],
-    "bjork",
-  );
-  expect(items[0]).toMatchObject({ type: "artist", name: "Björk" });
-  expect(names(items, "artist")).toEqual(["Björk"]);
-  expect(names(items, "track")).toEqual(["Oral", "Army of Me", "Jóga"]);
-  expect(names(items, "album")).toEqual(["Post", "Greatest Hits"]);
+test("similar artists arrive as whole rows under the one picked", () => {
+  const list = ["A", "B", "C", "D"].map(star);
+  const ids = (picked) =>
+    grow(list, picked.map(star), (id) => similar[id]?.map(star))
+      .map((m) => m.ID)
+      .join(" ");
+  expect(ids(["A"])).toBe("A B C S1 S2 S3 D");
+  expect(ids(["B"])).toBe("A B C D");
+  // One found by searching leads, with its own similar artists beside it.
+  expect(ids(["M"])).toBe("M N1 N2 A B C D");
 });
 
-test("guests and partial words do not crowd out the artist", () => {
-  const items = musicResults(
-    [
-      song("Charli xcx & Troye Sivan", "1999", "Charli"),
-      song("BTS & Charli xcx", "Dream Glow", "BTS World", 2),
-      song("Charli xcx", "Apple", "BRAT"),
-      song("Addison Rae", "Von Dutch", "AR", 3),
-    ],
-    "Charli xcx",
-  );
-  expect(names(items, "artist")).toEqual(["Charli xcx"]);
-  const albums = items.filter((i) => i.type === "album");
-  expect(albums.map((i) => i.name)).toEqual(["Charli", "BRAT"]);
-  expect(albums[0].subtitle).toBe("Charli xcx");
-});
-
-test("an exact album title comes first and brings its artist", () => {
-  const items = musicResults(
-    [song("Mazzy Star", "Roseblood", "Among My Swan")],
-    "among my swan",
-  );
-  expect(items[0]).toMatchObject({ type: "album", name: "Among My Swan" });
-  expect(names(items, "artist")).toEqual(["Mazzy Star"]);
-});
-
-test("falls back to the US store and reuses recent results", async () => {
-  global.fetch
-    .mockResolvedValueOnce(reply([], 400))
-    .mockResolvedValue(reply([song("Tamino", "Habibi", "Amir")]));
-  expect(names(await searchMusic("Tamino", "KP"), "artist")).toEqual([
-    "Tamino",
+test("popular artists in the member's country are picked by cover", async () => {
+  await open();
+  expect(asked).toEqual(["/music/charts?country=PK"]);
+  expect(stars()).toEqual(["Star A", "Star B", "Star C", "Star D"]);
+  await tap("Star A");
+  expect(taste.tags.artists).toEqual(["Star A"]);
+  expect(taste.picks).toEqual([
+    {
+      Kind: "artists",
+      ID: "A",
+      Name: "Star A",
+      By: "",
+      Artwork: star("A").Artwork,
+    },
   ]);
-  await searchMusic("tamino", "US");
-  expect(global.fetch).toHaveBeenCalledTimes(2);
-  expect(global.fetch.mock.calls[1][0]).toContain("country=US");
-});
-
-test("search adds the chosen item", async () => {
-  global.fetch.mockResolvedValue(reply([song("Robyn", "Talk To Me", "X")]));
-  const ui = show();
-  type(ui, "Talk To Me");
-  fireEvent.press(
-    await ui.findByLabelText("Add track Talk To Me", {}, { timeout: 3000 }),
+  expect(on("Star A")).toBe(true);
+  expect(stars().slice(0, 6)).toEqual(
+    ["A", "B", "C", "S1", "S2", "S3"].map((x) => "Star " + x),
   );
-  expect(ui.onChoose.mock.calls[0][0]).toMatchObject({
-    type: "track",
-    name: "Talk To Me",
-    subtitle: "Robyn",
-  });
-  expect(global.fetch).toHaveBeenCalledTimes(1);
+  // Taking it off leaves the covers where they are.
+  await tap("Remove Star A");
+  expect(taste).toEqual({ tags: { artists: [] }, picks: [] });
+  expect(stars()).toHaveLength(7);
 });
 
-test("autocorrect on Enter does not change the search", () => {
+test("earlier picks lead with similar artists", async () => {
+  const pick = { Kind: "artists", ID: "A", Name: "Star A", By: "" };
+  await open({ tags: { artists: ["Star A"] }, picks: [pick] });
+  expect(stars().slice(0, 4)).toEqual(
+    ["S1", "S2", "S3", "S4"].map((x) => "Star " + x),
+  );
+});
+
+test("songs and albums come from picked artists, and a title is not enough", async () => {
+  await open();
+  await tap("Songs");
+  screen.getByText("Pick an artist to see their songs, or search.");
+  await tap("Artists");
+  await tap("Star A");
+  await tap("Star B");
+  await tap("Songs");
+  await tap("Hello, Star A");
+  expect(on("Hello, Star A")).toBe(true);
+  expect(on("Hello, Star B")).toBe(false);
+  // Choosing the other one replaces it.
+  await tap("Hello, Star B");
+  expect(on("Hello, Star A")).toBe(false);
+  expect(taste.tags.songs).toEqual(["Hello"]);
+  expect(taste.picks.filter((m) => m.Kind === "songs")).toHaveLength(1);
+  await tap("Albums");
+  await tap("Album A, Star A");
+  expect(taste.tags.albums).toEqual(["Album A"]);
+});
+
+test("searching uses the shared catalogue for the open tab", async () => {
+  const base = answer;
+  answer = (path) =>
+    path.startsWith("/music/search")
+      ? { Items: [star("M")], More: false }
+      : base(path);
+  await open();
+  type("mits");
+  type("mitski");
+  await screen.findByLabelText("Star M");
+  await tap("Star M");
+  expect(asked.filter((p) => p.startsWith("/music/search"))).toEqual([
+    "/music/search?q=mitski&type=artists&limit=18",
+  ]);
+  await act(async () => type(""));
+  await screen.findByLabelText("Star A");
+  expect(stars().slice(0, 3)).toEqual(["Star M", "Star N1", "Star N2"]);
+});
+
+test("anything can still be added by hand", async () => {
+  const base = answer;
+  let status = 0;
+  answer = (path) => {
+    if (!path.startsWith("/music/search")) return base(path);
+    if (status) throw fail(status);
+    return { Items: [], More: false };
+  };
+  await open();
+  type("My, Band");
+  await screen.findByText("No matches.");
+  await tap("Add artist My Band");
+  expect(taste).toEqual({ tags: { artists: ["My Band"] }, picks: [] });
+  expect(screen.getByLabelText("Search music").props.value).toBe("");
+  status = 429;
+  type("other");
+  await screen.findByText(/Wait a minute/);
+  screen.getByLabelText("Add artist other");
+});
+
+test("an older gateway without charts still lets people search", async () => {
+  answer = () => {
+    throw fail(404);
+  };
+  await open();
+  screen.getByText("Search for artists you love.");
+});
+
+test("sixty picks is the most", async () => {
+  await open({
+    tags: { artists: Array.from({ length: 60 }, (_, i) => "Artist " + i) },
+    picks: [],
+  });
+  screen.getByText("60 is the most you can pick.");
+  await tap("Star A");
+  expect(taste.tags.artists).toHaveLength(60);
+});
+
+test("autocorrect on Enter does not change the search", async () => {
   const now = jest.spyOn(Date, "now").mockReturnValue(1000);
-  const ui = show();
-  const field = () => ui.getByLabelText("Search music");
-  type(ui, "overagain");
+  await open();
+  const field = () => screen.getByLabelText("Search music");
+  type("overagain");
   now.mockReturnValue(5000);
   fireEvent(field(), "submitEditing");
   expect(field().props.value).toBe("overagain");
-  type(ui, "over again");
+  type("over again");
   fireEvent(field(), "submitEditing");
   expect(field().props.value).toBe("overagain");
   now.mockRestore();
 });
 
-test("added items are marked and cannot be added twice", async () => {
-  global.fetch.mockResolvedValue(reply([song("Robyn", "Dopamine", "Y")]));
-  const ui = show({ isAdded: () => true });
-  type(ui, "Dopamine");
-  fireEvent.press(
-    await ui.findByLabelText("Added track Dopamine", {}, { timeout: 3000 }),
-  );
-  expect(ui.onChoose).not.toHaveBeenCalled();
+test("a gateway that refuses covers still saves the picks", async () => {
+  const p = { Name: "Ari", Tags: {}, Music: [] };
+  const request = jest.fn(async (_, __, body) => {
+    if (body.Music) throw fail(400);
+    return body;
+  });
+  expect(await putProfile(request, p)).toEqual({ Name: "Ari", Tags: {} });
+  expect(request).toHaveBeenCalledTimes(2);
+  const busy = jest.fn().mockRejectedValue(fail(409));
+  await expect(putProfile(busy, p)).rejects.toMatchObject({ status: 409 });
+  expect(busy).toHaveBeenCalledTimes(1);
 });
 
-test("empty, failed and rate-limited searches explain themselves", async () => {
-  const ui = show();
-  const wait = { timeout: 3000 };
-  global.fetch.mockResolvedValueOnce(reply([]));
-  type(ui, "not a match");
-  await waitFor(() => expect(global.fetch).toHaveBeenCalled(), wait);
-  await ui.findByText(/^No matches/, {}, wait);
-  global.fetch.mockRejectedValueOnce(new Error("offline"));
-  type(ui, "second query");
-  await ui.findByText(/unavailable right now/, {}, wait);
-  global.fetch.mockResolvedValueOnce(reply([], 403));
-  type(ui, "third query");
-  await ui.findByText(/Too many searches/, {}, wait);
+test("profiles show covers, with shared ones first", () => {
+  const pick = (Name) => ({
+    Kind: "artists",
+    ID: "1",
+    Name,
+    By: "",
+    Artwork: star("A").Artwork,
+  });
+  screen = render(
+    <TagSection
+      name="artists"
+      items={["Mitski", "Typed", "Tamino"]}
+      picks={["Mitski", "Tamino"].map(pick)}
+      shared={["tamino"]}
+    />,
+  );
+  expect(
+    screen
+      .getAllByLabelText(/^(Mitski|Tamino)/)
+      .map((x) => x.props.accessibilityLabel),
+  ).toEqual(["Tamino, you both picked this", "Mitski"]);
+  screen.getByText("Typed");
 });

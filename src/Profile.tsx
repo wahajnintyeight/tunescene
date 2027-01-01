@@ -14,6 +14,7 @@ import {
   blank,
   cleanWidgets,
   profileProblems,
+  setPick,
   spelledDate,
   suggestHandle,
   tags,
@@ -36,10 +37,8 @@ import {
   confirm,
   failure,
 } from "./ui";
-import { MusicSearch } from "./MusicSearch";
+import { MusicTaste } from "./MusicTaste";
 import { MovieSearch } from "./MovieSearch";
-import { tagName } from "./music";
-const tagKey = { artist: "artists", track: "songs", album: "albums" } as const;
 const steps = [
   "The basics",
   "On repeat",
@@ -66,9 +65,6 @@ const sections = [
 // the rest wait behind a button until they are wanted.
 const examples: Record<string, string> = {
   languages: "Add a language",
-  artists: "Add an artist",
-  songs: "Add a song",
-  albums: "Add an album",
   genres: "Add a genre",
   "curious about": "Add something new to try",
   movies: "Add a movie",
@@ -81,17 +77,30 @@ const examples: Record<string, string> = {
   intentions: "Add your own",
 };
 const ideas: Record<string, string[]> = {
-  genres: ["Pop", "Hip hop", "Indie", "Rock", "R&B", "Electronic", "Jazz"],
+  genres: [
+    "Pop",
+    "Hip hop",
+    "Indie",
+    "Rock",
+    "R&B",
+    "Electronic",
+    "Jazz",
+    "K-Pop",
+    "Latin",
+    "Bollywood",
+    "Afrobeats",
+    "Metal",
+    "Soul",
+    "Folk",
+    "Country",
+    "Classical",
+    "Punk",
+  ],
   "film genres": ["Drama", "Comedy", "Horror", "Sci-fi", "Romance", "Thriller"],
 };
-const extra = [
-  "albums",
-  "curious about",
-  "directors",
-  "actors",
-  "watched",
-  "watchlist",
-];
+// Picked by their covers instead.
+const covered = ["artists", "songs", "albums"];
+const extra = ["directors", "actors", "watched", "watchlist"];
 const sentence = (s: string) => s[0].toUpperCase() + s.slice(1);
 // Shown under the required fields while creating a profile.
 const hints: Record<string, string> = {
@@ -194,7 +203,8 @@ export function Editor({
     Secure.setItemAsync(
       draftKey,
       JSON.stringify({
-        p,
+        // Covers are long links, and this store only holds little.
+        p: { ...p, Music: p.Music?.map((m) => ({ ...m, Artwork: "" })) },
         values: finished,
         step,
         photos: photos.map((d) => d.uri),
@@ -261,6 +271,21 @@ export function Editor({
     return true;
   });
   if (!ready) return <T>Restoring draft…</T>;
+  const lists = sections[step]
+    .filter((k) => !covered.includes(k))
+    .filter((k) => all || !extra.includes(k) || finished[k]?.length)
+    .map((k) => (
+      <TagField
+        key={k}
+        label={k === "intentions" ? "Something else" : sentence(k)}
+        placeholder={examples[k]}
+        ideas={ideas[k]}
+        items={values[k] ?? []}
+        text={typing[k] ?? ""}
+        set={(list) => change((v) => ({ ...v, [k]: list }))}
+        type={(s) => type((t) => ({ ...t, [k]: s }))}
+      />
+    ));
   return (
     <PageView
       key={step}
@@ -360,14 +385,14 @@ export function Editor({
             />
           ),
         )}
-      {step < 4 && (
+      {step < 4 && step !== 1 && (
         <T tone="muted">
           {
             [
               current
                 ? "Your birth date stays private and can’t be changed."
                 : "You can change everything except your birth date later.",
-              "Search, or type your own. You choose what to share later.",
+              "",
               "Search, or type your own. Watched and watchlist are always private.",
               "Choose as many as you like, or add your own.",
             ][step]
@@ -406,20 +431,28 @@ export function Editor({
         </Row>
       )}
       {step === 1 && (
-        <MusicSearch
-          isAdded={(item) =>
-            (values[tagKey[item.type]] ?? []).some(
-              (value) => value.toLowerCase() === tagName(item).toLowerCase(),
-            )
-          }
-          onChoose={(item) => {
-            const key = tagKey[item.type];
-            change({
-              ...values,
-              [key]: addTags(values[key] ?? [], [tagName(item)]),
-            });
+        <MusicTaste
+          tags={values}
+          picks={p.Music}
+          country={p.Country}
+          set={(kind, name, pick) => {
+            change((v) => ({
+              ...v,
+              [kind]: pick
+                ? addTags(v[kind] ?? [], [name])
+                : (v[kind] ?? []).filter(
+                    (x) => x.toLowerCase() !== name.toLowerCase(),
+                  ),
+            }));
+            set((p) => ({
+              ...p,
+              // Typed by hand, so there is no cover to keep.
+              Music: setPick(p.Music, kind, name, pick?.ID ? pick : undefined),
+            }));
           }}
-        />
+        >
+          {lists}
+        </MusicTaste>
       )}
       {step === 2 && (
         <MovieSearch
@@ -436,26 +469,11 @@ export function Editor({
           }
         />
       )}
-      {sections[step]
-        .filter((k) => all || !extra.includes(k) || finished[k]?.length)
-        .map((k) => (
-          <TagField
-            key={k}
-            label={k === "intentions" ? "Something else" : sentence(k)}
-            placeholder={examples[k]}
-            ideas={ideas[k]}
-            items={values[k] ?? []}
-            text={typing[k] ?? ""}
-            set={(list) => change((v) => ({ ...v, [k]: list }))}
-            type={(s) => type((t) => ({ ...t, [k]: s }))}
-          />
-        ))}
+      {step !== 1 && lists}
       {!all && sections[step].some((k) => extra.includes(k)) && (
         <Row>
           <Btn small on={() => showAll(true)}>
-            {step === 1
-              ? "Add albums and more"
-              : "Add directors, actors and more"}
+            Add directors, actors and more
           </Btn>
         </Row>
       )}

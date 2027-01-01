@@ -83,22 +83,31 @@ global.WebSocket = class extends Socket {
 global.fetch = (address, opt) =>
   new Promise((resolve, reject) => {
     const endpoint = new URL(address);
-    if (endpoint.hostname === "itunes.apple.com")
+    if (endpoint.origin !== url) throw Error("Unexpected network destination");
+    // The song catalogue is a separate service that does not run here.
+    if (endpoint.pathname.startsWith("/music/")) {
+      const song = endpoint.searchParams.get("type") === "songs";
+      const Items = song
+        ? [
+            {
+              ID: "abcdefghijk",
+              Type: "song",
+              Title: "My Love Mine All Mine",
+              Artists: [{ ID: "UC1", Name: "Mitski" }],
+              Artwork: "",
+            },
+          ]
+        : [{ ID: "UC1", Type: "artist", Title: "Mitski", Artwork: "" }];
+      const body = endpoint.pathname.startsWith("/music/artists/")
+        ? { ID: "UC1", Songs: [], Albums: [], Singles: [], Related: [] }
+        : { Items, More: false };
       return resolve({
         ok: true,
         status: 200,
-        json: async () => ({
-          results: [
-            {
-              artistId: 1,
-              artistName: "Mitski",
-              trackId: 2,
-              trackName: "My Love Mine All Mine",
-            },
-          ],
-        }),
+        json: async () => body,
+        text: async () => JSON.stringify(body),
       });
-    if (endpoint.origin !== url) throw Error("Unexpected network destination");
+    }
     const req = http.request(
       endpoint,
       { method: opt.method, headers: opt.headers },
@@ -181,13 +190,12 @@ test("adult onboarding, pass, undo, incoming request, live session, report, bloc
   await icon("Spain");
   await tap("Continue");
   await shown("On repeat");
-  fill("Artists", "West,");
-  fill("Search music", "Mitski");
-  await shown("My Love Mine All Mine");
-  fireEvent.press(screen.getByLabelText("Add artist Mitski"));
-  fireEvent.press(screen.getByLabelText("Add track My Love Mine All Mine"));
-  for (const x of ["West", "Mitski", "My Love Mine All Mine"])
-    screen.getByLabelText("Remove " + x);
+  await icon("Mitski");
+  screen.getByLabelText("Remove Mitski");
+  await icon("Songs");
+  fill("Search music", "My Love");
+  await icon("My Love Mine All Mine, Mitski");
+  screen.getByLabelText("Remove My Love Mine All Mine");
   await tap("Continue");
   await shown("On screen");
   fill("Movies", "Arrival");

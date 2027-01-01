@@ -19,6 +19,14 @@ export type SpotifyTaste = {
   Songs: SpotifyPick[];
   Updated: string;
 };
+// What the catalogue says about an artist, song or album in Tags. Name is the tag.
+export type MusicPick = {
+  Kind: string;
+  ID: string;
+  Name: string;
+  By: string;
+  Artwork: string;
+};
 export type Profile = {
   ID: string;
   Name: string;
@@ -46,6 +54,7 @@ export type Profile = {
   // Who to see in Discover. Private, and missing until the member saves some.
   // An empty country means everywhere.
   Preferences?: { Country: string };
+  Music?: MusicPick[] | null;
 };
 export type Attachment = {
   ID: string;
@@ -156,6 +165,22 @@ export const addTags = (list: string[], more: string[]) =>
       all.some((y) => y.toLowerCase() === x.toLowerCase()) ? all : [...all, x],
     list,
   );
+const same = (a: string, b: string) => a.toLowerCase() === b.toLowerCase();
+export const pickFor = (
+  picks: MusicPick[] | null | undefined,
+  kind: string,
+  name: string,
+) => picks?.find((m) => m.Kind === kind && same(m.Name, name));
+// Adds or replaces what is known about a tag, or forgets it without a pick.
+export const setPick = (
+  picks: MusicPick[] | null | undefined,
+  kind: string,
+  name: string,
+  pick?: MusicPick,
+) => [
+  ...(picks ?? []).filter((m) => m.Kind !== kind || !same(m.Name, name)),
+  ...(pick ? [pick] : []),
+];
 // Starts a username from a display name. The number makes a clash less likely.
 // Names without enough Latin letters get no suggestion.
 export function suggestHandle(

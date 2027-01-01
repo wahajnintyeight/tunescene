@@ -20,6 +20,8 @@ import {
   dayName,
   favorites,
   messageText,
+  pickFor,
+  type MusicPick,
   type Profile,
   type Talk,
 } from "./model";
@@ -27,6 +29,7 @@ import type { Pending } from "./outbox";
 import { Gallery, Photo, type Picture } from "./images";
 import { Widgets } from "./Widgets";
 import { SpotifyPicks } from "./Spotify";
+import { Art } from "./listening/Browse";
 
 const covers = [
   [fixedColors.hex48347C, fixedColors.hex21234A],
@@ -465,20 +468,72 @@ function Chip({ text, match }: { text: string; match: boolean }) {
     </View>
   );
 }
+function MusicCover({
+  pick,
+  name,
+  match,
+}: {
+  pick: MusicPick;
+  name: string;
+  match: boolean;
+}) {
+  const c = useColors();
+  const round = pick.Kind === "artists";
+  return (
+    <View
+      accessible
+      accessibilityLabel={[name, pick.By, match && "you both picked this"]
+        .filter(Boolean)
+        .join(", ")}
+      style={{ width: 76, gap: 4, alignItems: "center" }}
+    >
+      <View
+        style={{
+          padding: 2,
+          borderWidth: 2,
+          borderRadius: round ? 38 : 14,
+          borderColor: match ? c.mint : "transparent",
+        }}
+      >
+        <Art uri={pick.Artwork} size={68} round={round} />
+      </View>
+      <Text
+        numberOfLines={1}
+        style={{
+          fontSize: 12,
+          fontWeight: match ? "700" : "500",
+          color: match ? c.mint : c.ink,
+        }}
+      >
+        {name}
+      </Text>
+    </View>
+  );
+}
+// More than this is a wall of pictures. The rest are named below.
+const coversShown = 6;
 export function TagSection({
   name,
   items,
+  picks,
   shared,
   note,
 }: {
   name: string;
   items: string[];
+  // Covers for music.
+  picks?: MusicPick[] | null;
   // Go sends null when nothing is shared.
   shared?: string[] | null;
   note?: string;
 }) {
   const c = useColors();
   const common = new Set((shared ?? []).map((s) => s.trim().toLowerCase()));
+  const match = (x: string) => common.has(x.trim().toLowerCase());
+  const art = items
+    .filter((x) => pickFor(picks, name, x)?.Artwork)
+    .sort((a, b) => Number(match(b)) - Number(match(a)))
+    .slice(0, coversShown);
   const Icon = screenTags.includes(name)
     ? Clapperboard
     : name === "languages"
@@ -494,12 +549,27 @@ export function TagSection({
           {name[0].toUpperCase() + name.slice(1) + (note ? " · " + note : "")}
         </T>
       </View>
-      <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 8 }}>
-        {items.map((x) => {
-          const match = common.has(x.trim().toLowerCase());
-          return <Chip key={x} text={x} match={match} />;
-        })}
-      </View>
+      {!!art.length && (
+        <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 10 }}>
+          {art.map((x) => (
+            <MusicCover
+              key={x}
+              name={x}
+              pick={pickFor(picks, name, x)!}
+              match={match(x)}
+            />
+          ))}
+        </View>
+      )}
+      {items.length > art.length && (
+        <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 8 }}>
+          {items
+            .filter((x) => !art.includes(x))
+            .map((x) => (
+              <Chip key={x} text={x} match={match(x)} />
+            ))}
+        </View>
+      )}
     </View>
   );
 }
@@ -625,7 +695,13 @@ export function Card({
         <Widgets list={p.Widgets} />
         <SpotifyPicks taste={p.Spotify} />
         {sections.map(([k, v]) => (
-          <TagSection key={k} name={k} items={v} shared={p.Shared} />
+          <TagSection
+            key={k}
+            name={k}
+            items={v}
+            picks={p.Music}
+            shared={p.Shared}
+          />
         ))}
       </View>
     </View>

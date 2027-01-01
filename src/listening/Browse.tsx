@@ -46,6 +46,7 @@ export function Art({
   round?: boolean;
 }) {
   const c = useColors();
+  const borderRadius = round ? size / 2 : 10;
   // Google serves any size asked for. The full one is slow in a long list.
   const px = PixelRatio.getPixelSizeForLayoutSize(size);
   const sized = uri.replace(/=w\d+-h\d+/, `=w${px}-h${px}`);
@@ -54,8 +55,7 @@ export function Art({
       style={{
         width: size,
         height: size,
-        borderRadius: round ? size / 2 : 10,
-        overflow: "hidden",
+        borderRadius,
         alignItems: "center",
         justifyContent: "center",
         backgroundColor: c.soft,
@@ -67,7 +67,13 @@ export function Art({
           source={{ uri: sized }}
           fadeDuration={0}
           accessibilityIgnoresInvertColors
-          style={{ position: "absolute", width: size, height: size }}
+          // Rounding the picture itself is smoother than clipping it in a list.
+          style={{
+            position: "absolute",
+            width: size,
+            height: size,
+            borderRadius,
+          }}
         />
       )}
     </View>

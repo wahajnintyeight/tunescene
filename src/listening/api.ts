@@ -37,6 +37,8 @@ export type Artist = {
   Songs: Music[];
   Albums: Music[];
   Singles: Music[];
+  // Similar artists. Missing from older gateways.
+  Related?: Music[];
   // The catalogue gave only some of the releases.
   Partial: boolean;
 };
@@ -99,6 +101,14 @@ export const artist = (request: Request, id: string, signal?: AbortSignal) =>
     undefined,
     signal,
   );
+
+// The artists people in a country play most.
+export const chart = (
+  request: Request,
+  country: string,
+  signal?: AbortSignal,
+) =>
+  request<Found>("/music/charts?country=" + country, "GET", undefined, signal);
 
 export const credits = (m: { Artists: Credit[] | null }) =>
   (m.Artists ?? []).map((a) => a.Name).join(", ");

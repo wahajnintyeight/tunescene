@@ -74,6 +74,7 @@ import { EmailScreen } from "./EmailScreen";
 import { SettingsScreen } from "./Settings";
 import { askingList, chatList, usePeople } from "./lists";
 import { RequestProvider } from "./images";
+import { putProfile } from "./music";
 import type { Draft } from "./media";
 import { Card, PersonRow } from "./People";
 import { useBack } from "./ui";
@@ -360,7 +361,7 @@ function Home({ session, exit }: { session: Session; exit: () => void }) {
       </PageView>
     );
   async function save(p: Profile, photos: Draft[] = []) {
-    const me = await request<Profile>("/me", "PUT", p);
+    const me = await putProfile(request, p);
     await cache.cancelQueries({ queryKey: ["me"] });
     queue(photos);
     cache.setQueryData(["me"], me);

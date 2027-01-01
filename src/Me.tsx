@@ -153,6 +153,7 @@ export function Me({ me, open }: { me: Profile; open: (s: Screen) => void }) {
               key={k}
               name={k}
               items={v}
+              picks={me.Music}
               note={
                 ["watched", "watchlist"].includes(k) || me.Hidden?.includes(k)
                   ? "Only you"
