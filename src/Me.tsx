@@ -137,11 +137,9 @@ export function Me({ me, open }: { me: Profile; open: (s: Screen) => void }) {
         on={() => open("preferences")}
       >
         {me.Preferences?.Country ? (
-          <T>{"People from " + withFlag(me.Preferences.Country)}</T>
+          <T>{withFlag(me.Preferences.Country)}</T>
         ) : (
-          <T tone="muted">
-            Seeing people from anywhere. Choose the country you prefer.
-          </T>
+          <T tone="muted">Anywhere</T>
         )}
       </Section>
       <Section title="About" action="Edit about" on={() => open("profile")}>

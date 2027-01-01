@@ -14,6 +14,7 @@ module.exports = {
   useAnimatedStyle: (fn) => fn(),
   useFrameCallback: () => ({ setActive() {} }),
   useReducedMotion: () => true,
+  withDelay: (_, x) => x,
   withSpring: (x) => x,
   withTiming: (x) => x,
 };

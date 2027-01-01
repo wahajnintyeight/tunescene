@@ -2,12 +2,13 @@ import React, { useEffect, useMemo, useRef, useState } from "react";
 import { ActivityIndicator } from "react-native";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import * as Crypto from "expo-crypto";
-import { Compass } from "lucide-react-native";
+import { Compass, Globe, MapPin } from "lucide-react-native";
 import type { Request } from "./auth";
 import { ask } from "./ask";
 import { Buttons, Deck, UndoBtn, type Swipe } from "./Deck";
-import { discoverPath } from "./countries";
+import { countryNamed, discoverPath, flag } from "./countries";
 import { undoList, usePeople } from "./lists";
+import { liking } from "./matches";
 import {
   steady,
   undosLeft,
@@ -15,8 +16,21 @@ import {
   type Profile,
   type Undos,
 } from "./model";
-import { Btn, Empty, Segment, failure } from "./ui";
+import { Btn, Empty, IconBtn, failure } from "./ui";
 
+// The gateway takes 150 requests a minute. Someone swiping faster than that
+// waits in line here, rather than having cards come back.
+const pause = 5000,
+  tries = 14;
+async function patiently<T>(run: () => Promise<T>) {
+  for (let left = tries; ; left--)
+    try {
+      return await run();
+    } catch (e: any) {
+      if (e?.status !== 429 || !left) throw e;
+      await new Promise((done) => setTimeout(done, pause));
+    }
+}
 function spent(next?: string) {
   ask(
     "No undos left",
@@ -68,31 +82,46 @@ export function useDiscover(
   // The next page arrives well before the last card.
   const { hasNextPage, isFetching, isError, fetchNextPage } = list;
   useEffect(() => {
-    if (showing && people.length < 8 && hasNextPage && !isFetching && !isError)
+    if (showing && people.length < 15 && hasNextPage && !isFetching && !isError)
       void fetchNextPage();
   }, [showing, people.length, hasNextPage, isFetching, isError]);
 
   // In order, so an undo never overtakes its pass.
-  const line = useRef(Promise.resolve());
+  const line = useRef(Promise.resolve()),
+    queued = useRef(0),
+    stale = useRef(false);
+  function refresh() {
+    stale.current = false;
+    void cache.invalidateQueries({ queryKey: ["people", "/connections?"] });
+    void cache.invalidateQueries({ queryKey: ["people", "/requests"] });
+    void cache.invalidateQueries({ queryKey: ["chats"] });
+  }
   function send(p: Profile, Kind: string, failed: (e: any) => void) {
+    queued.current++;
     line.current = line.current.then(async () => {
       try {
-        const reply = await request<unknown>("/action", "POST", {
-          Peer: p.ID,
-          Kind,
-          Body: "",
-          Room: "",
-          Nonce: Crypto.randomUUID(),
-        });
+        const act = () =>
+          request<unknown>("/action", "POST", {
+            Peer: p.ID,
+            Kind,
+            Body: "",
+            Room: "",
+            Nonce: Crypto.randomUUID(),
+          });
+        // For an undo the same answer means that none are left.
+        const reply = await (Kind === "undo" ? act() : patiently(act));
         // Gateways without a limit answer true.
         if (Kind === "undo" && typeof reply === "object")
           cache.setQueryData(undoList(request).queryKey, reply as Undos);
         if (Kind !== "connect" && p.Relation !== "incoming") return;
-        void cache.invalidateQueries({ queryKey: ["people", "/connections?"] });
-        void cache.invalidateQueries({ queryKey: ["people", "/requests"] });
-        void cache.invalidateQueries({ queryKey: ["chats"] });
+        if (Kind === "connect") liking(p.ID);
+        stale.current = true;
+        // A likely match shows at once. The rest is read after the last swipe.
+        if (p.Relation === "incoming") refresh();
       } catch (e) {
         failed(e);
+      } finally {
+        if (!--queued.current && stale.current) refresh();
       }
     });
   }
@@ -151,6 +180,20 @@ export function useDiscover(
     },
   };
 }
+// Switches between the chosen country and everywhere. Its icon shows which.
+export function ScopeBtn({ deck }: { deck: ReturnType<typeof useDiscover> }) {
+  const { country, region, local } = deck;
+  if (!country) return null;
+  const known = countryNamed(country);
+  return (
+    <IconBtn
+      Icon={region ? MapPin : Globe}
+      emoji={region && known ? flag(known.ID) : undefined}
+      label={region ? "Look worldwide" : "Look in " + country}
+      on={() => local(!region)}
+    />
+  );
+}
 export function Discover({
   deck,
   tasted,
@@ -170,13 +213,6 @@ export function Discover({
   };
   return (
     <>
-      {!!country && (
-        <Segment
-          options={[{ text: "Worldwide" }, { text: country }]}
-          at={region ? 1 : 0}
-          on={(i) => local(i === 1)}
-        />
-      )}
       {people.length ? (
         <Deck people={people} open={open} swipe={deck.swipe} undo={undo} />
       ) : list.isError ? (

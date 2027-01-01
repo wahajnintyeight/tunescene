@@ -176,7 +176,8 @@ export const Cover = memo(function Cover({ p }: { p: Profile }) {
                 }}
               >
                 {shared.length
-                  ? `You both like · ${p.Score}% taste overlap`
+                  ? "You both like" +
+                    (p.Score ? ` · ${p.Score}% taste overlap` : "")
                   : "Into"}
               </Text>
               <View style={{ flexDirection: "row", flexWrap: "wrap", gap: 6 }}>
@@ -599,9 +600,11 @@ export function Card({
                 <Chip key={x} text={x} match />
               ))}
             </View>
-            <T tone="mint" size={14} bold>
-              {p.Score}% taste overlap
-            </T>
+            {!!p.Score && (
+              <T tone="mint" size={14} bold>
+                {p.Score}% taste overlap
+              </T>
+            )}
           </View>
         ) : (
           // Only on someone else's profile.

@@ -12,13 +12,13 @@ import { GestureDetector, usePanGesture } from "react-native-gesture-handler";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import {
   Bell,
+  Handshake,
   Heart,
   MessageCircle,
   Music2,
   Sparkles,
   ThumbsUp,
   UserPlus,
-  Users,
   type LucideIcon,
 } from "lucide-react-native";
 import { current, dismiss, subscribe } from "./notices";
@@ -27,7 +27,7 @@ import { T, useColors } from "./ui";
 
 const icons: Record<string, LucideIcon> = {
   request: UserPlus,
-  friends: Users,
+  friends: Handshake,
   message: MessageCircle,
   listen: Music2,
   invite: Music2,

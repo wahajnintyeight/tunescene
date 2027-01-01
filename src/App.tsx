@@ -79,21 +79,17 @@ import { Card, PersonRow } from "./People";
 import { useBack } from "./ui";
 import { Rest, rest } from "./Rest";
 import { Buttons, Choices } from "./Deck";
-import { Discover, useDiscover } from "./Discover";
+import { Discover, ScopeBtn, useDiscover } from "./Discover";
 import { FindByUsername } from "./FindByUsername";
 import { Chat, type Send } from "./Chat";
+import { Match } from "./Match";
+import { expected, findMatches, forgetMatches, liking } from "./matches";
 import { ListeningProvider } from "./listening/Listening";
 type Editing = "" | Screen;
 const discovering = (key: readonly unknown[]) =>
   key[0] === "people" && String(key[1]).startsWith("/people?");
 const name = Constants.expoConfig?.name;
 const tabs = ["Discover", "Connections", "Messages", "Profile"];
-const notes = [
-  "People who share your taste",
-  "Requests and friends",
-  "Pick up where you left off",
-  "What people see, and what they don’t",
-];
 const icons = [Compass, Users, MessageCircle, User];
 export default function App() {
   const c = useColors(),
@@ -221,6 +217,8 @@ function Home({ session, exit }: { session: Session; exit: () => void }) {
   }
   function tell(about: Tap) {
     if (about.peer && about.peer === openPeer.current) return;
+    // The match screen tells this one.
+    if (about.kind === "friends" && expected(about.peer)) return;
     notice({
       title: about.title || "New activity",
       body: about.body,
@@ -238,6 +236,7 @@ function Home({ session, exit }: { session: Session; exit: () => void }) {
   useEffect(() => {
     if (target && (editing === "settings" || editing === "preview")) edit("");
   }, [target, editing]);
+  useEffect(() => forgetMatches, [session]);
   const draftKey = "onboarding." + session.uid;
   useEffect(() => {
     if (!q.data?.ID) return;
@@ -419,6 +418,10 @@ function Home({ session, exit }: { session: Session; exit: () => void }) {
       {q.data ? (
         <ListeningProvider request={request} me={q.data.ID}>
           {page}
+          <Match
+            me={q.data}
+            talk={(p) => open({ kind: "friends", peer: p.ID })}
+          />
         </ListeningProvider>
       ) : (
         page
@@ -495,6 +498,7 @@ function Tabs({
   });
   const chats = useQuery(chatList(request));
   const talks = useMemo(() => chats.data ?? [], [chats.data]);
+  useEffect(() => findMatches(talks.map((t) => t.Person)), [talks]);
   const talkByPerson = useMemo(
     () => new Map(talks.map((t) => [t.Person.ID, t])),
     [talks],
@@ -589,6 +593,7 @@ function Tabs({
     wait(true);
     try {
       await send(p, k, reason);
+      if (k === "connect") liking(p.ID);
       protect(false);
       if (k === "report") {
         ask("Report submitted", "Thank you. You can also block them.");
@@ -796,11 +801,9 @@ function Tabs({
           >
             <View style={{ flex: 1 }}>
               <T size={28}>{tabs[tab]}</T>
-              <T size={14} tone="muted">
-                {notes[tab]}
-              </T>
             </View>
             <View style={{ flexDirection: "row" }}>
+              {tab === 0 && <ScopeBtn deck={deck} />}
               <IconBtn
                 Icon={Bell}
                 label="Activity"

@@ -53,7 +53,7 @@ func TestDeviceSession(t *testing.T) {
 	}
 	db := testDatabase(t)
 	valid := regexp.MustCompile("^qa[0-9]{2}$")
-	a := &api{db: db, weights: [5]float64{35, 35, 15, 10, 5}, verify: func(_ context.Context, uid string) (identity, error) {
+	a := &api{db: db, verify: func(_ context.Context, uid string) (identity, error) {
 		if !valid.MatchString(uid) {
 			return identity{}, denied
 		}

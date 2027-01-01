@@ -60,12 +60,19 @@ const SwipeCard = memo(function SwipeCard({
   const front = at === "front";
   const x = useSharedValue(0),
     // 1 while waiting behind, 0 once in front.
-    depth = useSharedValue(at === "behind" ? 1 : 0);
+    depth = useSharedValue(at === "behind" ? 1 : 0),
+    // Decided about, known here before the screen has been drawn again. A quick
+    // second swipe must not grab the same card.
+    flown = useSharedValue(false);
+  const from = useRef<number>(undefined);
   useEffect(() => {
     const to = at === "behind" ? 1 : 0;
     depth.value = reduce ? to : withTiming(to, { duration: 180, easing: ease });
     // An undone pass brings the card back, even halfway out.
-    if (at !== "gone") x.value = reduce ? 0 : withSpring(0, settle);
+    if (at !== "gone") {
+      flown.value = false;
+      x.value = reduce ? 0 : withSpring(0, settle);
+    }
   }, [at]);
   const style = useAnimatedStyle(() => ({
     transform: [
@@ -82,6 +89,7 @@ const SwipeCard = memo(function SwipeCard({
   }
   useImperativeHandle(ref, () => ({
     fling(kind) {
+      flown.value = true;
       if (!reduce)
         x.value = withTiming(
           (kind === "connect" ? 1.5 : -1.5) * width,
@@ -95,15 +103,17 @@ const SwipeCard = memo(function SwipeCard({
     },
   }));
   const pan = usePanGesture({
-    enabled: front,
+    // Ready before the card is in front, so a fast swipe is never taken for a tap.
+    enabled: at !== "gone",
     activeOffsetX: [-14, 14],
     failOffsetY: [-15, 15],
     onUpdate: (e) => {
       "worklet";
-      x.value = e.translationX;
+      if (!flown.value) x.value = e.translationX;
     },
     onDeactivate: (e) => {
       "worklet";
+      if (flown.value) return;
       const flicked =
         Math.abs(e.velocityX) > 700 &&
         Math.abs(e.translationX) > 30 &&
@@ -113,6 +123,7 @@ const SwipeCard = memo(function SwipeCard({
         return;
       }
       const right = e.translationX > 0;
+      flown.value = true;
       if (!reduce)
         x.value = withTiming(
           (right ? 1.5 : -1.5) * width,
@@ -155,7 +166,11 @@ const SwipeCard = memo(function SwipeCard({
           ]
             .filter(Boolean)
             .join(", ")}
-          onPress={() => open(p)}
+          onPressIn={(e) => (from.current = e.nativeEvent.pageX)}
+          onPress={(e) => {
+            const moved = e?.nativeEvent?.pageX - (from.current ?? NaN);
+            if (!(Math.abs(moved) > 10)) open(p);
+          }}
           style={{ flex: 1 }}
         >
           <Cover p={p} />
@@ -214,8 +229,8 @@ export const Buttons = ({ children }: { children: React.ReactNode }) => (
     {children}
   </View>
 );
-// The first person is in front, the second is drawn behind them, and the photos
-// of the next two are on their way.
+// The first person is in front, the next two are drawn behind them so that fast
+// swipes never wait for a card, and the photos of three more are on their way.
 export function Deck({
   people,
   open,
@@ -231,7 +246,7 @@ export function Deck({
   const [leaving, leave] = useState<Profile[]>([]);
   const front = useRef<Fling>(null),
     last = useRef(0);
-  const [p, next] = people;
+  const [p, next, third] = people;
   const latest = useRef({ open, swipe });
   latest.current = { open, swipe };
   const show = useCallback((who: Profile) => latest.current.open(who), []);
@@ -249,15 +264,15 @@ export function Deck({
     last.current = Date.now();
     front.current?.fling(kind);
   }
-  const waiting = [next, p].filter((x) => !!x);
+  const waiting = [third, next, p].filter((x) => !!x);
   // One brought back mid-flight is no longer leaving.
   useEffect(() => {
     leave((all) =>
-      all.some((x) => x === p || x === next)
-        ? all.filter((x) => x !== p && x !== next)
+      all.some((x) => waiting.includes(x))
+        ? all.filter((x) => !waiting.includes(x))
         : all,
     );
-  }, [p, next]);
+  }, [p, next, third]);
   // Drawn back to front, with those flying off on top.
   const cards = [
     ...waiting,
@@ -271,13 +286,13 @@ export function Deck({
             key={x.ID}
             ref={x === p ? front : undefined}
             p={x}
-            at={x === p ? "front" : x === next ? "behind" : "gone"}
+            at={x === p ? "front" : waiting.includes(x) ? "behind" : "gone"}
             open={show}
             swiped={swiped}
             cleared={cleared}
           />
         ))}
-        {people.slice(2, 4).map((x) => (
+        {people.slice(3, 6).map((x) => (
           <Ready key={x.ID} id={x.Photos?.[0]} />
         ))}
       </View>

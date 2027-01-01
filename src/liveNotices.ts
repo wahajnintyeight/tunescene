@@ -3,6 +3,7 @@ import { AppState } from "react-native";
 import { QueryObserver, useQueryClient } from "@tanstack/react-query";
 import type { Request } from "./auth";
 import { askingList, chatList } from "./lists";
+import { matchText } from "./matches";
 import type { Event, Profile, Talk } from "./model";
 import type { Tap } from "./Push";
 
@@ -80,7 +81,7 @@ export function watcher(show: (about: Tap) => void) {
           show({
             ...about,
             kind: "friends",
-            body: "Accepted your request. You can chat now.",
+            body: matchText(Person),
           });
       }
     },

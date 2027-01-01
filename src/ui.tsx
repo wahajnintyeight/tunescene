@@ -59,10 +59,13 @@ const Gap = () => <View style={{ height: 8 }} />;
 // A round icon button.
 export function IconBtn({
   Icon,
+  emoji,
   label,
   on,
 }: {
   Icon: LucideIcon;
+  // Shown in place of the icon, such as a flag.
+  emoji?: string;
   label: string;
   on: () => void;
 }) {
@@ -89,7 +92,11 @@ export function IconBtn({
           backgroundColor: c.panel,
         }}
       >
-        <Icon size={19} color={c.ink} />
+        {emoji ? (
+          <Text style={{ fontSize: 19 }}>{emoji}</Text>
+        ) : (
+          <Icon size={19} color={c.ink} />
+        )}
       </View>
     </Press>
   );

@@ -56,7 +56,7 @@ beforeEach(() => {
 const { useHomeCountry } = require("../src/location");
 const { PreferencesScreen } = require("../src/Preferences");
 const { Editor } = require("../src/Profile");
-const { Discover, useDiscover } = require("../src/Discover");
+const { Discover, ScopeBtn, useDiscover } = require("../src/Discover");
 const { RequestProvider } = require("../src/images");
 const { blank } = require("../src/model");
 
@@ -173,7 +173,12 @@ test("Discover starts with the preferred country and can look worldwide", async 
   };
   function Page({ who }) {
     const deck = useDiscover(request, who, undefined, true);
-    return h(Discover, { deck, tasted: true, open() {}, addTaste() {} });
+    return h(
+      React.Fragment,
+      null,
+      h(ScopeBtn, { deck }),
+      h(Discover, { deck, tasted: true, open() {}, addTaste() {} }),
+    );
   }
   const show = (who) =>
     (screen = render(
@@ -186,7 +191,7 @@ test("Discover starts with the preferred country and can look worldwide", async 
   show({ ...me, Preferences: { Country: "Japan" } });
   await screen.findByText("You’re caught up in Japan");
   expect(asked).toEqual(["/people?country=Japan&after="]);
-  await press("Worldwide");
+  await press("Look worldwide");
   await screen.findByText("You’re caught up");
   expect(asked[1]).toBe("/people?country=&after=");
   screen.unmount();
@@ -194,7 +199,7 @@ test("Discover starts with the preferred country and can look worldwide", async 
   asked.length = 0;
   show(me);
   await screen.findByText("You’re caught up");
-  await press("Spain");
+  await press("Look in Spain");
   await screen.findByText("You’re caught up in Spain");
   expect(asked.at(-1)).toContain("country=Spain");
   screen.unmount();

@@ -3,7 +3,7 @@ import { Globe } from "lucide-react-native";
 import { CountryPicker } from "./CountryPicker";
 import { countryNamed, flag } from "./countries";
 import type { Profile } from "./model";
-import { Bar, Group, Item, PageView, T, confirm, failure, useBack } from "./ui";
+import { Bar, Group, Item, PageView, confirm, failure, useBack } from "./ui";
 
 export const withFlag = (name: string) => {
   const known = countryNamed(name);
@@ -57,15 +57,10 @@ export function PreferencesScreen({
         />
       }
     >
-      <T tone="muted">
-        Choose who Discover shows you. Only you can see this, and you can still
-        look worldwide at any time.
-      </T>
-      <Group title="Show me people from">
+      <Group title="Show people from">
         <Item
           Icon={Globe}
           title={country ? withFlag(country) : "Anywhere"}
-          detail="Tap to choose a country or use your location"
           on={() => choose(true)}
         />
       </Group>

@@ -199,8 +199,8 @@ test("adult onboarding, pass, undo, incoming request, live session, report, bloc
   await icon("Save profile");
   expect(asked.mock.calls.at(-1)[1]).toMatch(/^4 March 1997\./);
   await act(async () => asked.mock.calls.at(-1)[2][1].onPress());
-  await shown("Worldwide");
-  await tap("Spain");
+  await screen.findByLabelText("Look in Spain");
+  await icon("Look in Spain");
   await shown("Tala");
   // People are only found by their whole username, never by taste or part of it.
   await tab("Connections");
@@ -378,7 +378,7 @@ test("adult onboarding, pass, undo, incoming request, live session, report, bloc
   await tap("Sign out");
   await shown("Continue with Google");
   await tap("Continue with Google");
-  await shown("Worldwide");
+  await screen.findByLabelText("Look in Spain");
   await tab("Profile");
   await shown("Updated bio");
   expect(screen.queryByText("Top artists on Spotify")).toBeNull();

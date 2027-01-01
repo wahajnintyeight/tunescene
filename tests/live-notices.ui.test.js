@@ -76,7 +76,7 @@ test("tells of requests, and of acceptance only by the other person", () => {
   w.chats([talk("a", 0), talk("b", 0)]);
   expect(told()).toEqual([
     ["request", "a", "Wants to connect with you. You both like Halo and Dune."],
-    ["friends", "b", "Accepted your request. You can chat now."],
+    ["friends", "b", "It’s a match!"],
   ]);
 });
 test("an old request moving into a full list is not news", () => {
