@@ -66,6 +66,8 @@ import { type Page, type Profile, type Event } from "./model";
 import { Editor } from "./Profile";
 import { PhotoManager } from "./PhotoEditor";
 import { WidgetScreen } from "./Widgets";
+import { PreferencesScreen } from "./Preferences";
+import { useHomeCountry } from "./location";
 import { Me, type Screen } from "./Me";
 import { Landing } from "./Landing";
 import { EmailScreen } from "./EmailScreen";
@@ -383,6 +385,8 @@ function Home({ session, exit }: { session: Session; exit: () => void }) {
         <PhotoManager me={q.data} back={() => edit("")} />
       ) : editing === "widgets" ? (
         <WidgetScreen me={q.data} save={save} back={() => edit("")} />
+      ) : editing === "preferences" ? (
+        <PreferencesScreen me={q.data} save={save} back={() => edit("")} />
       ) : editing === "settings" ? (
         <SettingsScreen
           me={q.data}
@@ -476,10 +480,11 @@ function Tabs({
     "/connections?",
     !top && !alerts && tab === 1,
   );
+  useHomeCountry(request, me);
   const asking = useQuery({ ...askingList(request), enabled: !top });
   const deck = useDiscover(
     request,
-    me.Country,
+    me,
     asking.data,
     !top && !alerts && tab === 0,
   );
@@ -846,7 +851,6 @@ function Tabs({
         ) : tab === 0 ? (
           <Discover
             deck={deck}
-            country={me.Country}
             tasted={tasted}
             open={open}
             addTaste={() => edit("taste")}

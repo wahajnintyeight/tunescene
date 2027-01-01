@@ -1,12 +1,14 @@
 import React, { useState } from "react";
 import { ScrollView, type TextInput } from "react-native";
-import { Eye, Share2 } from "lucide-react-native";
+import { Eye, Globe, Share2 } from "lucide-react-native";
 import * as Secure from "expo-secure-store";
 import { Card } from "./People";
 import { useBack } from "./ui";
 import { ask } from "./ask";
 import { TagField } from "./TagField";
 import { DateField, DatePicker } from "./DatePicker";
+import { CountryPicker } from "./CountryPicker";
+import { PickField } from "./PickField";
 import {
   addTags,
   blank,
@@ -130,7 +132,8 @@ export function Editor({
   // Errors appear after the first attempt and clear as fields are corrected.
   const [tried, attempt] = useState(false),
     [focus, point] = useState(""),
-    [picking, pick] = useState(false);
+    [picking, pick] = useState(false),
+    [locating, locate] = useState(false);
   const inputs = React.useRef<
     Record<string, React.ComponentRef<typeof TextInput> | null>
   >({});
@@ -322,6 +325,15 @@ export function Editor({
               disabled={!!current}
               on={() => pick(true)}
             />
+          ) : k === "Country" ? (
+            <PickField
+              key={k}
+              Icon={Globe}
+              label="Country"
+              text={p.Country}
+              empty="Choose a country"
+              on={() => locate(true)}
+            />
           ) : (
             <Field
               key={k}
@@ -509,6 +521,17 @@ export function Editor({
             Sign out
           </Btn>
         </Row>
+      )}
+      {locating && (
+        <CountryPicker
+          title="Your country"
+          chosen={p.Country}
+          pick={(Country) => {
+            set({ ...p, Country });
+            locate(false);
+          }}
+          close={() => locate(false)}
+        />
       )}
       {picking && (
         <DatePicker

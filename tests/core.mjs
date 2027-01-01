@@ -30,6 +30,40 @@ test("attachment previews prefer captions and hide deleted content", () => {
   );
 });
 import {
+  countries,
+  countryNamed,
+  discoverPath,
+  flag,
+  searchCountries,
+} from "../src/countries.ts";
+test("countries are found by any spelling", () => {
+  const names = (q) => searchCountries(q).map((c) => c.Name);
+  assert.equal(new Set(countries.map((c) => c.ID)).size, countries.length);
+  assert.deepEqual(
+    names(""),
+    [...names("")].sort((a, b) => a.localeCompare(b, "en")),
+  );
+  assert.equal(names("usa")[0], "United States");
+  assert.equal(names("uk")[0], "United Kingdom");
+  assert.equal(names("turk")[0], "Türkiye");
+  assert.ok(names("korea").includes("North Korea"));
+  assert.deepEqual(names("cote d'iv"), ["Côte d’Ivoire"]);
+  assert.deepEqual(names("zzz"), []);
+  assert.equal(countryNamed(" great britain ")?.ID, "GB");
+  assert.equal(flag("ES"), "🇪🇸");
+});
+test("Discover asks for every spelling of a country", () => {
+  assert.equal(discoverPath(), "/people?country=");
+  assert.equal(discoverPath("Japan"), "/people?country=Japan");
+  assert.equal(
+    discoverPath("Vietnam"),
+    "/people?country=Vietnam&country=Viet%20Nam",
+  );
+  assert.equal(discoverPath("Atlantis"), "/people?country=Atlantis");
+  // The gateway takes 20 names at most.
+  assert.ok(countries.every((c) => c.Also.length < 20));
+});
+import {
   centred,
   cropRect,
   frameFor,

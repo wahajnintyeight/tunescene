@@ -2,7 +2,8 @@ import React, { useState } from "react";
 import { Pressable, ScrollView, View } from "react-native";
 import { Calendar } from "lucide-react-native";
 import { months, spelledDate } from "./model";
-import { Btn, Dialog, Labelled, Segment, T, actions, useColors } from "./ui";
+import { PickField } from "./PickField";
+import { Btn, Dialog, Segment, T, actions, useColors } from "./ui";
 
 const oldest = 1900;
 const row = 48;
@@ -21,7 +22,6 @@ function read(value: string) {
 const daysIn = (year: number, month: number) =>
   month ? new Date(Date.UTC(year || 2000, month, 0)).getUTCDate() : 31;
 
-// Looks like a text field, but opens the picker.
 export function DateField({
   label,
   value,
@@ -37,34 +37,17 @@ export function DateField({
   disabled?: boolean;
   on: () => void;
 }) {
-  const c = useColors();
-  const text = read(value)[0] ? spelledDate(value) : "";
   return (
-    <Labelled label={label} hint={hint} error={error}>
-      <Pressable
-        accessibilityRole="button"
-        accessibilityLabel={label}
-        accessibilityValue={{ text: text || "Not chosen" }}
-        accessibilityState={{ disabled }}
-        disabled={disabled}
-        onPress={on}
-        style={({ pressed }) => ({
-          backgroundColor: c.panel,
-          borderRadius: 16,
-          padding: 14,
-          minHeight: 50,
-          flexDirection: "row",
-          alignItems: "center",
-          justifyContent: "space-between",
-          borderWidth: 1,
-          borderColor: error ? c.rose : c.panel,
-          opacity: disabled ? 0.6 : pressed ? 0.8 : 1,
-        })}
-      >
-        <T tone={text ? "ink" : "muted"}>{text || "Choose a date"}</T>
-        <Calendar size={18} color={c.muted} />
-      </Pressable>
-    </Labelled>
+    <PickField
+      Icon={Calendar}
+      label={label}
+      text={read(value)[0] ? spelledDate(value) : ""}
+      empty="Choose a date"
+      hint={hint}
+      error={error}
+      disabled={disabled}
+      on={on}
+    />
   );
 }
 

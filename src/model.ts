@@ -43,6 +43,9 @@ export type Profile = {
   Spotify?: SpotifyTaste | null;
   // Photo backstories keyed by photo ID. Only the photo endpoint changes them.
   Captions?: Record<string, string> | null;
+  // Who to see in Discover. Private, and missing until the member saves some.
+  // An empty country means everywhere.
+  Preferences?: { Country: string };
 };
 export type Attachment = {
   ID: string;

@@ -25,6 +25,8 @@ module.exports = {
   icon: "./assets/icon.png",
   android: {
     package: id,
+    // The country is all the app needs to know.
+    blockedPermissions: ["android.permission.ACCESS_FINE_LOCATION"],
     versionCode: Number(env.ANDROID_VERSION_CODE) || 1,
     adaptiveIcon: {
       foregroundImage: "./assets/adaptive-foreground.png",
@@ -69,6 +71,18 @@ module.exports = {
         microphonePermission: false,
         recordAudioAndroid: false,
         barcodeScannerEnabled: false,
+      },
+    ],
+    [
+      "expo-location",
+      {
+        locationWhenInUsePermission:
+          "Find your country, to show you people there. Only the country is kept.",
+        locationAlwaysPermission: false,
+        locationAlwaysAndWhenInUsePermission: false,
+        locationFullAccuracyPermission: false,
+        motionUsagePermission: false,
+        isIosReducedAccuracyByDefault: true,
       },
     ],
     ...(env.GOOGLE_IOS_SCHEME

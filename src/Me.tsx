@@ -8,11 +8,13 @@ import { Eye, EyeOff, Lock, Plus, Pencil } from "lucide-react-native";
 import { photoLimit, widgetLimit, type Profile } from "./model";
 import { Avatar, TagSection, place, tagSections } from "./People";
 import { Photo } from "./images";
+import { withFlag } from "./Preferences";
 import { SpotifyPicks } from "./Spotify";
 import { Widgets } from "./Widgets";
 import { Btn, Row, Section, T, useColors } from "./ui";
 
-export type Screen = "settings" | "preview" | "photos" | "widgets" | Edit;
+export type Screen =
+  "settings" | "preview" | "photos" | "widgets" | "preferences" | Edit;
 // Each opens the profile editor at the matching part.
 export type Edit = "profile" | "taste";
 
@@ -125,6 +127,20 @@ export function Me({ me, open }: { me: Profile; open: (s: Screen) => void }) {
         {!photos.length && (
           <T tone="muted" size={14}>
             Your main photo is the first thing people see.
+          </T>
+        )}
+      </Section>
+      <Section
+        title="Preferences"
+        note="Only you"
+        action="Edit preferences"
+        on={() => open("preferences")}
+      >
+        {me.Preferences?.Country ? (
+          <T>{"People from " + withFlag(me.Preferences.Country)}</T>
+        ) : (
+          <T tone="muted">
+            Seeing people from anywhere. Choose the country you prefer.
           </T>
         )}
       </Section>

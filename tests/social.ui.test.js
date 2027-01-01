@@ -176,7 +176,9 @@ test("adult onboarding, pass, undo, incoming request, live session, report, bloc
   // The picker comes back with the problem.
   await shown("Your birth date");
   await dated(1997, "March", 4);
-  fill("Country", "Spain");
+  await icon("Country");
+  fill("Search countries", "spa");
+  await icon("Spain");
   await tap("Continue");
   await shown("On repeat");
   fill("Artists", "West,");

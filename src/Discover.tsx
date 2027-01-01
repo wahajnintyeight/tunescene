@@ -6,6 +6,7 @@ import { Compass } from "lucide-react-native";
 import type { Request } from "./auth";
 import { ask } from "./ask";
 import { Buttons, Deck, UndoBtn, type Swipe } from "./Deck";
+import { discoverPath } from "./countries";
 import { undoList, usePeople } from "./lists";
 import {
   steady,
@@ -29,23 +30,24 @@ function spent(next?: string) {
 // nobody waits for the network between two cards.
 export function useDiscover(
   request: Request,
-  country: string | undefined,
+  me: Pick<Profile, "Country" | "Preferences"> | undefined,
   // People asking to connect. They refresh more often than this list.
   asking: Profile[] | undefined,
   showing: boolean,
 ) {
   const cache = useQueryClient();
-  const [region, local] = useState(false),
+  // The preferred country, or else the member’s own as an option.
+  const preferred = me?.Preferences?.Country;
+  const country = preferred || me?.Country;
+  const [chosen, local] = useState<boolean>(),
     // Decided here. The server may not have heard yet when the list reloads.
     [decided, decide] = useState<ReadonlySet<string>>(new Set()),
     // Back in front after an undo, or after a swipe that did not go through.
     [returned, bring] = useState<Profile>(),
     [undo, remember] = useState<Profile>();
-  const list = usePeople(
-    request,
-    "/people?country=" + encodeURIComponent((region && country) || ""),
-    showing,
-  );
+  // The preference applies until the member looks worldwide.
+  const region = !!country && (chosen ?? !!preferred);
+  const list = usePeople(request, discoverPath(region ? country : ""), showing);
   // The server keeps count. This copy is only what the button shows.
   const undos = useQuery({ ...undoList(request), enabled: showing });
   const shown = useRef<string[]>([]);
@@ -113,6 +115,7 @@ export function useDiscover(
   return {
     list,
     people,
+    country,
     region,
     local,
     undo,
@@ -150,18 +153,16 @@ export function useDiscover(
 }
 export function Discover({
   deck,
-  country,
   tasted,
   open,
   addTaste,
 }: {
   deck: ReturnType<typeof useDiscover>;
-  country?: string;
   tasted: boolean;
   open: (p: Profile) => void;
   addTaste: () => void;
 }) {
-  const { list, people, region, local } = deck;
+  const { list, people, country, region, local } = deck;
   const passed = deck.undo;
   const undo = passed && {
     left: deck.undosLeft,
