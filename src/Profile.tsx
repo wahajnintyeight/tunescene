@@ -1,5 +1,5 @@
 import React, { useState } from "react";
-import { ScrollView, type TextInput } from "react-native";
+import { Pressable, ScrollView, type TextInput } from "react-native";
 import { Eye, Globe, Share2 } from "lucide-react-native";
 import * as Secure from "expo-secure-store";
 import { Card } from "./People";
@@ -36,6 +36,7 @@ import {
   T,
   confirm,
   failure,
+  useColors,
 } from "./ui";
 import { MusicTaste } from "./MusicTaste";
 import { MovieSearch } from "./MovieSearch";
@@ -110,6 +111,44 @@ const hints: Record<string, string> = {
 };
 // Members with a profile jump straight to a part and save from anywhere.
 const parts = ["Basics", "Music", "Screen", "Here for", "Sharing"];
+function EditorTabs({
+  step,
+  go,
+}: {
+  step: number;
+  go: (step: number) => void;
+}) {
+  const c = useColors();
+  return (
+    <ScrollView
+      horizontal
+      accessibilityRole="tablist"
+      style={{ flexGrow: 0 }}
+      showsHorizontalScrollIndicator={false}
+      keyboardShouldPersistTaps="handled"
+      contentContainerStyle={{ gap: 24, alignItems: "center" }}
+    >
+      {parts.map((title, i) => (
+        <Pressable
+          key={title}
+          accessibilityRole="tab"
+          accessibilityState={{ selected: i === step }}
+          onPress={() => go(i)}
+          style={{
+            minHeight: 48,
+            justifyContent: "center",
+            borderBottomWidth: 2,
+            borderBottomColor: i === step ? c.accent : "transparent",
+          }}
+        >
+          <T size={15} bold={i === step} tone={i === step ? "ink" : "muted"}>
+            {title}
+          </T>
+        </Pressable>
+      ))}
+    </ScrollView>
+  );
+}
 export function Editor({
   current,
   start: first = 0,
@@ -306,20 +345,7 @@ export function Editor({
       }
     >
       {current ? (
-        <ScrollView
-          horizontal
-          // Otherwise a short page stretches the buttons into tall bars.
-          style={{ flexGrow: 0 }}
-          showsHorizontalScrollIndicator={false}
-          keyboardShouldPersistTaps="handled"
-          contentContainerStyle={{ gap: 8, alignItems: "center" }}
-        >
-          {parts.map((title, i) => (
-            <Btn small key={title} primary={i === step} on={() => go(i)}>
-              {title}
-            </Btn>
-          ))}
-        </ScrollView>
+        <EditorTabs step={step} go={go} />
       ) : (
         <Steps at={step} of={5} />
       )}
