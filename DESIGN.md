@@ -10,7 +10,7 @@ Soft white cards sit on a tinted page, with quiet lilac buttons and one violet a
 - `FriendStrip` (`src/Friends.tsx`): friends’ avatars in a row that scrolls sideways at the top of Messages, without names or status words. Online friends come first, with a green dot at the bottom right of the avatar. Screen readers hear the name and the status. Tapping one opens the chat, and View all lists everyone.
 - `TabBar`: a floating bar of icons without text. The open tab has a filled pill, and the page shows its title.
 - `RoundBtn`: a large round icon for an action people repeat, such as Pass, Connect and Undo. Each has a label for screen readers. Elsewhere pass `Icon` to `Btn` for an action whose picture is plain, such as Send, Search or Remove; its words are then only read aloud. Keep words on anything costly to get wrong (sign in, save, confirm, withdraw, finish) and where the words are the choice. Never show both.
-- `Field`: pass `clear` on a search field to offer a button that empties it.
+- `Field`: pass `clear` on a search field to offer a button that empties it, and `tall` for text that runs to a few lines, like a bio.
 - `Segment`: joined options with a fill that slides. Use it for two or three choices.
 - `Dialog` answers are small and sit at the lower right, main one last.
 - List rows are cards and may carry one small action.

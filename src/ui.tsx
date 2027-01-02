@@ -848,11 +848,14 @@ export function Field({
   error,
   bare,
   clear,
+  tall,
   ...props
 }: TextInputProps & {
   label: string;
   // Offers to empty the field once something is typed.
   clear?: () => void;
+  // Room for a few lines from the start. It grows with what is written.
+  tall?: boolean;
   // Leaves the label to screen readers, when the placeholder already says it.
   bare?: boolean;
   hint?: string;
@@ -866,12 +869,14 @@ export function Field({
         <TextInput
           accessibilityLabel={label}
           placeholderTextColor={c.muted}
+          multiline={tall}
           style={{
             backgroundColor: c.panel,
             borderRadius: 16,
             padding: 14,
             paddingRight: clear ? clearRoom : 14,
-            minHeight: 50,
+            minHeight: tall ? 120 : 50,
+            textAlignVertical: tall ? "top" : "auto",
             fontFamily: "Figtree",
             color: c.ink,
             fontSize: 16,

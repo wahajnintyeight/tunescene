@@ -413,7 +413,14 @@ export function Editor({
               ref={(input) => {
                 inputs.current[k] = input;
               }}
-              hint={current ? undefined : hints[k]}
+              tall={k === "Bio"}
+              hint={
+                k === "Bio"
+                  ? `${p.Bio.length}/350`
+                  : current
+                    ? undefined
+                    : hints[k]
+              }
               error={tried ? problems[k] : undefined}
               autoCapitalize={k === "Handle" ? "none" : "sentences"}
               maxLength={[60, 24, 0, 350, 60, 60, 180][i]}

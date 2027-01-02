@@ -390,6 +390,7 @@ test("adult onboarding, pass, undo, incoming request, live session, report, bloc
   await icon("Back");
   await icon("Edit profile");
   await shown("Basics");
+  expect(screen.getByLabelText("About you").props.multiline).toBe(true);
   fill("About you", "Updated bio");
   await tap("Sharing");
   await icon("Share artists");
