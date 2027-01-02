@@ -1,6 +1,6 @@
 import React from "react";
 import { ActivityIndicator, FlatList, View } from "react-native";
-import { Check, Users } from "lucide-react-native";
+import { Check, MessageCircle, Users } from "lucide-react-native";
 import { useQuery } from "@tanstack/react-query";
 import type { Request } from "./auth";
 import { FindByUsername } from "./FindByUsername";
@@ -8,7 +8,6 @@ import { askingList, usePeople } from "./lists";
 import type { Profile, Talk } from "./model";
 import { Press } from "./motion";
 import { Avatar, PersonRow } from "./People";
-import { Text } from "./text";
 import { Bar, Btn, Count, Empty, PageView, T, useColors } from "./ui";
 
 // Online friends first. Each group keeps the newest conversations in front.
@@ -17,67 +16,8 @@ export const byPresence = (talks: Talk[]) => [
   ...talks.filter((t) => !t.Online),
 ];
 
-function FriendPill({
-  talk: { Person: p, Online },
-  on,
-  onPressIn,
-}: {
-  talk: Talk;
-  on: () => void;
-  onPressIn: () => void;
-}) {
-  const c = useColors();
-  // Older gateways do not say, and a guess would be wrong half the time.
-  const status = Online === undefined ? "" : Online ? "Online" : "Offline";
-  return (
-    <Press
-      accessibilityRole="button"
-      accessibilityLabel={[`Message ${p.Name}`, status]
-        .filter(Boolean)
-        .join(", ")}
-      onPress={on}
-      onPressIn={onPressIn}
-      style={{
-        minHeight: 60,
-        maxWidth: 200,
-        flexDirection: "row",
-        alignItems: "center",
-        gap: 10,
-        paddingVertical: 7,
-        paddingLeft: 8,
-        paddingRight: 18,
-        borderRadius: 30,
-        borderWidth: 1,
-        borderColor: Online ? c.online : c.line,
-        backgroundColor: c.panel,
-      }}
-    >
-      <Avatar p={p} size={44} online={Online} />
-      <View style={{ flexShrink: 1 }}>
-        <Text
-          numberOfLines={1}
-          style={{ fontSize: 15, fontWeight: "600", color: c.ink }}
-        >
-          {p.Name}
-        </Text>
-        {!!status && (
-          <Text
-            numberOfLines={1}
-            style={{
-              fontSize: 13,
-              fontWeight: Online ? "600" : "400",
-              color: Online ? c.online : c.muted,
-            }}
-          >
-            {status}
-          </Text>
-        )}
-      </View>
-    </Press>
-  );
-}
-
-// Every friend, in a row that scrolls sideways above the conversations.
+// Every friend, in a row that scrolls sideways above the conversations. Only
+// faces: the dot says who is online, and screen readers hear it with the name.
 export function FriendStrip({
   talks,
   talk,
@@ -88,73 +28,150 @@ export function FriendStrip({
   // Loads a chat as the finger lands.
   warm: (id: string) => void;
 }) {
-  const online = talks.filter((t) => t.Online).length;
+  const c = useColors();
   return (
-    <View style={{ gap: 10 }}>
-      <T size={14} tone="muted" bold>
-        {"Friends" + (online ? ` · ${online} online` : "")}
-      </T>
-      <FlatList
-        horizontal
-        showsHorizontalScrollIndicator={false}
-        keyboardShouldPersistTaps="handled"
-        // To the edges of the screen, past the inset of the page.
-        style={{ marginHorizontal: -20 }}
-        contentContainerStyle={{ paddingHorizontal: 20, gap: 8 }}
-        data={byPresence(talks)}
-        keyExtractor={(t) => t.Person.ID}
-        renderItem={({ item }) => (
-          <FriendPill
-            talk={item}
-            on={() => talk(item.Person)}
-            onPressIn={() => warm(item.Person.ID)}
-          />
-        )}
-      />
-    </View>
+    <FlatList
+      horizontal
+      showsHorizontalScrollIndicator={false}
+      keyboardShouldPersistTaps="handled"
+      // To the edges of the screen, past the inset of the page.
+      style={{ marginHorizontal: -20 }}
+      contentContainerStyle={{ paddingHorizontal: 20, gap: 14 }}
+      data={byPresence(talks)}
+      keyExtractor={(t) => t.Person.ID}
+      renderItem={({ item: { Person: p, Online } }) => (
+        <Press
+          accessibilityRole="button"
+          accessibilityLabel={
+            `Message ${p.Name}` +
+            (Online === undefined ? "" : Online ? ", Online" : ", Offline")
+          }
+          onPress={() => talk(p)}
+          onPressIn={() => warm(p.ID)}
+        >
+          <Avatar p={p} size={68} online={Online} ring={c.bg} />
+        </Press>
+      )}
+    />
   );
 }
 
-// Sits above the conversations. Requests are only mentioned when there are some.
-export function ChatsHeading({
-  requests,
-  open,
-}: {
-  requests: number;
-  open: () => void;
-}) {
+// Names a part of the page, with a link at the right for the rest of it.
+function Heading({ title, link }: { title: string; link?: React.ReactNode }) {
   return (
     <View
       style={{
         flexDirection: "row",
         alignItems: "center",
         justifyContent: "space-between",
-        minHeight: requests ? 48 : undefined,
+        minHeight: link ? 48 : undefined,
       }}
     >
       <T size={14} tone="muted" bold>
-        Chats
+        {title}
       </T>
-      {!!requests && (
-        <Press
-          accessibilityRole="button"
-          accessibilityLabel={`Friend requests, ${requests} new`}
-          onPress={open}
-          style={{
-            minHeight: 48,
-            paddingLeft: 16,
-            flexDirection: "row",
-            alignItems: "center",
-            gap: 8,
-          }}
-        >
-          <T size={15} tone="accent" bold>
-            Requests
-          </T>
-          <Count n={requests} />
-        </Press>
-      )}
+      {link}
     </View>
+  );
+}
+function Link({
+  text,
+  label,
+  count,
+  on,
+}: {
+  text: string;
+  label: string;
+  count?: number;
+  on: () => void;
+}) {
+  return (
+    <Press
+      accessibilityRole="button"
+      accessibilityLabel={label}
+      onPress={on}
+      style={{
+        minHeight: 48,
+        paddingLeft: 16,
+        flexDirection: "row",
+        alignItems: "center",
+        gap: 8,
+      }}
+    >
+      <T size={15} tone="accent" bold>
+        {text}
+      </T>
+      {!!count && <Count n={count} />}
+    </Press>
+  );
+}
+export const FriendsHeading = ({ open }: { open: () => void }) => (
+  <Heading
+    title="Friends"
+    link={<Link text="View all" label="View all friends" on={open} />}
+  />
+);
+// Requests are only mentioned when there are some.
+export const ChatsHeading = ({
+  requests,
+  open,
+}: {
+  requests: number;
+  open: () => void;
+}) => (
+  <Heading
+    title="Chats"
+    link={
+      !!requests && (
+        <Link
+          text="Requests"
+          label={`Friend requests, ${requests} new`}
+          count={requests}
+          on={open}
+        />
+      )
+    }
+  />
+);
+
+// Everyone this member is friends with, one below the other.
+export function AllFriends({
+  talks,
+  open,
+  talk,
+  refresh,
+  back,
+}: {
+  talks: Talk[];
+  open: (p: Profile) => void;
+  talk: (p: Profile) => void;
+  refresh: () => Promise<unknown>;
+  back: () => void;
+}) {
+  const online = new Map(talks.map((t) => [t.Person.ID, t.Online]));
+  return (
+    <PageView
+      bar={<Bar title="Friends" back={back} />}
+      refresh={refresh}
+      rows={byPresence(talks).map((t) => t.Person)}
+      row={(p) => (
+        <PersonRow
+          p={p}
+          at="friends"
+          online={online.get(p.ID)}
+          quick={{ text: "Message", Icon: MessageCircle, on: () => talk(p) }}
+          on={() => open(p)}
+        />
+      )}
+    >
+      {!talks.length && (
+        <Empty
+          Icon={Users}
+          title="No friends yet"
+          detail="Connect with someone who shares your taste to start talking."
+        />
+      )}
+    </PageView>
   );
 }
 

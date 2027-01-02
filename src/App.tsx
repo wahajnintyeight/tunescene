@@ -70,7 +70,14 @@ import { useBack, useColors } from "./ui";
 import { Rest, rest } from "./Rest";
 import { Buttons, Choices } from "./Deck";
 import { Discover, ScopeBtn, useDiscover } from "./Discover";
-import { Asking, ChatsHeading, FriendRequests, FriendStrip } from "./Friends";
+import {
+  AllFriends,
+  FriendsHeading,
+  Asking,
+  ChatsHeading,
+  FriendRequests,
+  FriendStrip,
+} from "./Friends";
 import { Chat, type Send } from "./Chat";
 import { Match } from "./Match";
 import { expected, findMatches, forgetMatches, liking } from "./matches";
@@ -351,7 +358,7 @@ function Tabs({
     [busy, wait] = useState(false),
     [safety, protect] = useState(false),
     // A page opened from a tab's title bar.
-    [page, turn] = useState<"" | "alerts" | "requests">("");
+    [page, turn] = useState<"" | "alerts" | "requests" | "friends">("");
   const alerts = page === "alerts";
   // Each screen only loads what it shows. The gateway allows 150 requests a
   // minute, and every message received asks for all of these again.
@@ -592,6 +599,16 @@ function Tabs({
       </PageView>
     );
   }
+  if (page === "friends")
+    return (
+      <AllFriends
+        talks={talks}
+        open={open}
+        talk={talk}
+        refresh={chats.refetch}
+        back={() => turn("")}
+      />
+    );
   if (page === "requests")
     return (
       <FriendRequests
@@ -740,7 +757,10 @@ function Tabs({
         ) : (
           <>
             {!!talks.length && (
-              <FriendStrip talks={talks} talk={talk} warm={warmChat} />
+              <View style={{ gap: 4 }}>
+                <FriendsHeading open={() => turn("friends")} />
+                <FriendStrip talks={talks} talk={talk} warm={warmChat} />
+              </View>
             )}
             {!!(talks.length || requests.length) && (
               <ChatsHeading

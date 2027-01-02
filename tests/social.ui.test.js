@@ -313,7 +313,6 @@ test("adult onboarding, pass, undo, incoming request, live session, report, bloc
   await screen.findByLabelText("Message Tala, Offline", {}, seen);
   theirs = phone();
   await screen.findByLabelText("Message Tala, Online", {}, seen);
-  await shown("Friends · 1 online");
   fireEvent.press(await screen.findByLabelText(/^Tala · .* · Online$/));
   await icon("View Tala’s profile");
   await icon("Report or block");

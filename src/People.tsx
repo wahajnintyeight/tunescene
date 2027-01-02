@@ -50,11 +50,14 @@ export function Avatar({
   p,
   size = 48,
   online = false,
+  ring,
 }: {
   p: Profile;
   size?: number;
-  // Marks someone who has the app open. Say so in words nearby too.
+  // Marks someone who has the app open. Say so to screen readers too.
   online?: boolean;
+  // What is behind the picture, to cut the dot out of it.
+  ring?: string;
 }) {
   const c = useColors();
   const face = (
@@ -82,19 +85,22 @@ export function Avatar({
     </LinearGradient>
   );
   if (!online) return face;
+  const dot = Math.max(16, Math.round(size * 0.3));
+  // Centered on the edge of the circle, halfway between right and bottom.
+  const inset = Math.round(size * 0.146 - dot / 2);
   return (
     <View>
       {face}
       <View
         style={{
           position: "absolute",
-          right: -2,
-          bottom: -2,
-          width: 16,
-          height: 16,
-          borderRadius: 8,
+          right: inset,
+          bottom: inset,
+          width: dot,
+          height: dot,
+          borderRadius: dot / 2,
           borderWidth: 3,
-          borderColor: c.panel,
+          borderColor: ring ?? c.panel,
           backgroundColor: c.online,
         }}
       />
@@ -269,6 +275,7 @@ export function PersonRow({
   p,
   at,
   talk,
+  online = talk?.Online,
   unsent,
   quick,
   decline,
@@ -277,8 +284,10 @@ export function PersonRow({
 }: {
   p: Profile;
   // The list it is in.
-  at: "search" | "connections" | "chats";
+  at: "search" | "connections" | "chats" | "friends";
   talk?: Talk;
+  // Has the app open.
+  online?: boolean;
   // The newest message still on its way, or that failed.
   unsent?: Pending;
   // The likeliest next step, without opening the profile.
@@ -327,9 +336,13 @@ export function PersonRow({
               ? "Into " + favorites(p, 2).join(" and ")
               : place(p) || status
           : status
-        : [status, p.Country, ...(p.Shared ?? []).slice(0, 2)]
-            .filter(Boolean)
-            .join(" · ");
+        : at === "friends"
+          ? p.Shared?.length
+            ? "You both like " + p.Shared.slice(0, 2).join(" and ")
+            : place(p) || "@" + p.Handle
+          : [status, p.Country, ...(p.Shared ?? []).slice(0, 2)]
+              .filter(Boolean)
+              .join(" · ");
   return (
     <View
       style={{
@@ -351,7 +364,7 @@ export function PersonRow({
             : (at === "connections" && p.Relation === "incoming"
                 ? status + " · "
                 : "") + detail) +
-          (talk?.Online ? " · Online" : "") +
+          (online ? " · Online" : "") +
           (unread ? ` · ${unread} unread` : "")
         }
         onPress={on}
@@ -365,7 +378,7 @@ export function PersonRow({
           gap: 14,
         }}
       >
-        <Avatar p={p} online={talk?.Online} />
+        <Avatar p={p} online={online} />
         <View style={{ flex: 1, gap: 4 }}>
           <Text
             numberOfLines={1}

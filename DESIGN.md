@@ -7,7 +7,7 @@ Adapt GradientDeck's violet gradients to native LinearGradient on the introducti
 ## Components
 Soft white cards sit on a tinted page, with quiet lilac buttons and one violet action. Everything is rounded: 20 to 28 pt cards, pill buttons, round icon buttons. Buttons hug their text; none span the screen. Pass and Connect are round icons.
 - `Bar`: back always at top left, title and a quiet line beside it, a small action at top right. It stays put while scrolling.
-- `FriendStrip` (`src/Friends.tsx`): rounded friend cards in a row that scrolls sideways at the top of Messages. Online friends come first, with a green dot, a green outline and the word Online, so color is never the only sign. Tapping one opens the chat.
+- `FriendStrip` (`src/Friends.tsx`): friends’ avatars in a row that scrolls sideways at the top of Messages, without names or status words. Online friends come first, with a green dot at the bottom right of the avatar. Screen readers hear the name and the status. Tapping one opens the chat, and View all lists everyone.
 - `TabBar`: a floating bar of icons without text. The open tab has a filled pill, and the page shows its title.
 - `RoundBtn`: a large round icon for an action people repeat, such as Pass, Connect and Undo. Each has a label for screen readers. Elsewhere pass `Icon` to `Btn` for an action whose picture is plain, such as Send, Search or Remove; its words are then only read aloud. Keep words on anything costly to get wrong (sign in, save, confirm, withdraw, finish) and where the words are the choice. Never show both.
 - `Field`: pass `clear` on a search field to offer a button that empties it.

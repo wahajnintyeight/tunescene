@@ -17,6 +17,7 @@ jest.mock(
 jest.mock("../src/FindByUsername", () => ({ FindByUsername: () => null }));
 const { QueryClient, QueryClientProvider } = require("@tanstack/react-query");
 const {
+  AllFriends,
   ChatsHeading,
   FriendRequests,
   FriendStrip,
@@ -48,7 +49,7 @@ afterEach(() => {
   cache.clear();
 });
 
-test("online friends come first and say so in words", () => {
+test("online friends come first, as faces only", () => {
   const talks = [friend("Ana", false), friend("Ben", true), friend("Cy", true)];
   expect(byPresence(talks).map((t) => t.Person.Name)).toEqual([
     "Ben",
@@ -57,7 +58,7 @@ test("online friends come first and say so in words", () => {
   ]);
   const talk = jest.fn();
   const screen = show(h(FriendStrip, { talks, talk, warm() {} }));
-  screen.getByText("Friends · 2 online");
+  expect(screen.queryByText(/Ana|Online|Offline/)).toBeNull();
   screen.getByLabelText("Message Ana, Offline");
   fireEvent.press(screen.getByLabelText("Message Ben, Online"));
   expect(talk).toHaveBeenCalledWith(talks[1].Person);
@@ -66,9 +67,23 @@ test("online friends come first and say so in words", () => {
 test("an older gateway leaves the status out instead of guessing", () => {
   const talks = [friend("Ana"), friend("Ben")];
   const screen = show(h(FriendStrip, { talks, talk() {}, warm() {} }));
-  screen.getByText("Friends");
   screen.getByLabelText("Message Ana");
-  expect(screen.queryByText(/Offline|Online/)).toBeNull();
+  expect(screen.queryByLabelText(/Offline|Online/)).toBeNull();
+});
+
+test("the full list opens profiles and starts chats", () => {
+  const open = jest.fn(),
+    talk = jest.fn();
+  const talks = [friend("Ana", false), friend("Ben", true)];
+  talks[0].Person.Shared = ["Mitski"];
+  const screen = show(
+    h(AllFriends, { talks, open, talk, refresh() {}, back() {} }),
+  );
+  fireEvent.press(screen.getByLabelText("Ben · @ben · Online"));
+  expect(open).toHaveBeenCalledWith(talks[1].Person);
+  fireEvent.press(screen.getByLabelText("Message Ana"));
+  expect(talk).toHaveBeenCalledWith(talks[0].Person);
+  screen.getByText("You both like Mitski");
 });
 
 test("requests are mentioned only when there are some", () => {

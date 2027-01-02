@@ -130,10 +130,36 @@ test("phones without a live connection hear it from /changes", async () => {
   await wait(100);
   expect(friends()).toBe('{"ana":true}');
   await wait(100);
-  expect(request.mock.calls.map(([path]) => path)).toEqual([
+  expect(
+    request.mock.calls.map(([path]) => path.replace(/&app=\w+$/, "")),
+  ).toEqual([
     "/changes?seen=&friends=",
     "/changes?seen=1&friends=a",
     "/changes?seen=1&friends=b",
   ]);
   expect(refreshChat).not.toHaveBeenCalled();
+});
+
+test("without a live connection, leaving and returning are just as quick", async () => {
+  // Refused outright, so there is nothing to wait for.
+  act(() => sockets[0].close());
+  await wait(0);
+  const asked = () => request.mock.calls.map(([path]) => path.split("?")[0]);
+  expect(asked()).toEqual(["/changes"]);
+  await turn("background");
+  expect(asked()).toEqual(["/changes", "/away"]);
+  expect(request.mock.calls[0][3].aborted).toBe(true);
+  const app = (i) => request.mock.calls[i][0].match(/app=(\w+)/)[1];
+  expect(app(1)).toBe(app(0));
+  await wait(60000);
+  expect(asked()).toHaveLength(2);
+  await turn("active");
+  await wait(0);
+  expect(asked()).toEqual(["/changes", "/away", "/changes"]);
+  // A connection that does open takes over.
+  act(() => sockets.at(-1).open());
+  expect(request.mock.calls[2][3].aborted).toBe(true);
+  await wait(6000);
+  await turn("background");
+  expect(asked()).toHaveLength(3);
 });

@@ -14,6 +14,8 @@ export const discovering = (key: readonly unknown[]) =>
 
 // How long the last known statuses stand without a connection.
 const trusted = 10000;
+// Tells this app apart from the same member's other phones.
+const app = Math.random().toString(36).slice(2);
 
 // Keeps everything on screen current for as long as the app is open.
 export function useLive(
@@ -72,9 +74,13 @@ export function useLive(
         ) as WebSocket;
         socket = ws;
         // The first word is about every friend, the rest about changes.
-        let first = true;
+        let first = true,
+          opened = false;
         ws.onopen = () => {
           attempt = 0;
+          opened = true;
+          refused = false;
+          drop();
           void cache.invalidateQueries();
         };
         ws.onmessage = (message) => {
@@ -93,6 +99,10 @@ export function useLive(
           if (!stopped && id === generation) {
             doubt();
             later();
+            if (!opened) {
+              refused = true;
+              void ask();
+            }
           }
         };
       } catch (e) {
@@ -119,13 +129,23 @@ export function useLive(
     let mark = "",
       seen = "",
       works = false,
-      waiting = false,
+      // This network or server does not do live connections, so there is no
+      // point in waiting for one.
+      refused = false,
+      // The question being asked, if any.
+      asking: AbortController | undefined,
       next: ReturnType<typeof setTimeout> | undefined;
+    // One left open would keep this member online after they left, and hold up
+    // the next one when they return.
+    function drop() {
+      asking?.abort();
+      asking = undefined;
+    }
     async function ask() {
-      if (stopped || waiting) return;
+      if (stopped || asking) return;
       let pause = 5000;
       if (!connected() && AppState.currentState === "active") {
-        waiting = true;
+        const mine = (asking = new AbortController());
         try {
           const got = await request<{
             Mark?: string;
@@ -135,23 +155,29 @@ export function useLive(
             "/changes?seen=" +
               encodeURIComponent(mark) +
               "&friends=" +
-              encodeURIComponent(seen),
+              encodeURIComponent(seen) +
+              "&app=" +
+              app,
+            "GET",
+            undefined,
+            mine.signal,
           );
+          if (asking !== mine) return;
           if (typeof got?.Mark !== "string") throw Error("No mark");
           if (mark && got.Mark !== mark && !stopped) news();
           mark = got.Mark;
-          // A socket that opened meanwhile knows better.
-          if (got.Online && !stopped && !connected()) {
+          if (got.Online) {
             seen = got.Friends ?? "";
             learn(got.Online, true);
           }
           works = true;
           pause = 50;
         } catch {
+          if (asking !== mine) return;
           works = false;
           doubt();
         }
-        waiting = false;
+        asking = undefined;
       }
       clearTimeout(next);
       if (!stopped) next = setTimeout(ask, pause);
@@ -160,7 +186,7 @@ export function useLive(
     // member online for a while after leaving.
     const soon = () => {
       clearTimeout(next);
-      next = setTimeout(ask, 2000);
+      next = setTimeout(ask, refused ? 0 : 2000);
     };
     soon();
     // A server that cannot do that is asked for messages and requests.
@@ -182,12 +208,16 @@ export function useLive(
         soon();
       } else {
         away = true;
+        clearTimeout(next);
+        drop();
+        if (!connected()) request("/away?app=" + app, "POST").catch(() => {});
         stop();
       }
     });
     return () => {
       stopped = true;
       clearTimeout(next);
+      drop();
       clearInterval(poll);
       listener.remove();
       stop();
