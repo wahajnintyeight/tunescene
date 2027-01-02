@@ -1,4 +1,3 @@
-import { refreshChat } from "./room";
 import { chatHistory } from "./chatHistory";
 import React, { useState, useEffect, useMemo } from "react";
 import {
@@ -16,6 +15,7 @@ import { Banner } from "./Banner";
 import { notice } from "./notices";
 import { usePush, type Tap } from "./Push";
 import { pushOnly, useLiveNotices } from "./liveNotices";
+import { useLive, type Friends } from "./live";
 import { useOutbox, type Outbox } from "./outbox";
 import { Safety } from "./Safety";
 import { SafeAreaProvider, SafeAreaView } from "react-native-safe-area-context";
@@ -76,8 +76,6 @@ import { Match } from "./Match";
 import { expected, findMatches, forgetMatches, liking } from "./matches";
 import { ListeningProvider } from "./listening/Listening";
 type Editing = "" | Screen;
-const discovering = (key: readonly unknown[]) =>
-  key[0] === "people" && String(key[1]).startsWith("/people?");
 const name = Constants.expoConfig?.name;
 const tabs = ["Discover", "Messages", "Profile"];
 const icons = [Compass, MessageCircle, User];
@@ -228,118 +226,7 @@ function Home({ session, exit }: { session: Session; exit: () => void }) {
   }, [target, editing]);
   useEffect(() => forgetMatches, [session]);
   const draftKey = "onboarding." + session.uid;
-  useEffect(() => {
-    if (!q.data?.ID) return;
-    let socket: WebSocket | undefined,
-      timer: ReturnType<typeof setTimeout>,
-      stopped = false,
-      attempt = 0,
-      generation = 0;
-    function news() {
-      refreshChat(cache);
-      void cache.invalidateQueries({
-        predicate: (q) =>
-          !["me", "events", "chats", "music", "room", "rooms"].includes(
-            String(q.queryKey[0]),
-          ) && !discovering(q.queryKey),
-      });
-      // Every swipe is news too. Discover reloads when it is next opened,
-      // rather than between two cards.
-      void cache.invalidateQueries({
-        predicate: (q) => discovering(q.queryKey),
-        refetchType: "none",
-      });
-    }
-    async function connect() {
-      const id = ++generation;
-      try {
-        const token = await session.get();
-        if (stopped || id !== generation) return;
-        const ws = new (WebSocket as any)(
-          base.replace(/^http/, "ws") + "/live",
-          null,
-          { headers: { Authorization: "Bearer " + token } },
-        ) as WebSocket;
-        socket = ws;
-        ws.onopen = () => {
-          attempt = 0;
-          void cache.invalidateQueries();
-        };
-        ws.onmessage = news;
-        ws.onclose = () => {
-          if (!stopped && id === generation) later();
-        };
-      } catch (e) {
-        if (e === expired) exit();
-        else if (!stopped && id === generation) later();
-      }
-    }
-    function later() {
-      timer = setTimeout(connect, Math.min(30000, 1000 * 2 ** attempt++));
-    }
-    function stop() {
-      generation++;
-      clearTimeout(timer);
-      socket?.close();
-    }
-    void connect();
-    // Some networks and proxies refuse live connections. Until one opens, ask
-    // what is new. The server answers when there is something.
-    let mark = "",
-      works = false,
-      waiting = false,
-      next: ReturnType<typeof setTimeout> | undefined;
-    async function ask() {
-      if (stopped || waiting) return;
-      let pause = 5000;
-      if (socket?.readyState !== 1 && AppState.currentState === "active") {
-        waiting = true;
-        try {
-          const got = await request<{ Mark?: string }>(
-            "/changes?seen=" + encodeURIComponent(mark),
-          );
-          if (typeof got?.Mark !== "string") throw Error("No mark");
-          if (mark && got.Mark !== mark && !stopped) news();
-          mark = got.Mark;
-          works = true;
-          pause = 50;
-        } catch {
-          works = false;
-        }
-        waiting = false;
-      }
-      clearTimeout(next);
-      if (!stopped) next = setTimeout(ask, pause);
-    }
-    next = setTimeout(ask, 1000);
-    // A server that cannot do that is asked for messages and requests.
-    const poll = setInterval(() => {
-      if (
-        works ||
-        socket?.readyState === 1 ||
-        AppState.currentState !== "active"
-      )
-        return;
-      void cache.invalidateQueries({ queryKey: ["events"] });
-      void cache.invalidateQueries({ queryKey: ["chats"] });
-      void cache.invalidateQueries({ queryKey: ["people", "/connections?"] });
-      void cache.invalidateQueries({ queryKey: ["people", "/requests"] });
-    }, 5000);
-    const listener = AppState.addEventListener("change", (state) => {
-      stop();
-      if (state === "active") {
-        void connect();
-        void ask();
-      }
-    });
-    return () => {
-      stopped = true;
-      clearTimeout(next);
-      clearInterval(poll);
-      listener.remove();
-      stop();
-    };
-  }, [q.data?.ID]);
+  const friends = useLive(session, request, q.data?.ID, exit);
   if (q.isLoading) return <ActivityIndicator style={{ flex: 1 }} />;
   if (q.isError)
     return (
@@ -395,6 +282,7 @@ function Home({ session, exit }: { session: Session; exit: () => void }) {
           request={request}
           edit={edit}
           outbox={outbox}
+          friends={friends}
           target={target}
           reached={() => aim(undefined)}
           reportOpen={(peer) => (openPeer.current = peer)}
@@ -439,6 +327,7 @@ function Tabs({
   request,
   edit,
   outbox,
+  friends,
   target,
   reached,
   reportOpen,
@@ -450,6 +339,7 @@ function Tabs({
   request: Request;
   edit: (screen: Editing) => void;
   outbox: Outbox;
+  friends: Friends;
   target?: Tap;
   reached: () => void;
   // The peer of the chat now open over the tabs, if any.
@@ -482,15 +372,28 @@ function Tabs({
     queryKey: ["events"],
     queryFn: () => request<Event[]>("/events"),
   });
-  // Nothing announces that a friend came or went, so the open page asks.
+  // Older gateways do not announce who comes and goes, so the open page asks.
   const chats = useQuery({
     ...chatList(request),
     refetchInterval: () =>
-      tab === 1 && !top && !page && AppState.currentState === "active"
+      friends === undefined &&
+      tab === 1 &&
+      !top &&
+      !page &&
+      AppState.currentState === "active"
         ? 30000
         : false,
   });
-  const talks = useMemo(() => chats.data ?? [], [chats.data]);
+  // What the live connection says beats the list, which may be older.
+  const talks = useMemo(
+    () =>
+      (chats.data ?? []).map((t) => ({
+        ...t,
+        Online:
+          friends === null ? undefined : (friends?.[t.Person.ID] ?? t.Online),
+      })),
+    [chats.data, friends],
+  );
   useEffect(() => findMatches(talks.map((t) => t.Person)), [talks]);
   const talkByPerson = useMemo(
     () => new Map(talks.map((t) => [t.Person.ID, t])),

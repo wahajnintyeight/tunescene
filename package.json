@@ -55,7 +55,7 @@
     "ios": "expo run:ios",
     "typecheck": "tsc --noEmit",
     "test": "node --test tests/core.mjs",
-    "test:ui": "jest --config jest.config.cjs tests/photos.ui.test.js tests/auth.ui.test.js tests/push.ui.test.js tests/discover.ui.test.js tests/preferences.ui.test.js tests/match.ui.test.js tests/friends.ui.test.js",
+    "test:ui": "jest --config jest.config.cjs tests/photos.ui.test.js tests/auth.ui.test.js tests/push.ui.test.js tests/discover.ui.test.js tests/preferences.ui.test.js tests/match.ui.test.js tests/friends.ui.test.js tests/live.ui.test.js",
     "format:check": "prettier --check src tests app.config.js"
   },
   "private": true

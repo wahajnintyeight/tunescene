@@ -301,13 +301,18 @@ test("adult onboarding, pass, undo, incoming request, live session, report, bloc
   expect(screen.queryByLabelText("Movies")).toBeNull();
   await tap("Cancel");
   await icon("Back");
-  // Having the app open shows on both the friend and the chat.
-  await peer("/changes");
-  const { RefreshControl } = require("react-native");
-  await act(async () =>
-    screen.UNSAFE_getByType(RefreshControl).props.onRefresh(),
-  );
-  await screen.findByLabelText("Message Tala, Online");
+  // Having the app open shows on both the friend and the chat, by itself.
+  const phone = () =>
+    new Socket(url.replace(/^http/, "ws") + "/live", {
+      headers: { Authorization: "Bearer qa01" },
+    });
+  const seen = { timeout: 1000, interval: 20 };
+  let theirs = phone();
+  await screen.findByLabelText("Message Tala, Online", {}, seen);
+  theirs.close();
+  await screen.findByLabelText("Message Tala, Offline", {}, seen);
+  theirs = phone();
+  await screen.findByLabelText("Message Tala, Online", {}, seen);
   await shown("Friends · 1 online");
   fireEvent.press(await screen.findByLabelText(/^Tala · .* · Online$/));
   await icon("View Tala’s profile");
@@ -324,6 +329,7 @@ test("adult onboarding, pass, undo, incoming request, live session, report, bloc
   await shown(/your chat\s+disappears for both/);
   await icon("Confirm block");
   await shown("No friends yet");
+  theirs.close();
   expect((await peer("/connections")).People).toHaveLength(0);
   expect(profiles.length).toBe(36);
   await tab("Profile");
