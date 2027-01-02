@@ -34,6 +34,7 @@ export type Profile = {
   Bio: string;
   DOB: string;
   Country: string;
+  // No longer asked for or shown. Kept so saving does not erase old answers.
   City: string;
   Prompt: string;
   Tags: Record<string, string[]>;
@@ -102,13 +103,12 @@ export const favorites = (p: Profile, most: number) =>
     .map((k) => (p.Tags?.[k] ?? []).slice(0, 3))
     .flat()
     .slice(0, most);
-// First lines for a new chat, from what the two share or the other one asked.
+// First lines for a new chat, from what the two share or the other one likes.
 export function openers(p: Profile) {
   const shared = p.Shared ?? [];
   return [
     shared[0] && `We both like ${shared[0]}. What got you into it?`,
     shared[1] && `${shared[0]} or ${shared[1]}, if you had to choose?`,
-    p.Prompt && `“${p.Prompt}” Here’s mine: `,
     !shared.length &&
       p.Tags?.artists?.[0] &&
       `Where should I start with ${p.Tags.artists[0]}?`,

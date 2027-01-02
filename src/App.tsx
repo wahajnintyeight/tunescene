@@ -638,7 +638,7 @@ function Tabs({
     return who && !["read", "message"].includes(e.Kind) ? [{ e, who }] : [];
   });
   const tasted = Object.entries(me.Tags ?? {}).some(
-    ([k, v]) => v.length && !["watched", "watchlist"].includes(k),
+    ([k, v]) => v.length && !["watched", "watchlist", "languages"].includes(k),
   );
   return (
     <>

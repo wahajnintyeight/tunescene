@@ -19,7 +19,7 @@ import Animated, {
 import * as Haptics from "expo-haptics";
 import { Check, Undo2, UserPlus, X } from "lucide-react-native";
 import { ease, settle } from "./motion";
-import { Cover, place } from "./People";
+import { Cover } from "./People";
 import { usePhoto } from "./images";
 import { RoundBtn } from "./ui";
 import type { Profile } from "./model";
@@ -159,7 +159,7 @@ const SwipeCard = memo(function SwipeCard({
           accessibilityRole="button"
           accessibilityLabel={[
             "Open profile for " + p.Name,
-            place(p),
+            p.Country,
             p.Shared?.length &&
               "You both like " + p.Shared.slice(0, 3).join(", "),
             p.Score && p.Score + "% taste overlap",

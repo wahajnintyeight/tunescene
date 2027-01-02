@@ -714,6 +714,19 @@ test("the first look shows the photo, place and shared taste but no story", asyn
   expect(screen.getByText("Björk")).toBeTruthy();
   expect(screen.queryByText(/A long story|@/)).toBeNull();
 });
+test("answers the app no longer asks for stay off profiles", () => {
+  const p = {
+    ...server,
+    Country: "Spain",
+    City: "Bilbao",
+    Prompt: "A film for rain",
+    Tags: { artists: ["Björk"], languages: ["Basque"] },
+  };
+  show(h(React.Fragment, null, h(Card, { p }), h(Cover, { p })));
+  expect(screen.getAllByText(/Spain/)).toHaveLength(2);
+  expect(screen.getAllByText("Björk").length).toBeGreaterThan(0);
+  expect(screen.queryByText(/Bilbao|film for rain|anguages|Basque/)).toBeNull();
+});
 test("full profiles page through photos without refetching them", async () => {
   show(h(Card, { p: server }));
   await screen.findByLabelText("Photo 1 of 3, Ari");

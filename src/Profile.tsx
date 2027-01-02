@@ -49,7 +49,7 @@ const steps = [
   "Your preview",
 ];
 const sections = [
-  ["languages"],
+  [],
   ["artists", "songs", "albums", "genres", "curious about"],
   [
     "movies",
@@ -66,7 +66,6 @@ const sections = [
 // What to type in each list. The ones that matter most to matching show first,
 // the rest wait behind a button until they are wanted.
 const examples: Record<string, string> = {
-  languages: "Add a language",
   genres: "Add a genre",
   "curious about": "Add something new to try",
   movies: "Add a movie",
@@ -373,9 +372,7 @@ export function Editor({
         />
       )}
       {step === 0 &&
-        (
-          ["Name", "Handle", "DOB", "Bio", "Country", "City", "Prompt"] as const
-        ).map((k, i) =>
+        (["Name", "Handle", "DOB", "Bio", "Country"] as const).map((k, i) =>
           k === "DOB" ? (
             <DateField
               key={k}
@@ -398,17 +395,7 @@ export function Editor({
           ) : (
             <Field
               key={k}
-              label={
-                [
-                  "Display name",
-                  "Username",
-                  "",
-                  "About you",
-                  "Country",
-                  "City",
-                  "A recommendation I’d love to get…",
-                ][i]
-              }
+              label={["Display name", "Username", "", "About you"][i]}
               value={p[k]}
               ref={(input) => {
                 inputs.current[k] = input;
@@ -423,7 +410,7 @@ export function Editor({
               }
               error={tried ? problems[k] : undefined}
               autoCapitalize={k === "Handle" ? "none" : "sentences"}
-              maxLength={[60, 24, 0, 350, 60, 60, 180][i]}
+              maxLength={[60, 24, 0, 350][i]}
               onChangeText={(s) => set({ ...p, [k]: s })}
             />
           ),

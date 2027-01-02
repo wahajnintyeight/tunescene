@@ -6,7 +6,7 @@ import { Press } from "./motion";
 import { LinearGradient } from "expo-linear-gradient";
 import { Eye, EyeOff, Lock, Plus, Pencil } from "lucide-react-native";
 import { photoLimit, widgetLimit, type Profile } from "./model";
-import { Avatar, TagSection, place, tagSections } from "./People";
+import { Avatar, TagSection, tagSections } from "./People";
 import { Photo } from "./images";
 import { withFlag } from "./Preferences";
 import { SpotifyPicks } from "./Spotify";
@@ -76,9 +76,9 @@ export function Me({ me, open }: { me: Profile; open: (s: Screen) => void }) {
             <Text style={{ color: fixedColors.hexE5E2FB, fontSize: 15 }}>
               @{me.Handle}
             </Text>
-            {!!place(me) && (
+            {!!me.Country && (
               <Text style={{ color: fixedColors.hexE5E2FB, fontSize: 15 }}>
-                {place(me)}
+                {me.Country}
               </Text>
             )}
           </View>
@@ -144,7 +144,6 @@ export function Me({ me, open }: { me: Profile; open: (s: Screen) => void }) {
       </Section>
       <Section title="About" action="Edit about" on={() => open("profile")}>
         {me.Bio ? <T>{me.Bio}</T> : <T tone="muted">Say hello in a line.</T>}
-        {!!me.Prompt && <T tone="accent">“{me.Prompt}”</T>}
       </Section>
       <Section title="Taste" action="Edit taste" on={() => open("taste")}>
         {taste.length ? (

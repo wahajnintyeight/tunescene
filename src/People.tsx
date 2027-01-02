@@ -9,7 +9,6 @@ import {
   ChevronUp,
   Music2,
   Clapperboard,
-  Languages,
   HeartHandshake,
   X,
   type LucideIcon,
@@ -107,8 +106,6 @@ export function Avatar({
     </View>
   );
 }
-export const place = (p: Profile) =>
-  [p.City, p.Country].filter(Boolean).join(", ");
 // First look in Discover: a face, and what there is to talk about. The rest
 // waits until the member opens the profile.
 export const Cover = memo(function Cover({ p }: { p: Profile }) {
@@ -179,7 +176,7 @@ export const Cover = memo(function Cover({ p }: { p: Profile }) {
           >
             {p.Name}
           </Text>
-          {!!place(p) && (
+          {!!p.Country && (
             <Text
               numberOfLines={1}
               style={{
@@ -188,7 +185,7 @@ export const Cover = memo(function Cover({ p }: { p: Profile }) {
                 color: fixedColors.hexE5E2FB,
               }}
             >
-              {place(p)}
+              {p.Country}
             </Text>
           )}
           {p.Relation === "incoming" && (
@@ -334,12 +331,12 @@ export function PersonRow({
             ? "You both like " + p.Shared.slice(0, 2).join(" and ")
             : favorites(p, 2).length
               ? "Into " + favorites(p, 2).join(" and ")
-              : place(p) || status
+              : p.Country || status
           : status
         : at === "friends"
           ? p.Shared?.length
             ? "You both like " + p.Shared.slice(0, 2).join(" and ")
-            : place(p) || "@" + p.Handle
+            : p.Country || "@" + p.Handle
           : [status, p.Country, ...(p.Shared ?? []).slice(0, 2)]
               .filter(Boolean)
               .join(" · ");
@@ -469,7 +466,6 @@ const order = [
   "genres",
   "film genres",
   "intentions",
-  "languages",
 ];
 const screenTags = [
   "movies",
@@ -485,6 +481,8 @@ export const tagSections = (p: Profile, own = false) =>
     .filter(
       ([k, v]) =>
         v.length &&
+        // No longer asked for, but older profiles still have some.
+        k !== "languages" &&
         (own ||
           (!p.Hidden?.includes(k) && !["watched", "watchlist"].includes(k))),
     )
@@ -579,11 +577,9 @@ export function TagSection({
     .slice(0, coversShown);
   const Icon = screenTags.includes(name)
     ? Clapperboard
-    : name === "languages"
-      ? Languages
-      : name === "intentions"
-        ? HeartHandshake
-        : Music2;
+    : name === "intentions"
+      ? HeartHandshake
+      : Music2;
   return (
     <View style={{ gap: 8 }}>
       <View style={{ flexDirection: "row", alignItems: "center", gap: 8 }}>
@@ -700,7 +696,7 @@ export function Card({
               color: fixedColors.hexE5E2FB,
             }}
           >
-            {["@" + p.Handle, p.City, p.Country].filter(Boolean).join("  ·  ")}
+            {["@" + p.Handle, p.Country].filter(Boolean).join("  ·  ")}
           </Text>
         </View>
       </LinearGradient>
@@ -734,7 +730,6 @@ export function Card({
             {p.Bio}
           </Text>
         )}
-        {!!p.Prompt && <T tone="accent">“{p.Prompt}”</T>}
         <Widgets list={p.Widgets} />
         <SpotifyPicks taste={p.Spotify} />
         {sections.map(([k, v]) => (
