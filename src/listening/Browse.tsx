@@ -17,6 +17,7 @@ import {
   ListPlus,
 } from "lucide-react-native";
 import type { Request } from "../auth";
+import { ClearBtn, clearRoom } from "../ClearBtn";
 import { Press } from "../motion";
 import { Bar, Btn, Empty, Segment, T, useBack, useColors } from "../ui";
 import { Text } from "../text";
@@ -192,6 +193,13 @@ export function Browse({
       alive.current = false;
     };
   }, []);
+  // Android shows no keyboard for a field that takes focus as its page opens, so
+  // wait until the page has settled.
+  const field = useRef<React.ComponentRef<typeof TextInput>>(null);
+  useEffect(() => {
+    const later = setTimeout(() => field.current?.focus(), 300);
+    return () => clearTimeout(later);
+  }, []);
   // Searches once typing pauses.
   useEffect(() => {
     const later = setTimeout(() => {
@@ -301,28 +309,32 @@ export function Browse({
       <Bar title={top?.title ?? title} back={leave} />
       {!top && (
         <View style={{ paddingHorizontal: 20, gap: 10, paddingBottom: 6 }}>
-          <TextInput
-            accessibilityLabel="Search music"
-            placeholder="Songs, albums or artists"
-            placeholderTextColor={c.muted}
-            value={text}
-            onChangeText={write}
-            autoCapitalize="none"
-            autoCorrect={false}
-            autoFocus
-            maxLength={100}
-            returnKeyType="search"
-            onSubmitEditing={() => look(text.trim())}
-            style={{
-              minHeight: 48,
-              borderRadius: 24,
-              paddingHorizontal: 18,
-              fontFamily: "Figtree",
-              fontSize: 16,
-              color: c.ink,
-              backgroundColor: c.panel,
-            }}
-          />
+          <View>
+            <TextInput
+              ref={field}
+              accessibilityLabel="Search music"
+              placeholder="Songs, albums or artists"
+              placeholderTextColor={c.muted}
+              value={text}
+              onChangeText={write}
+              autoCapitalize="none"
+              autoCorrect={false}
+              maxLength={100}
+              returnKeyType="search"
+              onSubmitEditing={() => look(text.trim())}
+              style={{
+                minHeight: 48,
+                borderRadius: 24,
+                paddingLeft: 18,
+                paddingRight: clearRoom,
+                fontFamily: "Figtree",
+                fontSize: 16,
+                color: c.ink,
+                backgroundColor: c.panel,
+              }}
+            />
+            {!!text && <ClearBtn color={c.muted} on={() => write("")} />}
+          </View>
           <Segment
             options={[
               { text: "Songs" },

@@ -32,7 +32,7 @@ Action has Peer UUID, Kind and optional Body, Nonce and Room strings. connect, p
 
 In GET /people, /connections, /requests and /chats, each person whose main photo is in S3 also has Photo, a link to it that works for 15 minutes and is new in every reply. Without it, use GET /photos/{id}.
 
-GET /chats lists every friend as Person, Last and Unread, newest conversation first and silent ones last by name. Last is an event or null and is never a read. Unread counts up to 100 of the friend’s events since the reader last read or wrote. A pick still hidden from the reader is in neither. Body is limited to 2000 bytes.
+GET /chats lists every friend as Person, Last, Unread and Online, newest conversation first and silent ones last by name. Last is an event or null and is never a read. Unread counts up to 100 of the friend’s events since the reader last read or wrote. A pick still hidden from the reader is in neither. Online (boolean) means the friend has the app open, or closed it under 30 seconds ago. It is sent for friends only, never stored, and a change does not trigger /live, so clients showing it ask again. Older gateways leave it out. Body is limited to 2000 bytes.
 
 Event contains Seq, Sender, Peer, Kind, Body, Nonce, Room and Created (RFC 3339). Use the smallest Seq as before to load older events. Reconnect and fetch current state after network loss. No client socket writes are required.
 

@@ -46,8 +46,18 @@ const initials = (p: Profile) =>
     .map((x) => Array.from(x)[0])
     .join("")
     .toUpperCase();
-export function Avatar({ p, size = 48 }: { p: Profile; size?: number }) {
-  return (
+export function Avatar({
+  p,
+  size = 48,
+  online = false,
+}: {
+  p: Profile;
+  size?: number;
+  // Marks someone who has the app open. Say so in words nearby too.
+  online?: boolean;
+}) {
+  const c = useColors();
+  const face = (
     <LinearGradient
       colors={colors(p)}
       style={{
@@ -70,6 +80,25 @@ export function Avatar({ p, size = 48 }: { p: Profile; size?: number }) {
       </Text>
       <Photo id={p.Photos?.[0]} />
     </LinearGradient>
+  );
+  if (!online) return face;
+  return (
+    <View>
+      {face}
+      <View
+        style={{
+          position: "absolute",
+          right: -2,
+          bottom: -2,
+          width: 16,
+          height: 16,
+          borderRadius: 8,
+          borderWidth: 3,
+          borderColor: c.panel,
+          backgroundColor: c.online,
+        }}
+      />
+    </View>
   );
 }
 export const place = (p: Profile) =>
@@ -322,6 +351,7 @@ export function PersonRow({
             : (at === "connections" && p.Relation === "incoming"
                 ? status + " · "
                 : "") + detail) +
+          (talk?.Online ? " · Online" : "") +
           (unread ? ` · ${unread} unread` : "")
         }
         onPress={on}
@@ -335,7 +365,7 @@ export function PersonRow({
           gap: 14,
         }}
       >
-        <Avatar p={p} />
+        <Avatar p={p} online={talk?.Online} />
         <View style={{ flex: 1, gap: 4 }}>
           <Text
             numberOfLines={1}

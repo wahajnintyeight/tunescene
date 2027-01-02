@@ -400,31 +400,49 @@ export function Chat({
       style={{ flex: 1 }}
     >
       <Animated.View style={{ flex: 1 }} entering={arrive.push}>
-        <Bar
-          title={peer.Name}
-          note={
-            active ? (category ?? "Discovery") + " session" : "@" + peer.Handle
-          }
-          back={() => (active ? pick("") : back())}
-          lead={<Avatar p={peer} size={36} />}
-          open={{ label: "View " + peer.Name + "’s profile", on: profile }}
-          action={
-            active
-              ? undefined
-              : {
-                  text: "Session",
-                  Icon: Headphones,
-                  label: "Start a session",
-                  disabled: busy,
-                  on: () => invite(true),
-                }
-          }
-          menu={
-            active
-              ? undefined
-              : { Icon: MoreHorizontal, label: "Report or block", on: protect }
-          }
-        />
+        {/* Above the reactions, whose backdrop covers the chat. */}
+        <View style={{ zIndex: 2 }}>
+          <Bar
+            title={peer.Name}
+            note={
+              active
+                ? (category ?? "Discovery") + " session"
+                : "@" + peer.Handle
+            }
+            back={() => (active ? pick("") : back())}
+            lead={<Avatar p={peer} size={36} />}
+            open={{ label: "View " + peer.Name + "’s profile", on: profile }}
+            action={
+              active
+                ? undefined
+                : {
+                    text: "Session",
+                    Icon: Headphones,
+                    label: "Start a session",
+                    disabled: busy,
+                    on: () => invite(true),
+                  }
+            }
+            menu={
+              active
+                ? undefined
+                : {
+                    Icon: MoreHorizontal,
+                    label: "Report or block",
+                    on: protect,
+                  }
+            }
+          />
+          {selected && (
+            <SelectionBar
+              actions={options(selected, selected.Sender === me.ID).filter(
+                (x) => !emojis.includes(x),
+              )}
+              on={(action) => choose(selected, action)}
+              close={() => setMenu(null)}
+            />
+          )}
+        </View>
         {photo && (
           <AttachmentViewer
             event={photo}
@@ -801,15 +819,6 @@ export function Chat({
               void react(picker, emoji);
             }}
             close={() => setPicker(null)}
-          />
-        )}
-        {selected && (
-          <SelectionBar
-            actions={options(selected, selected.Sender === me.ID).filter(
-              (x) => !emojis.includes(x),
-            )}
-            on={(action) => choose(selected, action)}
-            close={() => setMenu(null)}
           />
         )}
       </Animated.View>

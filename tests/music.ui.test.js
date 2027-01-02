@@ -1,5 +1,5 @@
 const React = require("react");
-const { Text } = require("react-native");
+const { Keyboard, Text } = require("react-native");
 const {
   render,
   act,
@@ -213,6 +213,28 @@ test("searching uses the shared catalogue for the open tab", async () => {
   await act(async () => type(""));
   await screen.findByLabelText("Star A");
   expect(stars().slice(0, 3)).toEqual(["Star M", "Star N1", "Star N2"]);
+});
+
+test("a search is cleared with one tap", async () => {
+  await open();
+  expect(screen.queryByLabelText("Clear search")).toBeNull();
+  type("mitski");
+  await tap("Clear search");
+  expect(screen.getByLabelText("Search music").props.value).toBe("");
+  expect(screen.queryByLabelText("Clear search")).toBeNull();
+  screen.getByLabelText("Star A");
+});
+
+test("the keyboard goes with the search field", async () => {
+  const shown = jest.spyOn(Keyboard, "isVisible").mockReturnValue(true);
+  const gone = jest.spyOn(Keyboard, "dismiss").mockImplementation(() => {});
+  await open();
+  await tap("Songs");
+  expect(gone).not.toHaveBeenCalled();
+  await tap("Genres");
+  expect(gone).toHaveBeenCalledTimes(1);
+  shown.mockRestore();
+  gone.mockRestore();
 });
 
 test("anything can still be added by hand", async () => {

@@ -1,12 +1,17 @@
 import React, { useContext, useEffect, useMemo, useRef, useState } from "react";
-import { ActivityIndicator, StyleSheet, View } from "react-native";
+import {
+  KeyboardAvoidingView,
+  ActivityIndicator,
+  StyleSheet,
+  View,
+} from "react-native";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import * as Crypto from "expo-crypto";
 import * as Haptics from "expo-haptics";
 import { Headphones, LogOut } from "lucide-react-native";
 import type { Request } from "../auth";
 import type { Profile } from "../model";
-import { Lift } from "../lift";
+import { Lift, useLift } from "../lift";
 import { Bar, Empty, useBack, useColors } from "../ui";
 import { explain, statusOf, type Moment, type Room } from "./api";
 import { Browse, type Choice } from "./Browse";
@@ -54,6 +59,7 @@ export function ListeningProvider({
   const [leaving, wait] = useState(false);
   // Where the page below the player begins, for the keyboard.
   const [top, measure] = useState(0);
+  const lift = useLift();
   const live = useListening(request, me, id, shown);
   const rooms = useQuery({
     queryKey: ["rooms"],
@@ -237,12 +243,18 @@ export function ListeningProvider({
                 ]}
               >
                 {peer ? (
-                  <Browse
-                    request={request}
-                    title={"Listen with " + peer.Name}
-                    back={() => ask(undefined)}
-                    choose={create}
-                  />
+                  <KeyboardAvoidingView
+                    style={{ flex: 1 }}
+                    behavior="padding"
+                    keyboardVerticalOffset={lift + top}
+                  >
+                    <Browse
+                      request={request}
+                      title={"Listen with " + peer.Name}
+                      back={() => ask(undefined)}
+                      choose={create}
+                    />
+                  </KeyboardAvoidingView>
                 ) : live.closed ? (
                   <Message
                     title="This room has ended"

@@ -24,6 +24,7 @@ import {
 import { pickFor, type MusicPick } from "./model";
 import { Press } from "./motion";
 import { musicMarket, tagName } from "./music";
+import { rest } from "./Rest";
 import { Text } from "./text";
 import { Btn, Field, Row, Segment, T, useColors } from "./ui";
 
@@ -408,7 +409,11 @@ export function MusicTaste({
         return { text: n ? `${title} ${n}` : title, label: title };
       })}
       at={tab}
-      on={show}
+      on={(i) => {
+        // The search field is not on the genres tab, so its keyboard goes too.
+        if (i === tabs.length) rest();
+        show(i);
+      }}
     />
   );
   if (tab === tabs.length)
@@ -440,7 +445,7 @@ export function MusicTaste({
         autoCorrect={false}
         maxLength={100}
         returnKeyType="search"
-        clearButtonMode="while-editing"
+        clear={() => type("")}
       />
       <Shelf
         key={kind}

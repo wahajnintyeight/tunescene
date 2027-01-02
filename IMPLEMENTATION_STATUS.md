@@ -35,12 +35,13 @@
 - A session invitation or listening-room invite in a chat shows as its own card (src/SessionCard.tsx) — an icon, the room or category, and its one action — instead of the plain text and button it used to be.
 - Starting a session from chat now introduces the music listening room and song picker. The former secret-pick invitation options are no longer offered there; existing invitations remain readable.
 - Profiles open with what both people like. Report and block open a bottom sheet (src/Safety.tsx on the reusable src/Sheet.tsx) with one step at a time: the choice, a report with a reason list and optional details, or a block that lists what happens before it asks. Back steps to the choice, and nothing is sent until the last button. Covered by tests/safety.ui.test.js and the social journey; the layout, keyboard behaviour and safe-area padding have not been looked at on a phone. Blocks can be lifted in Settings. There is no mute or remove friend yet.
-- There is no people search. Members meet in Discover, or add someone in Connections by their whole username (src/FindByUsername.tsx). The gateway enforces this too, and the app drops anyone else an older gateway returns. A tab badge counts connection requests, which sit above friends. Profile photos open whole, without pinch zoom.
+- There is no people search. Members meet in Discover, or add someone from Messages (the add button in its header) by their whole username (src/FindByUsername.tsx). The gateway enforces this too, and the app drops anyone else an older gateway returns. Messages has every friend at the top, online ones first, and conversations below (src/Friends.tsx). Requests, received and sent, share a page with adding by username. The Messages badge counts requests and unread messages. Profile photos open whole, without pinch zoom.
 
 - Discover cards and requests show shared picks, and a request can be declined from its row. A new chat offers first lines, and a session shows its question before the invitation is sent. Report and block open from a chat too.
 - Swipes in Discover count at once and are sent in the background, in order (src/Discover.tsx). A failed one brings the card back. The next card is already drawn behind the front one, the photos after it are downloaded ahead, dragging runs on the UI thread (src/Deck.tsx), and a reload never changes the card in front.
 - Opening Messages loads the history of the three newest chats.
-- A hidden text field keeps the Android back gesture working after typing (src/Rest.tsx).
+- A hidden text field keeps the Android back gesture working after typing (src/Rest.tsx). Moving between parts of the profile editor closes the keyboard through it.
+- Music searches have a button that empties them (src/ClearBtn.tsx), and the listening room search opens with the keyboard up. The bar for a held message covers the whole chat header. Checked on a Pixel 4 on 2027-01-02.
 
 ## Verified locally
 
@@ -63,7 +64,7 @@
 - Rebuild native binaries for expo-camera, expo-image-picker and expo-image-manipulator. Verify camera capture and permission refusal, and repeat library and upload tests on signed builds. Profile export currently contains photo IDs only.
 - Configure and verify Firebase, Google and Apple credentials, policy URLs, final identifiers, staging proxy, EAS, physical push delivery, OTA rollback and signed Android and iOS builds. Run end-to-end multi-device tests, failure scenarios, accessibility, load and security reviews.
 - Add photo moderation, section ordering, provider search, media detail and playback where licensed, collections and ratings, complementary discovery, community search, explicit account linking and full data portability.
-- Add presence and typing, cross-instance invalidation, durable client retries, background notification receipts and device cleanup on expiry, quiet hours, category controls, deep links, moderation tooling and abuse review. Reports currently require manual database review.
+- Add a setting to hide being online, typing indicators, cross-instance invalidation, durable client retries, background notification receipts and device cleanup on expiry, quiet hours, category controls, deep links, moderation tooling and abuse review. Reports currently require manual database review.
 - Improve large-list performance, offline cache, read synchronization and room history beyond loaded pages. Searches currently cover only loaded profiles. Push retries can duplicate alerts. Account deletion removes social data only. Deleting a social profile also removes related reports. The backend deploys separately from the local mobile project.
 
 Chat room socket support provides typing presence and change notifications when configured.

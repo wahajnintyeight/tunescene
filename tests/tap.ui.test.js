@@ -187,7 +187,7 @@ test("a message shows at once, survives leaving, and can be sent again", async (
   // Text left unsent is still there after looking elsewhere.
   fireEvent.changeText(screen.getByLabelText("Message"), "half a thou");
   fireEvent.press(screen.getByLabelText("Back"));
-  fireEvent.press(await screen.findByLabelText(/^Tala · /));
+  fireEvent.press(await screen.findByLabelText(/^Message Tala/));
   expect((await screen.findByLabelText("Message")).props.value).toBe(
     "half a thou",
   );
@@ -202,7 +202,7 @@ test("pulling a page down asks the gateway again", async () => {
   const screen = render(React.createElement(App));
   await screen.findByRole("tab", { name: "Messages" });
   fireEvent.press(screen.getByRole("tab", { name: "Messages" }));
-  await screen.findByLabelText(/^Tala · /);
+  await screen.findByLabelText(/^Message Tala/);
   expect(screen.queryByText("Refresh")).toBeNull();
   const control = () => screen.UNSAFE_getByType(RefreshControl).props;
   expect(control().refreshing).toBe(false);

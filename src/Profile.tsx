@@ -39,6 +39,7 @@ import {
   useColors,
 } from "./ui";
 import { MusicTaste } from "./MusicTaste";
+import { rest } from "./Rest";
 import { MovieSearch } from "./MovieSearch";
 const steps = [
   "The basics",
@@ -255,6 +256,11 @@ export function Editor({
     Tags: finished,
   };
   const problems: Record<string, string | undefined> = profileProblems(p);
+  // The field being typed in goes with its step, so its keyboard goes too.
+  function turn(to: number) {
+    rest();
+    go(to);
+  }
   function fix(field: string) {
     go(0);
     point(field);
@@ -285,7 +291,7 @@ export function Editor({
         await Secure.deleteItemAsync(draftKey);
       } else {
         if (!current) await keep(step + 1);
-        go(step + 1);
+        turn(step + 1);
       }
     } catch (e) {
       failure(e);
@@ -305,7 +311,7 @@ export function Editor({
   }
   useBack(() => {
     if (busy) return true;
-    if (step > 0 && !current) go(step - 1);
+    if (step > 0 && !current) turn(step - 1);
     else leave();
     return true;
   });
@@ -333,7 +339,11 @@ export function Editor({
           title={current ? "Edit profile" : steps[step]}
           note={current ? "@" + current.Handle : `Step ${step + 1} of 5`}
           back={
-            current ? leave : step > 0 ? () => !busy && go(step - 1) : undefined
+            current
+              ? leave
+              : step > 0
+                ? () => !busy && turn(step - 1)
+                : undefined
           }
           action={{
             text: current || step === 4 ? "Save" : "Continue",
@@ -345,7 +355,7 @@ export function Editor({
       }
     >
       {current ? (
-        <EditorTabs step={step} go={go} />
+        <EditorTabs step={step} go={turn} />
       ) : (
         <Steps at={step} of={5} />
       )}

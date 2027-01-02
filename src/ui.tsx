@@ -26,6 +26,7 @@ import { useLift } from "./lift";
 import { Text } from "./text";
 import { Press, arrive, useGlide } from "./motion";
 import { theme } from "./theme";
+import { ClearBtn, clearRoom } from "./ClearBtn";
 export function useColors() {
   return theme[useColorScheme() === "light" ? "light" : "dark"];
 }
@@ -846,9 +847,12 @@ export function Field({
   hint,
   error,
   bare,
+  clear,
   ...props
 }: TextInputProps & {
   label: string;
+  // Offers to empty the field once something is typed.
+  clear?: () => void;
   // Leaves the label to screen readers, when the placeholder already says it.
   bare?: boolean;
   hint?: string;
@@ -858,22 +862,26 @@ export function Field({
   const c = useColors();
   return (
     <Labelled label={bare ? "" : label} hint={hint} error={error}>
-      <TextInput
-        accessibilityLabel={label}
-        placeholderTextColor={c.muted}
-        style={{
-          backgroundColor: c.panel,
-          borderRadius: 16,
-          padding: 14,
-          minHeight: 50,
-          fontFamily: "Figtree",
-          color: c.ink,
-          fontSize: 16,
-          borderWidth: 1,
-          borderColor: error ? c.rose : c.panel,
-        }}
-        {...props}
-      />
+      <View>
+        <TextInput
+          accessibilityLabel={label}
+          placeholderTextColor={c.muted}
+          style={{
+            backgroundColor: c.panel,
+            borderRadius: 16,
+            padding: 14,
+            paddingRight: clear ? clearRoom : 14,
+            minHeight: 50,
+            fontFamily: "Figtree",
+            color: c.ink,
+            fontSize: 16,
+            borderWidth: 1,
+            borderColor: error ? c.rose : c.panel,
+          }}
+          {...props}
+        />
+        {clear && !!props.value && <ClearBtn color={c.muted} on={clear} />}
+      </View>
     </Labelled>
   );
 }

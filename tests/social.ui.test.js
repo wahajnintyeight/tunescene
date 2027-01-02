@@ -39,7 +39,11 @@ jest.mock("expo-updates", () => ({
 jest.mock("expo-crypto", () => ({
   randomUUID: () => require("node:crypto").randomUUID(),
 }));
-jest.mock("expo-haptics", () => ({ selectionAsync: async () => {} }));
+jest.mock("expo-haptics", () => ({
+  selectionAsync: async () => {},
+  notificationAsync: async () => {},
+  NotificationFeedbackType: { Success: "success" },
+}));
 jest.mock("expo-apple-authentication", () => ({}));
 jest.mock("@react-native-google-signin/google-signin", () => ({
   GoogleSignin: { configure() {}, async signOut() {} },
@@ -104,6 +108,7 @@ global.fetch = (address, opt) =>
       return resolve({
         ok: true,
         status: 200,
+        headers: { get: (k) => (k === "x-social-api" ? "1" : null) },
         json: async () => body,
         text: async () => JSON.stringify(body),
       });
@@ -211,7 +216,8 @@ test("adult onboarding, pass, undo, incoming request, live session, report, bloc
   await icon("Look in Spain");
   await shown("Tala");
   // People are only found by their whole username, never by taste or part of it.
-  await tab("Connections");
+  await tab("Messages");
+  await icon("Add friends");
   for (const part of ["west", "qa0"]) {
     fill("Add by username", part);
     await icon("Find");
@@ -220,6 +226,7 @@ test("adult onboarding, pass, undo, incoming request, live session, report, bloc
   fill("Add by username", "@qa01");
   await icon("Find");
   await screen.findByLabelText(/Tala · @qa01/);
+  await icon("Back");
   await tab("Discover");
   await shown("Tala");
   await icon("Pass");
@@ -239,18 +246,26 @@ test("adult onboarding, pass, undo, incoming request, live session, report, bloc
     await send("connect");
   });
   // The request is marked on the tab before it is opened.
-  await tab("Connections, 1 new");
+  await tab("Messages, 1 new");
+  await icon("Friend requests, 1 new");
   fireEvent.press(await screen.findByLabelText(/Tala · Wants to connect/));
   await icon("Accept");
-  await screen.findByLabelText(/Tala · Friends/);
+  await shown("It’s a match");
+  // It ignores taps at first.
+  await act(() => new Promise((done) => setTimeout(done, 600)));
+  await tap("Keep swiping");
+  expect(screen.queryByText("It’s a match")).toBeNull();
+  await shown("No open requests");
   // A username finds friends too.
   fill("Add by username", "qa01");
   await icon("Find");
   await screen.findByLabelText(/Tala · @qa01/);
   await shown(/^Friends · Spain/);
-  await tab("Messages");
-  fireEvent.press(await screen.findByLabelText(/Tala · Start chatting/));
-  await shown("Send");
+  await icon("Back");
+  // Nothing said yet, so Tala is only among the friends at the top.
+  await shown("No chats yet");
+  await icon("Message Tala, Offline");
+  await screen.findByLabelText("Send");
   fill("Message", "Hello Tala");
   await icon("Send");
   await shown("Hello Tala");
@@ -286,8 +301,16 @@ test("adult onboarding, pass, undo, incoming request, live session, report, bloc
   expect(screen.queryByLabelText("Movies")).toBeNull();
   await tap("Cancel");
   await icon("Back");
-  await tab("Connections");
-  fireEvent.press(await screen.findByLabelText(/Tala · Friends/));
+  // Having the app open shows on both the friend and the chat.
+  await peer("/changes");
+  const { RefreshControl } = require("react-native");
+  await act(async () =>
+    screen.UNSAFE_getByType(RefreshControl).props.onRefresh(),
+  );
+  await screen.findByLabelText("Message Tala, Online");
+  await shown("Friends · 1 online");
+  fireEvent.press(await screen.findByLabelText(/^Tala · .* · Online$/));
+  await icon("View Tala’s profile");
   await icon("Report or block");
   await icon("Report");
   await tap("Something else");
@@ -300,7 +323,7 @@ test("adult onboarding, pass, undo, incoming request, live session, report, bloc
   await icon("Block");
   await shown(/your chat\s+disappears for both/);
   await icon("Confirm block");
-  await shown("No people here yet");
+  await shown("No friends yet");
   expect((await peer("/connections")).People).toHaveLength(0);
   expect(profiles.length).toBe(36);
   await tab("Profile");
@@ -366,7 +389,7 @@ test("adult onboarding, pass, undo, incoming request, live session, report, bloc
   await tap("Sharing");
   await icon("Share artists");
   await icon("Save profile");
-  await shown("Edit profile");
+  await screen.findByLabelText("Edit profile");
   await shown("Updated bio");
   await shown("Artists · Only you");
   const edited = await account(mockPrimary)("/me");

@@ -188,6 +188,7 @@ const icons: Record<string, LucideIcon> = {
 };
 
 // Takes over the header while a message is held.
+// Covers the header it is drawn in, however tall that is.
 export function SelectionBar({
   actions,
   on,
@@ -204,9 +205,10 @@ export function SelectionBar({
       style={{
         position: "absolute",
         top: 0,
+        bottom: 0,
         left: 0,
         right: 0,
-        zIndex: 2,
+        justifyContent: "flex-end",
         backgroundColor: c.panel,
         borderBottomLeftRadius: 24,
         borderBottomRightRadius: 24,

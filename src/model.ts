@@ -124,7 +124,13 @@ export const questions: Record<string, string> = {
   Mixed: "Which song would fit the ending of your favorite movie?",
 };
 // A row of the inbox, newest first. Last is null until someone writes.
-export type Talk = { Person: Profile; Last: Event | null; Unread: number };
+export type Talk = {
+  Person: Profile;
+  Last: Event | null;
+  Unread: number;
+  // Has the app open. Older gateways leave it out.
+  Online?: boolean;
+};
 export type Page = { People: Profile[]; Next: string };
 export const blank: Profile = {
   ID: "",

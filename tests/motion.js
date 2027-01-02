@@ -5,7 +5,7 @@ const entering = { duration: () => entering, easing: () => entering };
 module.exports = {
   __esModule: true,
   default: { View, createAnimatedComponent: (component) => component },
-  Easing: { linear: 0, cubic: 0, out: (x) => x },
+  Easing: { linear: 0, cubic: 0, in: (x) => x, out: (x) => x },
   FadeIn: entering,
   FadeInDown: entering,
   FadeInRight: entering,
